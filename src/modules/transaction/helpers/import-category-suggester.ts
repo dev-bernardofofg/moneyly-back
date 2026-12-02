@@ -1,14 +1,10 @@
-type TransactionType = 'income' | 'expense';
-
-interface CategoryRef {
-  id: string;
-  name: string;
-}
-
-interface HistoryEntry {
-  title: string;
-  categoryId: string;
-}
+import type {
+  CategoryRef,
+  HistoryEntry,
+  ImportCategorySuggester,
+  SuggestionRule,
+  TransactionType,
+} from '../transaction.types';
 
 // Ruído de descrição bancária: não diz nada sobre o que foi comprado.
 const NOISE = new Set([
@@ -69,7 +65,7 @@ const NOISE = new Set([
 
 // Palavra-chave (ou frase) → nome da categoria global (seed). Primeira regra que casa vence,
 // por isso Compras ("mercado livre") vem antes de Alimentação ("mercado").
-const RULES: Array<{ type: TransactionType; category: string; keywords: string[] }> = [
+const RULES: SuggestionRule[] = [
   {
     type: 'income',
     category: 'Salário',
@@ -305,18 +301,6 @@ export const isBillPayment = (
     : type === 'expense' && ACCOUNT_SIDE.test(text);
 };
 
-// "fallback" = nada identificou a compra; o front avisa para o usuário escolher.
-export type SuggestionSource = 'history' | 'rule' | 'fallback';
-
-export interface CategorySuggestion {
-  categoryId: string | null;
-  source: SuggestionSource;
-}
-
-export interface ImportCategorySuggester {
-  suggest(title: string, type: TransactionType): CategorySuggestion;
-}
-
 /**
  * Ordem: (1) mesma descrição no histórico do usuário, (2) regra por palavra-chave,
  * (3) histórico com palavra em comum, (4) "Outros". A descrição idêntica vem antes porque
@@ -333,7 +317,11 @@ export function buildImportCategorySuggester(
     const name = normalize(category.name).trim();
     if (!idByName.has(name)) idByName.set(name, category.id);
   }
-  const categoryId = (name: string) => idByName.get(normalize(name).trim()) ?? null;
+  const categoryId = (name: string): string | null => {
+    const id = idByName.get(normalize(name).trim());
+    if (id === undefined) return null;
+    return id;
+  };
   const fallback = categoryId(fallbackName);
 
   const byKey = new Map<string, string>();

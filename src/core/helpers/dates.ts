@@ -1,3 +1,4 @@
+import { SpParts } from './dates.types';
 import { formatInTimeZone, fromZonedTime, toZonedTime } from 'date-fns-tz';
 
 const SAO_PAULO_TIMEZONE = 'America/Sao_Paulo';
@@ -38,12 +39,7 @@ export function spEndOfDay(input: Date | string): Date {
 }
 
 /** Campos do calendário SP do instante (month 0-11, weekday 0=domingo). */
-export function spParts(date: Date | string): {
-  year: number;
-  month: number;
-  day: number;
-  weekday: number;
-} {
+export function spParts(date: Date | string): SpParts {
   const [y, m, d] = spDayString(date).split('-').map(Number) as [number, number, number];
   return { year: y, month: m - 1, day: d, weekday: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
 }
@@ -53,7 +49,8 @@ export function spParts(date: Date | string): {
  * Sem input, usa o dia SP de agora.
  */
 export function parseTransactionDate(input?: Date | string | null): Date {
-  return spMidnight(input ?? new Date());
+  if (input == null) return spMidnight(new Date());
+  return spMidnight(input);
 }
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;

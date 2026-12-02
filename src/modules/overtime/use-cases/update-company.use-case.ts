@@ -1,7 +1,7 @@
-import { HttpError } from '@core/errors/http-error';
+import { NotFoundError } from '@core/errors';
 import { companyRepository } from '../repositories/company.repository';
 import { validateActiveCompany } from '../validations/company.validation';
-import type { UpdateCompanyInput } from '../schemas/company.schema';
+import type { UpdateCompanyInput } from '../overtime.types';
 
 export const updateCompanyUseCase = async (
   id: string,
@@ -10,10 +10,11 @@ export const updateCompanyUseCase = async (
 ) => {
   await validateActiveCompany(id, userId);
 
-  const updated = await companyRepository.update(id, userId, {
-    ...(data.name !== undefined && { name: data.name }),
-    ...(data.hourlyRate !== undefined && { hourlyRate: data.hourlyRate }),
-  });
-  if (!updated) throw new HttpError(404, 'Empresa não encontrada');
+  const payload: Parameters<typeof companyRepository.update>[2] = {};
+  if (data.name !== undefined) payload.name = data.name;
+  if (data.hourlyRate !== undefined) payload.hourlyRate = data.hourlyRate;
+
+  const updated = await companyRepository.update(id, userId, payload);
+  if (!updated) throw new NotFoundError('Empresa não encontrada');
   return updated;
 };

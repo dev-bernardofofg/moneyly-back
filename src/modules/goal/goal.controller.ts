@@ -1,6 +1,6 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/middlewares/auth';
+import type { AuthRequest } from '@modules/auth/auth.types';
 import { BadRequestError } from '@core/errors';
 import { addAmountToGoalUseCase } from './use-cases/add-amount-to-goal.use-case';
 import { createGoalUseCase } from './use-cases/create-goal.use-case';

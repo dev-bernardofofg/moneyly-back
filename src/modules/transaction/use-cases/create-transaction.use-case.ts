@@ -21,6 +21,11 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
     billingDateFor(account, transactionDate)
   );
 
+  let recurringTransactionId: string | null = null;
+  if (transaction.recurringTransactionId != null) {
+    recurringTransactionId = transaction.recurringTransactionId;
+  }
+
   const newTransaction = await transactionRepository.create({
     userId,
     type: transaction.type,
@@ -30,7 +35,7 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
     description: transaction.description || null,
     date: transactionDate,
     periodId,
-    recurringTransactionId: transaction.recurringTransactionId ?? null,
+    recurringTransactionId,
     accountId: account.id,
   });
 

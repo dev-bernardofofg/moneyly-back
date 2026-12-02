@@ -1,31 +1,14 @@
 import { financialPeriodService } from '@modules/financial-period';
+import type { GoalUpdateData, UpdateGoalInput } from '../goal.types';
 import { monthsUntilDate } from '../helpers/months-until-date';
 import { goalRepository } from '../repositories/goal.repository';
 import { validateGoal, validateUpdateGoal } from '../validations/goal.validation';
 
-export const updateGoalUseCase = async (
-  userId: string,
-  goalId: string,
-  data: {
-    title?: string;
-    description?: string;
-    targetAmount?: number;
-    targetDate?: string;
-    currentAmount?: number;
-    isActive?: boolean;
-  }
-) => {
+export const updateGoalUseCase = async (userId: string, goalId: string, data: UpdateGoalInput) => {
   const goal = await goalRepository.findByIdAndUserId(goalId, userId);
   validateGoal(goal, userId);
 
-  const updateData: Partial<{
-    title: string;
-    description: string | null;
-    targetAmount: number;
-    targetDate: Date;
-    currentAmount: number;
-    isActive: boolean;
-  }> = {};
+  const updateData: GoalUpdateData = {};
   if (data.title !== undefined) updateData.title = data.title;
   if (data.description !== undefined) updateData.description = data.description;
   if (data.targetAmount !== undefined) updateData.targetAmount = data.targetAmount;

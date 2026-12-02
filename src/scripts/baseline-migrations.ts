@@ -17,21 +17,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import postgres from 'postgres';
 import 'dotenv/config';
+import type { MigrationHashRow, MigrationJournal } from './baseline-migrations.types';
 
 const MIGRATIONS_DIR = join(__dirname, '../infra/db/migrations');
-
-interface JournalEntry {
-  tag: string;
-  when: number;
-}
 
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL ausente');
 
-  const journal = JSON.parse(readFileSync(join(MIGRATIONS_DIR, 'meta/_journal.json'), 'utf-8')) as {
-    entries: JournalEntry[];
-  };
+  const journal = JSON.parse(
+    readFileSync(join(MIGRATIONS_DIR, 'meta/_journal.json'), 'utf-8')
+  ) as MigrationJournal;
 
   const sql = postgres(url, { max: 1 });
   try {
@@ -44,7 +40,7 @@ async function main() {
       )
     `;
 
-    const existing = await sql<{ hash: string }[]>`
+    const existing = await sql<MigrationHashRow[]>`
       SELECT hash FROM drizzle.__drizzle_migrations
     `;
     const known = new Set(existing.map((r) => r.hash));

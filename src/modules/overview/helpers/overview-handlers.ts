@@ -1,5 +1,11 @@
 import { format } from 'date-fns';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
+import type {
+  CategoryChartItem,
+  ChartCategory,
+  PeriodChartData,
+  RecentTransactionItem,
+} from '../overview.types';
 
 export const calculateStats = (transactions: TransactionWithCategory[]) => {
   const totalIncome = transactions
@@ -23,15 +29,6 @@ export const calculateStats = (transactions: TransactionWithCategory[]) => {
   };
 };
 
-export type RecentTransactionItem = {
-  id: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: string;
-  category: string;
-  description: string;
-};
-
 export const getRecentTransactions = (
   transactions: TransactionWithCategory[]
 ): RecentTransactionItem[] => {
@@ -49,21 +46,10 @@ export const getRecentTransactions = (
     }));
 };
 
-export type CategoryChartItem = {
-  name: string;
-  income: number;
-  expense: number;
-};
-
-export type ChartCategory = {
-  id: string;
-  name: string;
-};
-
 export const calculatePeriodChartData = (
   transactions: TransactionWithCategory[]
-): { data: CategoryChartItem[]; categories: ChartCategory[] } => {
-  const categoryMap: Record<string, { name: string; income: number; expense: number }> = {};
+): PeriodChartData => {
+  const categoryMap: Record<string, CategoryChartItem> = {};
 
   transactions.forEach((tx) => {
     const { id, name } = tx.category;

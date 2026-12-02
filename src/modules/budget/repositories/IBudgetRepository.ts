@@ -1,4 +1,4 @@
-import type { CategoryBudget, NewCategoryBudget } from '@infra/db/schema';
+import type { CategoryBudget, NewCategoryBudget } from '@infra/db/schema.types';
 
 export type BudgetWithCategory = {
   id: string;

@@ -48,10 +48,6 @@ export const googleAuthSchema = z.object({
     .min(1, 'O token do Google não pode estar vazio.'),
 });
 
-export type CreateUserInput = z.infer<typeof createUserSchema>;
-export type CreateSessionInput = z.infer<typeof createSessionSchema>;
-export type GoogleAuthInput = z.infer<typeof googleAuthSchema>;
-
 export const loginSchema = z.object({
   email: z
     .string({
@@ -173,5 +169,3 @@ export const refreshTokenSchema = z.object({
     })
     .min(1, 'O refresh token não pode estar vazio.'),
 });
-
-export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;

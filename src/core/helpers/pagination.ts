@@ -1,24 +1,4 @@
-export interface PaginationParams {
-  page?: number;
-  limit?: number;
-}
-
-export interface PaginationResult<T> {
-  data: T[];
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-    hasNext: boolean;
-    hasPrev: boolean;
-  };
-}
-
-export interface PaginationQuery {
-  offset: number;
-  limit: number;
-}
+import { PaginationParams, PaginationQuery, PaginationResult } from './pagination.types';
 
 export class PaginationHelper {
   static DEFAULT_PAGE = 1;

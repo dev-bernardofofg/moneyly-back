@@ -1,21 +1,19 @@
 import { and, count, desc, eq, gte, lte } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { financialPeriods, transactions, users, type FinancialPeriod } from '@infra/db/schema';
+import { financialPeriods, transactions, users } from '@infra/db/schema';
+import type { FinancialPeriod } from '@infra/db/schema.types';
+import type {
+  CreateFinancialPeriodData,
+  StoredFinancialPeriodWithTransactionCount,
+} from '../financial-period.types';
 import type { IFinancialPeriodRepository } from './IFinancialPeriodRepository';
 
-async function createPeriod(data: {
-  userId: string;
-  startDate: Date;
-  endDate: Date;
-  isActive: boolean;
-}): Promise<FinancialPeriod> {
-  const [period] = await db.insert(financialPeriods).values(data).returning();
-  if (!period) throw new Error('Falha ao criar período financeiro');
-  return period;
-}
-
 export const financialPeriodRepository = {
-  create: createPeriod,
+  async create(data: CreateFinancialPeriodData): Promise<FinancialPeriod> {
+    const [period] = await db.insert(financialPeriods).values(data).returning();
+    if (!period) throw new Error('Falha ao criar período financeiro');
+    return period;
+  },
 
   async findByUserAndDateRange(
     userId: string,
@@ -80,7 +78,7 @@ export const financialPeriodRepository = {
 
   async findAllByUserWithTransactionCount(
     userId: string
-  ): Promise<(FinancialPeriod & { transactionCount: number })[]> {
+  ): Promise<StoredFinancialPeriodWithTransactionCount[]> {
     const periods = await db
       .select()
       .from(financialPeriods)
@@ -97,7 +95,12 @@ export const financialPeriodRepository = {
 
     const countMap = new Map(counts.map((c) => [c.periodId, Number(c.total)]));
     return periods
-      .map((p) => ({ ...p, transactionCount: countMap.get(p.id) ?? 0 }))
+      .map((p) => {
+        let transactionCount = 0;
+        const counted = countMap.get(p.id);
+        if (counted != null) transactionCount = counted;
+        return { ...p, transactionCount };
+      })
       .filter((p) => p.isActive || p.transactionCount > 0);
   },
 

@@ -22,5 +22,3 @@ export const createTransferSchema = z
 export const listTransfersQuerySchema = z.object({
   periodId: z.string().uuid('O ID do período deve ser um UUID válido.').optional(),
 });
-
-export type CreateTransferInput = z.infer<typeof createTransferSchema>;

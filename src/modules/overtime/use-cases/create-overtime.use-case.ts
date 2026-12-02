@@ -3,7 +3,7 @@ import { calcHours } from '../helpers/calc-hours';
 import { overtimeRepository } from '../repositories/overtime.repository';
 import { validateActiveCompany } from '../validations/company.validation';
 import { validateTimeRange } from '../validations/overtime.validation';
-import type { CreateOvertimeInput } from '../schemas/overtime.schema';
+import type { CreateOvertimeInput } from '../overtime.types';
 
 export const createOvertimeUseCase = async (userId: string, data: CreateOvertimeInput) => {
   const startTime = new Date(data.startTime);

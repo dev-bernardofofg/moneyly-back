@@ -1,37 +1,12 @@
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
-
-export type CompareSignal = 'up' | 'down' | 'stable';
-
-export interface ComparativePeriod {
-  startDate: Date;
-  endDate: Date;
-  label: string;
-}
-
-export interface CategoryComparison {
-  categoryId: string;
-  categoryName: string;
-  currentExpense: number;
-  averageExpense: number;
-  deltaPct: number | null;
-  signal: CompareSignal;
-  message: string;
-}
-
-export interface ComparativeInsights {
-  basis: {
-    periodsCompared: number;
-    currentPeriod: { startDate: string; endDate: string; label: string };
-  };
-  totals: {
-    currentExpense: number;
-    averageExpense: number;
-    deltaPct: number | null;
-    signal: CompareSignal;
-  };
-  byCategory: CategoryComparison[];
-  highlights: string[];
-}
+import type {
+  CategoryComparison,
+  CategoryExpenseAccumulator,
+  ComparativeBasis,
+  CompareSignal,
+  ComparativeInsights,
+  ComparativePeriod,
+} from '../overview.types';
 
 const STABLE_THRESHOLD = 10; // |deltaPct| < 10% = stable
 const MIN_AVG_FOR_HIGHLIGHT = 100; // centavos
@@ -45,6 +20,11 @@ export function signalOf(deltaPct: number | null): CompareSignal {
 export function deltaOf(current: number, average: number): number | null {
   if (average === 0) return null;
   return Number((((current - average) / average) * 100).toFixed(1));
+}
+
+function absoluteDelta(deltaPct: number | null): number {
+  if (deltaPct === null) return 0;
+  return Math.abs(deltaPct);
 }
 
 function inPeriod(d: Date, p: ComparativePeriod): boolean {
@@ -73,15 +53,17 @@ export function buildComparison(
   const current = periods[0];
   const previous = periods.slice(1);
 
-  const emptyBasisLabel = current?.label ?? '';
-  const basis = {
+  const basis: ComparativeBasis = {
     periodsCompared: previous.length,
-    currentPeriod: {
-      startDate: current ? current.startDate.toISOString() : '',
-      endDate: current ? current.endDate.toISOString() : '',
-      label: emptyBasisLabel,
-    },
+    currentPeriod: { startDate: '', endDate: '', label: '' },
   };
+  if (current) {
+    basis.currentPeriod = {
+      startDate: current.startDate.toISOString(),
+      endDate: current.endDate.toISOString(),
+      label: current.label,
+    };
+  }
 
   if (!current) {
     return {
@@ -100,7 +82,7 @@ export function buildComparison(
   const expenses = transactions.filter((t) => t.type === 'expense');
 
   // categoria → { current, somaPrev }
-  const map = new Map<string, { name: string; current: number; prevSum: number }>();
+  const map = new Map<string, CategoryExpenseAccumulator>();
   let totalCurrent = 0;
   let totalPrevSum = 0;
 
@@ -108,7 +90,8 @@ export function buildComparison(
     const d = new Date(tx.date);
     const amount = Number(tx.amount);
     const cat = tx.category;
-    const entry = map.get(cat.id) ?? { name: cat.name, current: 0, prevSum: 0 };
+    let entry = map.get(cat.id);
+    if (!entry) entry = { name: cat.name, current: 0, prevSum: 0 };
 
     if (inPeriod(d, current)) {
       entry.current += amount;
@@ -139,7 +122,7 @@ export function buildComparison(
     });
   }
 
-  byCategory.sort((a, b) => Math.abs(b.deltaPct ?? 0) - Math.abs(a.deltaPct ?? 0));
+  byCategory.sort((a, b) => absoluteDelta(b.deltaPct) - absoluteDelta(a.deltaPct));
 
   const averageExpense = Math.round(totalPrevSum / divisor);
   const currentExpense = Math.round(totalCurrent);

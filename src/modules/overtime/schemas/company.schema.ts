@@ -16,6 +16,3 @@ export const updateCompanySchema = z.object({
     .positive('hourlyRate deve ser positivo')
     .optional(),
 });
-
-export type CreateCompanyInput = z.infer<typeof createCompanySchema>;
-export type UpdateCompanyInput = z.infer<typeof updateCompanySchema>;

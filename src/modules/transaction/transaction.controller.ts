@@ -1,9 +1,11 @@
 import { formatCents } from '@core/helpers/amount';
 import { formatBrazilianDate, formatIsoDateSaoPaulo } from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
+import type { PaginationParams } from '@core/helpers/pagination.types';
 import { buildTransactionFilters } from './helpers/transaction-filters';
+import type { TransactionFilters, UpdateTransactionData } from './transaction.types';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/middlewares/auth';
+import type { AuthRequest } from '@modules/auth/auth.types';
 import { BadRequestError } from '@core/errors';
 import { createTransactionUseCase } from './use-cases/create-transaction.use-case';
 import { deleteTransactionUseCase } from './use-cases/delete-transaction.use-case';
@@ -35,7 +37,7 @@ export const createTransaction = asyncHandler<AuthRequest>(async (req, res) => {
 });
 
 export const getTransactions = asyncHandler<AuthRequest>(async (req, res) => {
-  const { page, limit } = req.query as { page?: number; limit?: number };
+  const { page, limit } = req.query as PaginationParams;
   const filters = buildTransactionFilters(req.query);
 
   const pagination = await validatePagination(page, limit);
@@ -86,15 +88,7 @@ export const updateTransaction = asyncHandler<AuthRequest>(async (req, res) => {
 
   const { type, title, amount, category, description, date, accountId } = req.body;
 
-  const updateData: Partial<{
-    type: 'income' | 'expense';
-    title: string;
-    amount: number;
-    categoryId: string;
-    description: string | null;
-    date: Date;
-    accountId: string;
-  }> = {};
+  const updateData: UpdateTransactionData = {};
   if (date) updateData.date = new Date(date);
   if (type) updateData.type = type;
   if (title) updateData.title = title;
@@ -124,7 +118,7 @@ export const getTransactionSummary = asyncHandler<AuthRequest>(async (req, res) 
 export const getMonthlySummary = asyncHandler<AuthRequest>(async (req, res) => {
   const { startDate, endDate } = req.query;
 
-  const filters: { startDate?: Date; endDate?: Date } = {};
+  const filters: Pick<TransactionFilters, 'startDate' | 'endDate'> = {};
   if (startDate) filters.startDate = new Date(startDate as string);
   if (endDate) filters.endDate = new Date(endDate as string);
 
@@ -144,7 +138,7 @@ export const exportTransactionsCsv = asyncHandler<AuthRequest>(async (req, res) 
     tx.title,
     formatCents(tx.amount),
     tx.category.name,
-    tx.description ?? '',
+    tx.description === null ? '' : tx.description,
     formatBrazilianDate(tx.date),
   ]);
 

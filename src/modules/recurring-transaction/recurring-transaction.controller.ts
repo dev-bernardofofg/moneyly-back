@@ -1,6 +1,7 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/middlewares/auth';
+import type { PaginationParams } from '@core/helpers/pagination.types';
+import type { AuthRequest } from '@modules/auth/auth.types';
 import { BadRequestError, NotFoundError } from '@core/errors';
 import { createRecurringTransactionUseCase } from './use-cases/create-recurring-transaction.use-case';
 import { deactivateRecurringTransactionUseCase } from './use-cases/deactivate-recurring-transaction.use-case';
@@ -42,7 +43,7 @@ export const createRecurringTransaction = asyncHandler<AuthRequest>(async (req, 
 
 export const getRecurringTransactions = asyncHandler<AuthRequest>(async (req, res) => {
   const includeInactive = req.query.includeInactive === 'true';
-  const { page, limit } = req.query as { page?: number; limit?: number };
+  const { page, limit } = req.query as PaginationParams;
   const result = await listRecurringTransactionsUseCase(
     req.user.id,
     { page, limit },

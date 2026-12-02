@@ -3,7 +3,8 @@ import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import { validateBody, validateParams, validateQuery } from '@core/middlewares/validate';
 import { idParamSchema } from '@core/schemas/id-param.schema';
-import { authenticateUser, type AuthRequest } from '@modules/auth/middlewares/auth';
+import { authenticateUser } from '@modules/auth/middlewares/auth';
+import type { AuthRequest } from '@modules/auth/auth.types';
 import { createTransferSchema, listTransfersQuerySchema } from './schemas/transfer.schema';
 import {
   createTransferUseCase,

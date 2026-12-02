@@ -100,7 +100,3 @@ export const fromSubscriptionSchema = z.object({
     .transform((val) => new Date(val)),
   description: z.string().max(500, 'A descrição pode ter no máximo 500 caracteres.').optional(),
 });
-
-export type CreateRecurringTransactionBody = z.infer<typeof recurringTransactionSchema>;
-export type UpdateRecurringTransactionBody = z.infer<typeof recurringTransactionUpdateSchema>;
-export type FromSubscriptionBody = z.infer<typeof fromSubscriptionSchema>;

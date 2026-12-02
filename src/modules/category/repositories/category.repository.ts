@@ -1,16 +1,10 @@
 import { and, count, eq, isNull, or } from 'drizzle-orm';
 import { db } from '@infra/db';
-import {
-  categories as categoriesTable,
-  userCategoryPreferences,
-  type Category,
-  type NewCategory,
-} from '@infra/db/schema';
-import {
-  PaginationHelper,
-  type PaginationQuery,
-  type PaginationResult,
-} from '@core/helpers/pagination';
+import { categories as categoriesTable, userCategoryPreferences } from '@infra/db/schema';
+import type { Category, NewCategory } from '@infra/db/schema.types';
+import { PaginationHelper } from '@core/helpers/pagination';
+import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
+import type { GlobalCategoryVisibilityResult } from '../category.types';
 import type { ICategoryRepository } from './ICategoryRepository';
 import { userCategoryPreferencesRepository } from './user-category-preferences.repository';
 
@@ -64,7 +58,9 @@ export const categoryRepository = {
       .select({ value: count() })
       .from(categoriesTable)
       .where(eq(categoriesTable.userId, userId));
-    const personalCount = personalCountResult[0]?.value ?? 0;
+    let personalCount = 0;
+    const personalRow = personalCountResult[0];
+    if (personalRow) personalCount = personalRow.value;
 
     const globalCountResult = await db
       .select({ value: count() })
@@ -85,7 +81,9 @@ export const categoryRepository = {
           )
         )
       );
-    const globalCount = globalCountResult[0]?.value ?? 0;
+    let globalCount = 0;
+    const globalRow = globalCountResult[0];
+    if (globalRow) globalCount = globalRow.value;
 
     const total = personalCount + globalCount;
 
@@ -145,7 +143,8 @@ export const categoryRepository = {
       .select()
       .from(categoriesTable)
       .where(eq(categoriesTable.name, name));
-    return category ?? null;
+    if (category == null) return null;
+    return category;
   },
 
   async findByNameAndUserId(name: string, userId: string): Promise<Category | null> {
@@ -153,7 +152,8 @@ export const categoryRepository = {
       .select()
       .from(categoriesTable)
       .where(and(eq(categoriesTable.name, name), eq(categoriesTable.userId, userId)));
-    return category ?? null;
+    if (category == null) return null;
+    return category;
   },
 
   async findByIdAndUserId(id: string, userId: string): Promise<Category | null> {
@@ -190,7 +190,8 @@ export const categoryRepository = {
           )
         )
       );
-    return global ?? null;
+    if (global == null) return null;
+    return global;
   },
 
   async update(id: string, data: NewCategory): Promise<Category | undefined> {
@@ -241,7 +242,7 @@ export const categoryRepository = {
   async showGlobalCategoryForUser(
     userId: string,
     categoryId: string
-  ): Promise<{ message: string }> {
+  ): Promise<GlobalCategoryVisibilityResult> {
     const [category] = await db
       .select()
       .from(categoriesTable)

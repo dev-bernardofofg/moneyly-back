@@ -1,12 +1,12 @@
-import type { FinancialPeriod } from '@infra/db/schema';
+import type { FinancialPeriod } from '@infra/db/schema.types';
+import type {
+  CreateFinancialPeriodData,
+  StoredFinancialPeriodWithTransactionCount,
+  UserPeriodDays,
+} from '../financial-period.types';
 
 export interface IFinancialPeriodRepository {
-  create(data: {
-    userId: string;
-    startDate: Date;
-    endDate: Date;
-    isActive: boolean;
-  }): Promise<FinancialPeriod>;
+  create(data: CreateFinancialPeriodData): Promise<FinancialPeriod>;
   findByUserAndDateRange(
     userId: string,
     startDate: Date,
@@ -17,9 +17,7 @@ export interface IFinancialPeriodRepository {
   findOrCreatePeriod(userId: string, startDate: Date, endDate: Date): Promise<FinancialPeriod>;
   findAllByUserWithTransactionCount(
     userId: string
-  ): Promise<(FinancialPeriod & { transactionCount: number })[]>;
+  ): Promise<StoredFinancialPeriodWithTransactionCount[]>;
   findById(periodId: string, userId: string): Promise<FinancialPeriod | undefined>;
-  findUserPeriodDays(
-    userId: string
-  ): Promise<{ financialDayStart: number | null; financialDayEnd: number | null } | undefined>;
+  findUserPeriodDays(userId: string): Promise<UserPeriodDays | undefined>;
 }

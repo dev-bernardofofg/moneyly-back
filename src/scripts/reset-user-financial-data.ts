@@ -6,6 +6,7 @@
  */
 import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { db, disconnectDB } from '@infra/db';
+import type { CountRow, ResetCounts, ResetOptions } from './reset-user-financial-data.types';
 import {
   accounts,
   billPaymentOutflows,
@@ -19,28 +20,20 @@ import {
   users,
 } from '@infra/db/schema';
 
-export interface ResetCounts {
-  transactions: number;
-  transfers: number;
-  billPayments: number;
-  billPaymentOutflows: number;
-  recurringTransactions: number;
-  categories: number;
-  budgets: number;
-  overtimeLinks: number;
-  accounts: number;
-}
-
 export async function resetUserFinancialData(
   email: string,
-  options: { confirm: boolean }
+  options: ResetOptions
 ): Promise<ResetCounts> {
   return db.transaction(async (tx) => {
     const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
     if (!user) throw new Error(`Usuário não encontrado: ${email}`);
     const userId = user.id;
 
-    const count = async (query: Promise<{ n: number }[]>) => (await query)[0]?.n ?? 0;
+    const count = async (query: Promise<CountRow[]>) => {
+      const [row] = await query;
+      if (row == null) return 0;
+      return row.n;
+    };
 
     const isOwnCategory = and(eq(categories.userId, userId), eq(categories.isGlobal, false));
     const ownCategoryIds = tx.select({ id: categories.id }).from(categories).where(isOwnCategory);
@@ -52,61 +45,71 @@ export async function resetUserFinancialData(
       isNotNull(accounts.lastImportThrough)
     );
 
+    const transactionsCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(transactions)
+        .where(eq(transactions.userId, userId))
+    );
+    const transfersCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(transfers)
+        .where(eq(transfers.userId, userId))
+    );
+    const billPaymentsCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(cardBillPayments)
+        .where(eq(cardBillPayments.userId, userId))
+    );
+    const billPaymentOutflowsCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(billPaymentOutflows)
+        .where(eq(billPaymentOutflows.userId, userId))
+    );
+    const recurringTransactionsCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(recurringTransactions)
+        .where(eq(recurringTransactions.userId, userId))
+    );
+    const categoriesCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(categories)
+        .where(isOwnCategory)
+    );
+    const budgetsCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(budgets)
+        .where(and(eq(budgets.userId, userId), inArray(budgets.categoryId, ownCategoryIds)))
+    );
+    const overtimeLinksCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(overtimeRecords)
+        .where(and(eq(overtimeRecords.userId, userId), isNotNull(overtimeRecords.transactionId)))
+    );
+    const accountsCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(accounts)
+        .where(and(eq(accounts.userId, userId), hasAccountState))
+    );
+
     const counts: ResetCounts = {
-      transactions: await count(
-        tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(transactions)
-          .where(eq(transactions.userId, userId))
-      ),
-      transfers: await count(
-        tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(transfers)
-          .where(eq(transfers.userId, userId))
-      ),
-      billPayments: await count(
-        tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(cardBillPayments)
-          .where(eq(cardBillPayments.userId, userId))
-      ),
-      billPaymentOutflows: await count(
-        tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(billPaymentOutflows)
-          .where(eq(billPaymentOutflows.userId, userId))
-      ),
-      recurringTransactions: await count(
-        tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(recurringTransactions)
-          .where(eq(recurringTransactions.userId, userId))
-      ),
-      categories: await count(
-        tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(categories)
-          .where(isOwnCategory)
-      ),
-      budgets: await count(
-        tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(budgets)
-          .where(and(eq(budgets.userId, userId), inArray(budgets.categoryId, ownCategoryIds)))
-      ),
-      overtimeLinks: await count(
-        tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(overtimeRecords)
-          .where(and(eq(overtimeRecords.userId, userId), isNotNull(overtimeRecords.transactionId)))
-      ),
-      accounts: await count(
-        tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(accounts)
-          .where(and(eq(accounts.userId, userId), hasAccountState))
-      ),
+      transactions: transactionsCount,
+      transfers: transfersCount,
+      billPayments: billPaymentsCount,
+      billPaymentOutflows: billPaymentOutflowsCount,
+      recurringTransactions: recurringTransactionsCount,
+      categories: categoriesCount,
+      budgets: budgetsCount,
+      overtimeLinks: overtimeLinksCount,
+      accounts: accountsCount,
     };
 
     if (!options.confirm) return counts;
@@ -141,7 +144,9 @@ export async function resetUserFinancialData(
 }
 
 function describeTarget(): string {
-  const url = new URL(process.env.DATABASE_URL ?? '');
+  let databaseUrl = '';
+  if (process.env.DATABASE_URL != null) databaseUrl = process.env.DATABASE_URL;
+  const url = new URL(databaseUrl);
   return `${url.host}${url.pathname}`;
 }
 

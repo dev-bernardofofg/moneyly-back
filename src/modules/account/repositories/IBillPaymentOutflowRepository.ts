@@ -1,4 +1,4 @@
-import type { NewBillPaymentOutflow } from '@infra/db/schema';
+import type { NewBillPaymentOutflow } from '@infra/db/schema.types';
 
 export interface IBillPaymentOutflowRepository {
   createMany(rows: NewBillPaymentOutflow[]): Promise<void>;

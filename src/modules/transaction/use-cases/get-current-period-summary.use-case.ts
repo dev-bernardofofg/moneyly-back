@@ -2,6 +2,10 @@ import { format } from 'date-fns';
 import { NotFoundError } from '@core/errors';
 import { getCurrentFinancialPeriod } from '@modules/financial-period';
 import { userRepository } from '@modules/user';
+import {
+  DEFAULT_FINANCIAL_DAY_END,
+  DEFAULT_FINANCIAL_DAY_START,
+} from '@modules/user/user.constants';
 import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
 
@@ -9,8 +13,10 @@ export const getCurrentPeriodSummaryUseCase = async (userId: string) => {
   const user = await userRepository.findById(userId);
   if (!user) throw new NotFoundError('Usuário não encontrado');
 
-  const financialDayStart = user.financialDayStart ?? 1;
-  const financialDayEnd = user.financialDayEnd ?? 31;
+  let financialDayStart = DEFAULT_FINANCIAL_DAY_START;
+  if (user.financialDayStart != null) financialDayStart = user.financialDayStart;
+  let financialDayEnd = DEFAULT_FINANCIAL_DAY_END;
+  if (user.financialDayEnd != null) financialDayEnd = user.financialDayEnd;
   const currentPeriod = getCurrentFinancialPeriod(financialDayStart, financialDayEnd);
 
   const txns = await transactionRepository.findByUserId(userId, {

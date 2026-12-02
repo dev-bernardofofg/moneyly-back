@@ -1,7 +1,7 @@
 import { createDefaultPreferencesForUser } from '@infra/db/seed';
 import { logger } from '@core/lib/logger';
 import { userRepository } from '@modules/user';
-import { HttpError } from '@core/errors/http-error';
+import { UnauthorizedError } from '@core/errors';
 import { verifyGoogleToken } from '../validations/google.validation';
 
 export const authenticateWithGoogle = async (idToken: string) => {
@@ -36,6 +36,6 @@ export const authenticateWithGoogle = async (idToken: string) => {
 
     return user;
   } catch {
-    throw new HttpError(401, 'Falha na autenticação com Google');
+    throw new UnauthorizedError('Falha na autenticação com Google');
   }
 };

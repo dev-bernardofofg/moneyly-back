@@ -1,13 +1,18 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/middlewares/auth';
+import type { AuthRequest } from '@modules/auth/auth.types';
 import { financialPeriodService } from '@modules/financial-period';
 import { updateFinancialPeriodUseCase } from './use-cases/update-financial-period.use-case';
 import { updateIncomeAndPeriodUseCase } from './use-cases/update-income-and-period.use-case';
 import { NotFoundError } from '@core/errors';
+import { DEFAULT_FINANCIAL_DAY_END, DEFAULT_FINANCIAL_DAY_START } from './user.constants';
 
 export const getMe = asyncHandler<AuthRequest>(async (req, res) => {
   const { id, name, email, financialDayStart, financialDayEnd, firstAccess, createdAt } = req.user;
+  let dayStart = DEFAULT_FINANCIAL_DAY_START;
+  if (financialDayStart != null) dayStart = financialDayStart;
+  let dayEnd = DEFAULT_FINANCIAL_DAY_END;
+  if (financialDayEnd != null) dayEnd = financialDayEnd;
 
   return ResponseHandler.success(
     res,
@@ -15,8 +20,8 @@ export const getMe = asyncHandler<AuthRequest>(async (req, res) => {
       id,
       name,
       email,
-      financialDayStart: financialDayStart ?? 1,
-      financialDayEnd: financialDayEnd ?? 31,
+      financialDayStart: dayStart,
+      financialDayEnd: dayEnd,
       firstAccess,
       createdAt,
     },

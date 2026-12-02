@@ -7,5 +7,3 @@ const fid = z.string().min(8, 'FID inválido').max(512, 'FID inválido');
 export const registerDeviceSchema = z.object({ fid });
 
 export const deviceFidParamSchema = z.object({ fid });
-
-export type RegisterDeviceInput = z.infer<typeof registerDeviceSchema>;

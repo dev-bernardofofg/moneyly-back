@@ -4,7 +4,7 @@ import { createDefaultPreferencesForUser } from '@infra/db/seed';
 import { userRepository } from '@modules/user';
 import { issueTokenPair } from '../services/issue-token-pair';
 import { ensureEmailNotExists } from '../validations/session.validation';
-import type { CreateUserInput } from '../schemas/auth.schema';
+import type { CreateUserInput } from '../auth.types';
 
 export const signUpUseCase = async ({ name, email, password }: CreateUserInput) => {
   await ensureEmailNotExists(email);

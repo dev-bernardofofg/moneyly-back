@@ -1,4 +1,4 @@
-import type { NewTransfer, Transfer } from '@infra/db/schema';
+import type { NewTransfer, Transfer } from '@infra/db/schema.types';
 
 export interface ITransferRepository {
   create(data: Omit<NewTransfer, 'id' | 'createdAt'>): Promise<Transfer>;

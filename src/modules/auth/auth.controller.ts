@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { mapUserResponse } from './helpers/mappers';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from './middlewares/auth';
+import type { AuthRequest } from './auth.types';
 import { BadRequestError } from '@core/errors';
 import { googleSignInUseCase } from './use-cases/google-sign-in.use-case';
 import { logoutUseCase } from './use-cases/logout.use-case';

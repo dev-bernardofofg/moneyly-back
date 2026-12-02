@@ -2,6 +2,7 @@ import { sumAmounts } from '@core/helpers/amount';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { financialPeriodService } from '@modules/financial-period';
 import { requireUser } from '@modules/user';
+import { PERCENT_BASE, PERCENTAGE_DECIMALS_FACTOR } from '../budget.constants';
 import type { BudgetProgress } from '../budget.types';
 import { getBudgetStatus } from '../helpers/budget-status';
 import { budgetRepository } from '../repositories/budget.repository';
@@ -28,14 +29,16 @@ export const getBudgetProgressUseCase = async (
 
     const monthlyLimit = Number(budget.monthlyLimit);
     const percentage =
-      monthlyLimit > 0 ? Math.min((categoryExpenses / monthlyLimit) * 100, 100) : 0;
+      monthlyLimit > 0
+        ? Math.min((categoryExpenses / monthlyLimit) * PERCENT_BASE, PERCENT_BASE)
+        : 0;
     const remaining = Math.max(0, monthlyLimit - categoryExpenses);
 
     return {
       ...budget,
       spent: categoryExpenses,
       remaining,
-      percentage: Math.round(percentage * 100) / 100,
+      percentage: Math.round(percentage * PERCENTAGE_DECIMALS_FACTOR) / PERCENTAGE_DECIMALS_FACTOR,
       status: getBudgetStatus(percentage),
     };
   });

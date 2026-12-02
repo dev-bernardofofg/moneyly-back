@@ -4,8 +4,8 @@ import { requireUser } from '@modules/user';
 import {
   excludeActiveRecurring,
   groupSubscriptionCandidates,
-  type SubscriptionCandidate,
 } from '../helpers/subscription-detector';
+import type { SubscriptionCandidate } from '../subscription.types';
 
 export const detectSubscriptionsUseCase = async (
   userId: string

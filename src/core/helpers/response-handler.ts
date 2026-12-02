@@ -1,4 +1,10 @@
 import { Response } from 'express';
+import {
+  ErrorResponse,
+  PaginatedInput,
+  PaginatedResponse,
+  SuccessResponse,
+} from './response-handler.types';
 
 /**
  * Normaliza valores decimais do banco (remove .00 desnecessário)
@@ -42,35 +48,6 @@ export const normalizeDecimals = (obj: unknown): unknown => {
   return obj;
 };
 
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  details?: unknown;
-  message?: string;
-}
-
-export interface PaginatedResponse<T> extends ApiResponse<T[]> {
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-    hasNext: boolean;
-    hasPrev: boolean;
-  };
-}
-export interface SuccessResponse<T> {
-  data: T;
-  message?: string;
-}
-
-export interface ErrorResponse {
-  success: false;
-  error: string;
-  details?: unknown;
-}
-
 export class ResponseHandler {
   static success<T>(
     res: Response,
@@ -81,10 +58,8 @@ export class ResponseHandler {
     // Normalizar decimais nos dados antes de retornar
     const normalizedData = normalizeDecimals(data) as T;
 
-    const response: SuccessResponse<T> = {
-      data: normalizedData,
-      ...(message ? { message } : {}),
-    };
+    const response: SuccessResponse<T> = { data: normalizedData };
+    if (message) response.message = message;
 
     return res.status(statusCode).json(response);
   }
@@ -95,11 +70,8 @@ export class ResponseHandler {
     details?: unknown,
     statusCode = 400
   ): Response<ErrorResponse> {
-    const response: ErrorResponse = {
-      success: false,
-      error,
-      ...(details ? { details } : {}),
-    };
+    const response: ErrorResponse = { success: false, error };
+    if (details) response.details = details;
 
     return res.status(statusCode).json(response);
   }
@@ -132,21 +104,16 @@ export class ResponseHandler {
   static paginated<T>(
     res: Response,
     data: T[],
-    pagination: {
-      page: number;
-      limit: number;
-      total: number;
-      totalPages: number;
-      hasNext?: boolean;
-      hasPrev?: boolean;
-    },
+    pagination: PaginatedInput,
     message?: string,
     extra?: Record<string, unknown>
   ): Response<PaginatedResponse<T>> {
     const normalizedData = normalizeDecimals(data) as T[];
-    const normalizedExtra = extra
-      ? (normalizeDecimals(extra) as Record<string, unknown>)
-      : undefined;
+
+    let hasNext = pagination.page < pagination.totalPages;
+    if (pagination.hasNext != null) hasNext = pagination.hasNext;
+    let hasPrev = pagination.page > 1;
+    if (pagination.hasPrev != null) hasPrev = pagination.hasPrev;
 
     const response: PaginatedResponse<T> & Record<string, unknown> = {
       success: true,
@@ -156,12 +123,12 @@ export class ResponseHandler {
         limit: pagination.limit,
         total: pagination.total,
         totalPages: pagination.totalPages,
-        hasNext: pagination.hasNext ?? pagination.page < pagination.totalPages,
-        hasPrev: pagination.hasPrev ?? pagination.page > 1,
+        hasNext,
+        hasPrev,
       },
-      ...(normalizedExtra ?? {}),
-      ...(message ? { message } : {}),
     };
+    if (extra) Object.assign(response, normalizeDecimals(extra));
+    if (message) response.message = message;
 
     return res.status(200).json(response);
   }

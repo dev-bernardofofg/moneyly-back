@@ -1,7 +1,5 @@
-import {
-  buildComparison,
-  type ComparativePeriod,
-} from '@modules/overview/helpers/comparative-insights';
+import { buildComparison } from '@modules/overview/helpers/comparative-insights';
+import type { ComparativePeriod } from '@modules/overview/overview.types';
 
 type Tx = Parameters<typeof buildComparison>[0][number];
 

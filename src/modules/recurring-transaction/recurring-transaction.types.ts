@@ -1,3 +1,10 @@
+import type { z } from 'zod';
+import type {
+  fromSubscriptionSchema,
+  recurringTransactionSchema,
+  recurringTransactionUpdateSchema,
+} from './schemas/recurring-transaction.schema';
+
 export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 export interface CreateRecurringTransactionInput {
@@ -25,4 +32,49 @@ export interface UpdateRecurringTransactionInput {
   description?: string;
   isActive?: boolean;
   totalInstallments?: number;
+}
+
+export type CreateRecurringTransactionBody = z.infer<typeof recurringTransactionSchema>;
+export type UpdateRecurringTransactionBody = z.infer<typeof recurringTransactionUpdateSchema>;
+export type FromSubscriptionBody = z.infer<typeof fromSubscriptionSchema>;
+
+export interface RecurrenceSchedule {
+  frequency: RecurringFrequency;
+  dayOfMonth: number | null;
+  dayOfWeek: number | null;
+  nextExecution: Date;
+  startDate: Date | null;
+  totalInstallments: number | null;
+  executedInstallments: number;
+}
+
+export interface SalaryCandidate extends RecurrenceSchedule {
+  id: string;
+  type: string;
+  isActive: boolean;
+  amount: number | string;
+}
+
+export interface SalaryOccurrence<T> {
+  recurrence: T;
+  date: Date;
+}
+
+export interface OvertimeMonth {
+  month: number;
+  year: number;
+}
+
+export interface AdvanceableSchedule {
+  frequency: RecurringFrequency;
+  dayOfMonth: number | null;
+  dayOfWeek: number | null;
+  nextExecution: Date;
+  totalInstallments: number | null;
+  executedInstallments: number;
+}
+
+export interface AdvancedSchedule {
+  nextExecution: Date;
+  advanced: number;
 }

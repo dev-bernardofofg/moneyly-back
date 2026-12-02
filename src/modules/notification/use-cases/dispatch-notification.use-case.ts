@@ -1,9 +1,8 @@
-import type { NewNotification, Notification } from '@infra/db/schema';
+import type { Notification } from '@infra/db/schema.types';
+import type { NotificationInput } from '../notification.types';
 import { notificationRepository } from '../repositories/notification.repository';
 import { sendPushToUser } from '../services/push.service';
 import { resolvePushVisual } from '../helpers/push-visual';
-
-type NotificationInput = Omit<NewNotification, 'id' | 'createdAt'>;
 
 /**
  * Cria a notificação in-app (idempotente via dedupeKey) e dispara o push.
@@ -22,6 +21,9 @@ export const dispatchNotification = async (
 
   const visual = resolvePushVisual(created.type, created.relatedId);
 
+  let relatedId: string | undefined;
+  if (created.relatedId != null) relatedId = created.relatedId;
+
   await sendPushToUser(created.userId, {
     title: created.title,
     body: created.message,
@@ -31,7 +33,7 @@ export const dispatchNotification = async (
     badge: visual.badge,
     notificationId: created.id,
     type: created.type,
-    relatedId: created.relatedId ?? undefined,
+    relatedId,
   });
 
   return created;

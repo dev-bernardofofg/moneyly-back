@@ -1,16 +1,9 @@
 import { financialPeriodService } from '@modules/financial-period';
+import type { CreateGoalInput } from '../goal.types';
 import { monthsUntilDate } from '../helpers/months-until-date';
 import { goalRepository } from '../repositories/goal.repository';
 
-export const createGoalUseCase = async (
-  userId: string,
-  data: {
-    title: string;
-    description?: string;
-    targetAmount: number;
-    targetDate: string;
-  }
-) => {
+export const createGoalUseCase = async (userId: string, data: CreateGoalInput) => {
   const targetDate = new Date(data.targetDate);
 
   const [goal] = await Promise.all([

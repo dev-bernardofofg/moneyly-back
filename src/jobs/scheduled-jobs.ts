@@ -1,23 +1,11 @@
 import { logger } from '@core/lib/logger';
-import {
-  processBillReminders,
-  processCardBillReminders,
-  processCheckInReminders,
-} from '@modules/notification';
-import { processRecurringTransactions } from '@modules/recurring-transaction';
+import { SCHEDULED_JOBS } from './scheduled-jobs.constants';
+import type { ScheduledJobsResult } from './scheduled-jobs.types';
 
-const JOBS = [
-  { name: 'recurring transactions', run: processRecurringTransactions },
-  { name: 'bill reminders', run: processBillReminders },
-  { name: 'card bill reminders', run: processCardBillReminders },
-  { name: 'check-in reminders', run: processCheckInReminders },
-] as const;
-
-// Sequencial: recorrências avançam o calendário antes dos lembretes que leem nextExecution.
-export const runScheduledJobs = async (): Promise<{ failed: string[] }> => {
+export const runScheduledJobs = async (): Promise<ScheduledJobsResult> => {
   const failed: string[] = [];
 
-  for (const job of JOBS) {
+  for (const job of SCHEDULED_JOBS) {
     try {
       await job.run();
     } catch (error) {

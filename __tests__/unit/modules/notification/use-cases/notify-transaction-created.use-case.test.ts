@@ -1,6 +1,6 @@
 import { notifyTransactionCreated } from '@modules/notification/use-cases/notify-transaction-created.use-case';
 import { notificationRepository } from '@modules/notification/repositories/notification.repository';
-import type { Transaction } from '@infra/db/schema';
+import type { Transaction } from '@infra/db/schema.types';
 
 jest.mock('@modules/notification/repositories/notification.repository');
 jest.mock('@modules/notification/services/push.service', () => ({

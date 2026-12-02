@@ -1,16 +1,9 @@
 import { and, count, eq, getTableColumns, gt, isNull, lte, ne, or } from 'drizzle-orm';
 import { db } from '@infra/db';
-import {
-  accounts,
-  recurringTransactions,
-  type NewRecurringTransaction,
-  type RecurringTransaction,
-} from '@infra/db/schema';
-import {
-  PaginationHelper,
-  type PaginationQuery,
-  type PaginationResult,
-} from '@core/helpers/pagination';
+import { accounts, recurringTransactions } from '@infra/db/schema';
+import type { NewRecurringTransaction, RecurringTransaction } from '@infra/db/schema.types';
+import { PaginationHelper } from '@core/helpers/pagination';
+import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import type { IRecurringTransactionRepository } from './IRecurringTransactionRepository';
 
 export const recurringTransactionRepository = {
@@ -44,7 +37,9 @@ export const recurringTransactionRepository = {
       .select({ value: count() })
       .from(recurringTransactions)
       .where(and(...conditions));
-    const total = totalResult[0]?.value ?? 0;
+    let total = 0;
+    const totalRow = totalResult[0];
+    if (totalRow) total = totalRow.value;
 
     const data = await db
       .select()
@@ -64,7 +59,8 @@ export const recurringTransactionRepository = {
       .from(recurringTransactions)
       .where(and(eq(recurringTransactions.id, id), eq(recurringTransactions.userId, userId)))
       .limit(1);
-    return recurring ?? null;
+    if (!recurring) return null;
+    return recurring;
   },
 
   async findDueTransactions(now: Date = new Date()): Promise<RecurringTransaction[]> {
@@ -86,7 +82,8 @@ export const recurringTransactionRepository = {
       .set({ ...data, updatedAt: new Date() })
       .where(and(eq(recurringTransactions.id, id), eq(recurringTransactions.userId, userId)))
       .returning();
-    return updated ?? null;
+    if (!updated) return null;
+    return updated;
   },
 
   /**
@@ -154,7 +151,8 @@ export const recurringTransactionRepository = {
       .set({ isActive: true, nextExecution, updatedAt: new Date() })
       .where(and(eq(recurringTransactions.id, id), eq(recurringTransactions.userId, userId)))
       .returning();
-    return updated ?? null;
+    if (!updated) return null;
+    return updated;
   },
 
   async deactivate(id: string, userId: string): Promise<boolean> {

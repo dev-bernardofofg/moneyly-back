@@ -1,16 +1,14 @@
 import { format } from 'date-fns';
 import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
+import type { MonthlySummaryEntry, TransactionFilters } from '../transaction.types';
 
 export const getMonthlySummaryUseCase = async (
   userId: string,
-  filters: { startDate?: Date; endDate?: Date }
+  filters: Pick<TransactionFilters, 'startDate' | 'endDate'>
 ) => {
   const txns = await transactionRepository.findByUserId(userId, filters);
-  const summary: Record<
-    string,
-    { income: number; expense: number; percentUsed: number | null; alert: string | null }
-  > = {};
+  const summary: Record<string, MonthlySummaryEntry> = {};
 
   for (const tx of txns) {
     const monthKey = format(new Date(tx.date), 'yyyy-MM');

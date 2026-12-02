@@ -32,5 +32,3 @@ export const baseFilterSchema = dateRangeFilterSchema
   .merge(typeFilterSchema)
   .merge(categoryFilterSchema)
   .merge(accountFilterSchema);
-
-export type BaseFilters = z.infer<typeof baseFilterSchema>;

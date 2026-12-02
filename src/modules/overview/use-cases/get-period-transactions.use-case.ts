@@ -3,10 +3,11 @@ import { formatPeriodLabel, getCurrentFinancialPeriod } from '@modules/financial
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import type { TransactionWithCategory } from '@modules/transaction';
 import { transactionRepository } from '@modules/transaction';
+import type { FinancialDays } from '../overview.types';
 
 export const getPeriodTransactionsUseCase = async (
   userId: string,
-  financial?: { startDay: number; endDay: number },
+  financial?: FinancialDays,
   periodId?: string
 ) => {
   const storedPeriods = await financialPeriodRepository.findAllByUserWithTransactionCount(userId);

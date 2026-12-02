@@ -1,86 +1,16 @@
 import { sumAmounts } from '@core/helpers/amount';
-import { spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
-import type { Account } from '@infra/db/schema';
+import { spMidnight } from '@core/helpers/dates';
 import { billingDateFor, dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { listAccountsUseCase } from '@modules/account-management/use-cases/account.use-cases';
-import { financialPeriodService } from '@modules/financial-period';
-import { overtimeRepository } from '@modules/overtime/repositories/overtime.repository';
-import {
-  findSalary,
-  occurrencesBetween,
-  overtimeMonthForSalary,
-} from '@modules/recurring-transaction/helpers/occurrences';
+import { findSalary, occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { requireUser } from '@modules/user';
-import {
-  calculateFreeBalance,
-  getFreeBalanceConfidence,
-  type ForecastConfidence,
-} from '../helpers/free-balance';
-
-export type FreeBalance = {
-  total: number;
-  until: string;
-  confidence: ForecastConfidence;
-  components: {
-    accountsBalance: number;
-    otherIncome: number;
-    recurringExpense: number;
-    cardBills: number;
-  };
-  nextPayment: { date: string; salary: number; overtime: number; total: number } | null;
-  committedAfter: number;
-};
-
-const nextDay = (date: Date) => {
-  const { year, month, day } = spParts(date);
-  return spMidnightPlusDays(year, month, day, 1);
-};
-
-// Data até onde o dinheiro real é conhecido: sem cobertura, vale hoje.
-const checkingCoverage = (
-  checking: Pick<Account, 'dataThrough' | 'openingBalanceDate'>[],
-  today: Date
-) => {
-  const dates = checking.flatMap(({ dataThrough, openingBalanceDate }) =>
-    [dataThrough, openingBalanceDate].flatMap((date) => (date ? [date.getTime()] : []))
-  );
-  return dates.length > 0 ? new Date(Math.max(...dates)) : today;
-};
-
-// Saldo informado já contém o que aconteceu até a data dele, mesmo além do extrato importado.
-const predictedAfter = (
-  account: Pick<Account, 'type' | 'dataThrough' | 'openingBalanceDate'> | undefined,
-  today: Date
-) => {
-  const covered = account?.dataThrough ?? today;
-  const opening = account?.type === 'checking' ? account.openingBalanceDate : null;
-  return opening && opening.getTime() > covered.getTime() ? opening : covered;
-};
-
-const getWindow = async (userId: string, salaryDate?: Date) => {
-  if (salaryDate) return { until: salaryDate, end: salaryDate };
-  const period = await financialPeriodService.ensureCurrentPeriodExists(userId);
-  const until = new Date(period.endDate);
-  return { until, end: nextDay(until) };
-};
-
-const getNextPayment = async (
-  userId: string,
-  { date, recurrence }: { date: Date; recurrence: { amount: number } }
-) => {
-  const overtime = sumAmounts(
-    await overtimeRepository.findByUserId(userId, overtimeMonthForSalary(date))
-  );
-  return {
-    date: date.toISOString(),
-    salary: recurrence.amount,
-    overtime,
-    total: recurrence.amount + overtime,
-  };
-};
+import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
+import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
+import { getNextPayment, getWindow } from '../helpers/free-balance-window';
+import type { FreeBalance } from '../overview.types';
 
 export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance> => {
   await requireUser(userId);
@@ -150,10 +80,10 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     openBills.filter(({ due }) => due.getTime() >= windowEnd.getTime())
   );
 
-  const accountsBalance = checking.reduce(
-    (total, account) => total + (account.currentBalance ?? 0),
-    0
-  );
+  const accountsBalance = checking.reduce((total, account) => {
+    if (account.currentBalance == null) return total;
+    return total + account.currentBalance;
+  }, 0);
 
   return {
     total: calculateFreeBalance({ accountsBalance, otherIncome, recurringExpense, cardBills }),

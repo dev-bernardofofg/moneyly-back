@@ -1,3 +1,4 @@
+import type { RegisterDeviceResult } from '../notification.types';
 import { deviceRegistrationRepository } from '../repositories/device-registration.repository';
 
 /**
@@ -8,7 +9,7 @@ export const registerDeviceUseCase = async (
   userId: string,
   fid: string,
   userAgent?: string
-): Promise<{ registered: true }> => {
+): Promise<RegisterDeviceResult> => {
   await deviceRegistrationRepository.upsert(userId, fid, userAgent);
   return { registered: true };
 };

@@ -1,6 +1,6 @@
 import { issueTokenPair } from '../services/issue-token-pair';
 import { validateCreateSession } from '../validations/session.validation';
-import type { CreateSessionInput } from '../schemas/auth.schema';
+import type { CreateSessionInput } from '../auth.types';
 
 export const signInUseCase = async ({ email, password }: CreateSessionInput) => {
   const user = await validateCreateSession(email, password);

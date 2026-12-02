@@ -1,25 +1,17 @@
 import { parseTransactionDate } from '@core/helpers/dates';
-import { HttpError } from '@core/errors/http-error';
+import { NotFoundError } from '@core/errors';
 import { billingDateFor } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '../repositories/transaction.repository';
+import type { UpdateTransactionData } from '../transaction.types';
 import { validateCategoryExistsForUser } from '../validations/transaction.validation';
 
 export const updateTransactionUseCase = async (
   id: string,
   userId: string,
-  updateData: Partial<{
-    type: 'income' | 'expense';
-    title: string;
-    amount: number;
-    categoryId: string;
-    description: string | null;
-    date: Date;
-    periodId: string;
-    accountId: string;
-  }>
+  updateData: UpdateTransactionData
 ) => {
   if (updateData.categoryId) {
     await validateCategoryExistsForUser(updateData.categoryId, userId);
@@ -29,13 +21,13 @@ export const updateTransactionUseCase = async (
   // qualquer uma recalcula com o valor atual da outra.
   if (updateData.date || updateData.accountId) {
     const existing = await transactionRepository.findByIdAndUserId(id, userId);
-    if (!existing) throw new HttpError(404, 'Transação não encontrada');
+    if (!existing) throw new NotFoundError('Transação não encontrada');
 
     // Conta atual pode estar desativada: editar só a data não pode falhar por isso.
     const account = updateData.accountId
       ? await resolveAccount(userId, updateData.accountId)
       : await accountRepository.findByIdAndUserId(existing.accountId, userId);
-    if (!account) throw new HttpError(404, 'Conta não encontrada');
+    if (!account) throw new NotFoundError('Conta não encontrada');
     // Contrato: dia-semântica → instante canônico (meia-noite SP).
     const date = updateData.date ? parseTransactionDate(updateData.date) : existing.date;
 
@@ -49,7 +41,7 @@ export const updateTransactionUseCase = async (
 
   const transaction = await transactionRepository.update(id, userId, updateData);
 
-  if (!transaction) throw new HttpError(404, 'Transação não encontrada');
+  if (!transaction) throw new NotFoundError('Transação não encontrada');
 
   return transaction;
 };

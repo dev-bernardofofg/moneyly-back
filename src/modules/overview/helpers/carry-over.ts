@@ -1,16 +1,4 @@
-interface BalanceAccount {
-  id: string;
-  type: 'checking' | 'credit_card';
-  openingBalance: number;
-  openingBalanceDate: Date | null;
-}
-
-interface Flow {
-  accountId: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: Date;
-}
+import type { BalanceAccount, CarryOverFlow } from '../overview.types';
 
 /**
  * Saldos iniciais das contas correntes vigentes até o fim do período. Cada saldo tem um corte:
@@ -31,15 +19,17 @@ export function buildOpeningBalances(accounts: BalanceAccount[], periodEnd: Date
     ? Math.min(...active.map((a) => a.openingBalanceDate!.getTime()))
     : null;
 
-  const counts = (flow: Pick<Flow, 'accountId' | 'date'>) => {
-    const cutoff = cutoffById.get(flow.accountId) ?? globalCutoff;
+  const counts = (flow: Pick<CarryOverFlow, 'accountId' | 'date'>) => {
+    let cutoff = globalCutoff;
+    const accountCutoff = cutoffById.get(flow.accountId);
+    if (accountCutoff !== undefined) cutoff = accountCutoff;
     return cutoff === null || new Date(flow.date).getTime() > cutoff;
   };
 
   const opening = active.reduce((total, a) => total + Number(a.openingBalance), 0);
 
   /** Saldo trazido para o período: saldos iniciais + fluxos de períodos anteriores após o corte. */
-  const carryOver = (previousFlows: Flow[]) =>
+  const carryOver = (previousFlows: CarryOverFlow[]) =>
     opening +
     previousFlows
       .filter(counts)

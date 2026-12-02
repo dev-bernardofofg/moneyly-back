@@ -3,19 +3,8 @@ import { recurringTransactionRepository } from '@modules/recurring-transaction/r
 import { excludeActiveRecurring, groupSubscriptionCandidates } from '@modules/subscription';
 import { transactionRepository } from '@modules/transaction';
 import { buildComparison } from '../helpers/comparative-insights';
-
-export interface DashboardPreviews {
-  subscriptions: {
-    count: number;
-    topMonthlyCost: number | null;
-    topTitle: string | null;
-  };
-  comparison: {
-    signal: 'up' | 'down' | 'stable';
-    deltaPct: number | null;
-    topHighlight: string | null;
-  };
-}
+import { DASHBOARD_PREVIEW_PERIODS_COUNT } from '../overview.constants';
+import type { DashboardPreviews } from '../overview.types';
 
 /**
  * Prévia compacta de F3/F4 p/ o dashboard (F5). 1 só findAllByUserId,
@@ -32,14 +21,21 @@ export const getDashboardPreviewsUseCase = async (
   ]);
 
   const subs = excludeActiveRecurring(groupSubscriptionCandidates(transactions), activeRecurring);
-  const topSub = subs[0] ?? null;
+  const topSub = subs[0];
 
-  const periods = getPreviousFinancialPeriods(financialDayStart, financialDayEnd, 4).map((p) => ({
+  const periods = getPreviousFinancialPeriods(
+    financialDayStart,
+    financialDayEnd,
+    DASHBOARD_PREVIEW_PERIODS_COUNT
+  ).map((p) => ({
     startDate: p.startDate,
     endDate: p.endDate,
     label: formatPeriodLabel(p.startDate, p.endDate),
   }));
   const cmp = buildComparison(transactions, periods);
+  let topHighlight: string | null = null;
+  const firstHighlight = cmp.highlights[0];
+  if (firstHighlight !== undefined) topHighlight = firstHighlight;
 
   return {
     subscriptions: {
@@ -50,7 +46,7 @@ export const getDashboardPreviewsUseCase = async (
     comparison: {
       signal: cmp.totals.signal,
       deltaPct: cmp.totals.deltaPct,
-      topHighlight: cmp.highlights[0] ?? null,
+      topHighlight,
     },
   };
 };

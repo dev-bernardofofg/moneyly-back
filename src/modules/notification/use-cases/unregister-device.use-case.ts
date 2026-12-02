@@ -1,3 +1,4 @@
+import type { UnregisterDeviceResult } from '../notification.types';
 import { deviceRegistrationRepository } from '../repositories/device-registration.repository';
 
 /**
@@ -7,7 +8,7 @@ import { deviceRegistrationRepository } from '../repositories/device-registratio
 export const unregisterDeviceUseCase = async (
   userId: string,
   fid: string
-): Promise<{ unregistered: true }> => {
+): Promise<UnregisterDeviceResult> => {
   await deviceRegistrationRepository.deleteByFid(userId, fid);
   return { unregistered: true };
 };

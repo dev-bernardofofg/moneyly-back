@@ -1,7 +1,8 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { deviceRegistrations, type DeviceRegistration } from '@infra/db/schema';
-import type { IDeviceRegistrationRepository } from './interfaces';
+import { deviceRegistrations } from '@infra/db/schema';
+import type { DeviceRegistration } from '@infra/db/schema.types';
+import type { IDeviceRegistrationRepository } from './IDeviceRegistrationRepository';
 
 export const deviceRegistrationRepository = {
   /**
@@ -9,12 +10,15 @@ export const deviceRegistrationRepository = {
    * usuário tem o registro transferido em vez de duplicado.
    */
   async upsert(userId: string, fid: string, userAgent?: string): Promise<DeviceRegistration> {
+    let storedUserAgent: string | null = null;
+    if (userAgent != null) storedUserAgent = userAgent;
+
     const [saved] = await db
       .insert(deviceRegistrations)
-      .values({ userId, fid, userAgent: userAgent ?? null })
+      .values({ userId, fid, userAgent: storedUserAgent })
       .onConflictDoUpdate({
         target: deviceRegistrations.fid,
-        set: { userId, userAgent: userAgent ?? null, lastSeenAt: new Date() },
+        set: { userId, userAgent: storedUserAgent, lastSeenAt: new Date() },
       })
       .returning();
 

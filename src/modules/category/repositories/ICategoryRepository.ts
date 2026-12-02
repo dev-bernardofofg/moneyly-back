@@ -1,5 +1,6 @@
-import type { Category, NewCategory } from '@infra/db/schema';
-import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination';
+import type { Category, NewCategory } from '@infra/db/schema.types';
+import type { GlobalCategoryVisibilityResult } from '../category.types';
+import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 
 export interface ICategoryRepository {
   create(data: NewCategory): Promise<Category | undefined>;
@@ -16,5 +17,8 @@ export interface ICategoryRepository {
   findGlobalCategories(): Promise<Category[]>;
   createGlobalCategory(name: string): Promise<Category | undefined>;
   hideGlobalCategoryForUser(userId: string, categoryId: string): Promise<unknown>;
-  showGlobalCategoryForUser(userId: string, categoryId: string): Promise<{ message: string }>;
+  showGlobalCategoryForUser(
+    userId: string,
+    categoryId: string
+  ): Promise<GlobalCategoryVisibilityResult>;
 }

@@ -5,10 +5,8 @@ import { nextDueDate } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { billTotal } from '@modules/transaction/use-cases/bill-total.use-case';
+import { DAY_MS, REMINDER_WINDOW_DAYS } from '../notification.constants';
 import { dispatchNotification } from './dispatch-notification.use-case';
-
-const REMINDER_WINDOW_DAYS = 3;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Lembra a fatura do cartão que vence nos próximos REMINDER_WINDOW_DAYS dias enquanto não

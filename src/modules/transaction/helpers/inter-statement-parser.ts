@@ -1,5 +1,7 @@
 import { spMidnight } from '@core/helpers/dates';
-import { earliestDate, type OfxStatement, type OfxTransaction } from './ofx-parser';
+import type { OfxStatement, OfxTransaction } from '../transaction.types';
+import { nextOccurrenceOrder } from './occurrence-order';
+import { earliestDate } from './ofx-parser';
 
 const MONTHS = [
   'janeiro',
@@ -69,8 +71,7 @@ export function parseInterStatement(text: string): OfxStatement | null {
 
     // Sem id no PDF: o saldo do dia ou a posição mudariam entre extratos sobrepostos.
     const key = `${date.toISOString().slice(0, 10)}:${type}:${amount}:${title.toLowerCase()}`;
-    const order = (occurrences.get(key) ?? 0) + 1;
-    occurrences.set(key, order);
+    const order = nextOccurrenceOrder(occurrences, key);
     transactions.push({
       externalId: `inter-pdf:${accountKey}:${key}:${order}`.slice(0, 200),
       type,
@@ -80,11 +81,12 @@ export function parseInterStatement(text: string): OfxStatement | null {
     });
   }
 
-  const through =
-    periodDay(4) ??
-    (transactions.length > 0
-      ? new Date(Math.max(...transactions.map((row) => row.date.getTime())))
-      : undefined);
+  let through = periodDay(4);
+  if (through === undefined && transactions.length > 0) {
+    through = new Date(Math.max(...transactions.map((row) => row.date.getTime())));
+  }
   if (!through) return null;
-  return { accountKey, from: periodDay(1) ?? earliestDate(transactions), through, transactions };
+  let from = periodDay(1);
+  if (from === undefined) from = earliestDate(transactions);
+  return { accountKey, from, through, transactions };
 }

@@ -1,25 +1,7 @@
-export interface TransactionFiltersQuery {
-  category?: string;
-  startDate?: string;
-  endDate?: string;
-  periodId?: string;
-  type?: 'income' | 'expense';
-  accountId?: string;
-}
+import type { TransactionFilters, TransactionFiltersQuery } from '../transaction.types';
 
-export interface BuiltTransactionFilters {
-  category?: string;
-  startDate?: Date;
-  endDate?: Date;
-  periodId?: string;
-  type?: 'income' | 'expense';
-  accountId?: string;
-}
-
-export const buildTransactionFilters = (
-  query: TransactionFiltersQuery
-): BuiltTransactionFilters => {
-  const filters: BuiltTransactionFilters = {};
+export const buildTransactionFilters = (query: TransactionFiltersQuery): TransactionFilters => {
+  const filters: TransactionFilters = {};
   if (query.category) filters.category = query.category;
   if (query.periodId) filters.periodId = query.periodId;
   if (query.type) filters.type = query.type;

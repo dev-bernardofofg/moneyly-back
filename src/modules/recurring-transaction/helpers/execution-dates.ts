@@ -19,13 +19,15 @@ export function calculateNextExecution(
       return spMidnightPlusDays(year, month, day, 1);
 
     case 'weekly': {
-      const target = dayOfWeek ?? weekday;
+      let target = weekday;
+      if (dayOfWeek != null) target = dayOfWeek;
       const daysUntil = (target - weekday + 7) % 7 || 7;
       return spMidnightPlusDays(year, month, day, daysUntil);
     }
 
     case 'monthly': {
-      const anchor = dayOfMonth ?? day;
+      let anchor = day;
+      if (dayOfMonth != null) anchor = dayOfMonth;
       return spMidnightOf(year, month + 1, anchor);
     }
 
@@ -48,7 +50,7 @@ export function calculateFirstExecution(
       return spMidnightPlusDays(year, month, day, 1);
 
     case 'weekly':
-      return calculateNextExecution('weekly', null, dayOfWeek ?? null, now);
+      return calculateNextExecution('weekly', null, dayOfWeek, now);
 
     case 'monthly': {
       if (dayOfMonth) {

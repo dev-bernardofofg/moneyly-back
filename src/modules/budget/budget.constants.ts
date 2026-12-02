@@ -1,0 +1,2 @@
+export const PERCENT_BASE = 100;
+export const PERCENTAGE_DECIMALS_FACTOR = 100;

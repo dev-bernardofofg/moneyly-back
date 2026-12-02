@@ -1,4 +1,4 @@
-import type { RecurringTransaction } from '@infra/db/schema';
+import type { RecurringTransaction } from '@infra/db/schema.types';
 import { spMidnight, spParts } from '@core/helpers/dates';
 import { resolveAccountId } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
@@ -12,18 +12,25 @@ export const createRecurringTransactionUseCase = async (
   data: CreateRecurringTransactionInput
 ): Promise<RecurringTransaction> => {
   // Contrato: dia-semântica → meia-noite SP.
-  const startDate = spMidnight(data.startDate ?? new Date());
+  let startDate = spMidnight(new Date());
+  if (data.startDate != null) startDate = spMidnight(data.startDate);
   const startParts = spParts(startDate);
 
   // Âncora persistida: sem ela, recorrência mensal criada dia 29-31 derraparia
   // após passar por um mês curto (28/fev viraria a nova âncora).
-  const dayOfMonth = data.dayOfMonth ?? (data.frequency === 'monthly' ? startParts.day : null);
-  const dayOfWeek = data.dayOfWeek ?? (data.frequency === 'weekly' ? startParts.weekday : null);
+  let dayOfMonth: number | null = null;
+  if (data.dayOfMonth != null) dayOfMonth = data.dayOfMonth;
+  else if (data.frequency === 'monthly') dayOfMonth = startParts.day;
+  let dayOfWeek: number | null = null;
+  if (data.dayOfWeek != null) dayOfWeek = data.dayOfWeek;
+  else if (data.frequency === 'weekly') dayOfWeek = startParts.weekday;
 
   if (data.accountId) await resolveAccountId(userId, data.accountId);
-  const accountId = data.accountId ?? null;
+  let accountId: string | null = null;
+  if (data.accountId != null) accountId = data.accountId;
 
-  const totalInstallments = data.totalInstallments ?? null;
+  let totalInstallments: number | null = null;
+  if (data.totalInstallments != null) totalInstallments = data.totalInstallments;
 
   // Não cria transação: o dinheiro vem do extrato. Ocorrências de hoje ficam para o cron;
   // as anteriores já contam como passadas, mantendo nextExecution e parcelas alinhados.
@@ -40,6 +47,9 @@ export const createRecurringTransactionUseCase = async (
     new Date(startOfToday.getTime() - 1)
   );
 
+  let description: string | null = null;
+  if (data.description != null) description = data.description;
+
   const months = calcMonthsNeeded(data.frequency, data.totalInstallments);
   const [recurring] = await Promise.all([
     recurringTransactionRepository.create({
@@ -55,7 +65,7 @@ export const createRecurringTransactionUseCase = async (
       startDate,
       nextExecution,
       isActive: totalInstallments === null || advanced < totalInstallments,
-      description: data.description ?? null,
+      description,
       totalInstallments,
       executedInstallments: advanced,
     }),

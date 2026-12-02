@@ -1,26 +1,14 @@
 import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { calculateNextExecution } from './execution-dates';
-import type { RecurringFrequency } from '../recurring-transaction.types';
+import type {
+  OvertimeMonth,
+  RecurrenceSchedule,
+  SalaryCandidate,
+  SalaryOccurrence,
+} from '../recurring-transaction.types';
 
 const MAX_OCCURRENCE_ITERATIONS = 5000;
 const FAR_FUTURE = new Date(8640000000000000);
-
-export type RecurrenceSchedule = {
-  frequency: RecurringFrequency;
-  dayOfMonth: number | null;
-  dayOfWeek: number | null;
-  nextExecution: Date;
-  startDate: Date | null;
-  totalInstallments: number | null;
-  executedInstallments: number;
-};
-
-export type SalaryCandidate = RecurrenceSchedule & {
-  id: string;
-  type: string;
-  isActive: boolean;
-  amount: number | string;
-};
 
 const stepBack = (rec: RecurrenceSchedule, from: Date): Date => {
   const { year, month, day } = spParts(from);
@@ -31,7 +19,7 @@ const stepBack = (rec: RecurrenceSchedule, from: Date): Date => {
     case 'weekly':
       return spMidnightPlusDays(year, month, day, -7);
     case 'monthly':
-      return spMidnightOf(year, month - 1, rec.dayOfMonth ?? day);
+      return spMidnightOf(year, month - 1, rec.dayOfMonth == null ? day : rec.dayOfMonth);
     case 'yearly':
       return spMidnightOf(year - 1, month, day);
   }
@@ -48,7 +36,9 @@ export function occurrencesBetween(
   const beforeMs = before.getTime();
   const nextMs = rec.nextExecution.getTime();
   // Início futuro grava nextExecution = startDate: sem esse piso, o passo para trás inventa datas.
-  const firstMs = (rec.startDate ?? rec.nextExecution).getTime();
+  let firstDate = rec.nextExecution;
+  if (rec.startDate != null) firstDate = rec.startDate;
+  const firstMs = firstDate.getTime();
 
   // O cron já avançou nextExecution: entre startDate e ele estão as ocorrências reais passadas.
   let cursor = rec.nextExecution;
@@ -89,7 +79,7 @@ export function occurrencesBetween(
 export function findSalary<T extends SalaryCandidate>(
   recurrences: T[],
   now: Date
-): { recurrence: T; date: Date } | null {
+): SalaryOccurrence<T> | null {
   const candidates = recurrences
     .filter((rec) => rec.isActive && rec.type === 'income' && rec.frequency === 'monthly')
     .sort((a, b) => Number(b.amount) - Number(a.amount));
@@ -101,7 +91,7 @@ export function findSalary<T extends SalaryCandidate>(
   return null;
 }
 
-export function overtimeMonthForSalary(salaryDate: Date): { month: number; year: number } {
+export function overtimeMonthForSalary(salaryDate: Date): OvertimeMonth {
   const { year, month } = spParts(salaryDate);
   const previous = new Date(Date.UTC(year, month - 1, 1));
   return { month: previous.getUTCMonth() + 1, year: previous.getUTCFullYear() };

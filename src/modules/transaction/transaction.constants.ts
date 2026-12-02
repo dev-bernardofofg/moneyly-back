@@ -1,0 +1,29 @@
+import { categories, transactions } from '@infra/db/schema';
+
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const TITLE_HISTORY_LIMIT = 2000;
+export const RECONCILE_MARGIN_MS = 3 * DAY_MS;
+export const TRANSFER_MATCH_WINDOW_MS = DAY_MS;
+export const BILL_PAYMENT_MAX_GAP_DAYS = 20;
+
+export const WRONG_ACCOUNT_TYPE = {
+  checking: 'Extrato de conta só entra em conta corrente. Escolha uma conta corrente.',
+  credit_card: 'Fatura só entra em cartão. Escolha um cartão.',
+};
+
+export const TRANSACTION_BASE_SELECT = {
+  id: transactions.id,
+  periodId: transactions.periodId,
+  recurringTransactionId: transactions.recurringTransactionId,
+  overtimeRecordId: transactions.overtimeRecordId,
+  accountId: transactions.accountId,
+  type: transactions.type,
+  title: transactions.title,
+  amount: transactions.amount,
+  description: transactions.description,
+  date: transactions.date,
+  createdAt: transactions.createdAt,
+  updatedAt: transactions.updatedAt,
+  category: { id: categories.id, name: categories.name },
+} as const;

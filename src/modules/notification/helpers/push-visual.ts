@@ -1,11 +1,7 @@
-export interface PushVisual {
-  url: string;
-  icon?: string;
-  image?: string;
-  badge?: string;
-}
+import { PUSH_BADGE } from '../notification.constants';
+import type { PushVisual } from '../notification.types';
 
-const BADGE = '/icons/badge.png';
+const BADGE = PUSH_BADGE;
 
 export const resolvePushVisual = (type: string, relatedId: string | null): PushVisual => {
   switch (type) {

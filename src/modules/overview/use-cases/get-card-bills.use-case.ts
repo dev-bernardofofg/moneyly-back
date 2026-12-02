@@ -1,5 +1,5 @@
 import { spMidnight } from '@core/helpers/dates';
-import { HttpError } from '@core/errors/http-error';
+import { NotFoundError } from '@core/errors';
 import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
@@ -15,7 +15,7 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
   const period = periodId
     ? await financialPeriodService.getPeriodById(periodId, userId)
     : await financialPeriodService.ensureCurrentPeriodExists(userId);
-  if (!period) throw new HttpError(404, 'Período não encontrado');
+  if (!period) throw new NotFoundError('Período não encontrado');
 
   const cards = (await accountRepository.findActiveByUserId(userId)).filter(
     (account) => account.type === 'credit_card'

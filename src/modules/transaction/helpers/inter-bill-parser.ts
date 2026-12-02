@@ -1,11 +1,6 @@
 import { spMidnight, spMidnightOf } from '@core/helpers/dates';
-import type { OfxStatement, OfxTransaction } from './ofx-parser';
-
-export interface BillStatement extends OfxStatement {
-  through: Date;
-  dueDate: Date;
-  total: number | null;
-}
+import type { BillStatement, OfxTransaction, PendingBillLine } from '../transaction.types';
+import { nextOccurrenceOrder } from './occurrence-order';
 
 const MONTHS: Record<string, number> = {
   jan: 0,
@@ -48,9 +43,9 @@ export function parseInterBill(text: string): BillStatement | null {
 
   const transactions: OfxTransaction[] = [];
   const occurrences = new Map<string, number>();
-  let pending: { date: Date; parts: string[] } | null = null;
+  let pending: PendingBillLine | null = null;
 
-  const finish = (entry: { date: Date; parts: string[] }) => {
+  const finish = (entry: PendingBillLine) => {
     const joined = entry.parts.join('\t');
     const amountMatch = joined.match(AMOUNT_END)!;
     const title = joined
@@ -67,8 +62,7 @@ export function parseInterBill(text: string): BillStatement | null {
 
     // Sem id no PDF: dia + valor + título + ordem, estável ao reimportar a mesma fatura.
     const key = `${entry.date.toISOString().slice(0, 10)}:${amount}:${title}`;
-    const order = (occurrences.get(key) ?? 0) + 1;
-    occurrences.set(key, order);
+    const order = nextOccurrenceOrder(occurrences, key);
     transactions.push({
       externalId: `inter-pdf:${key}:${order}`.slice(0, 200),
       type: amountMatch[1] ? 'income' : 'expense',
@@ -105,10 +99,12 @@ export function parseInterBill(text: string): BillStatement | null {
 
   if (transactions.length === 0) return null;
   const card = text.match(/CARTÃO \d{4}\*{4}(\d{4})/);
+  let cardNumber = 'pdf';
+  if (card?.[1] !== undefined) cardNumber = card[1];
   const totalIndex = lines.findIndex((line) => line === 'Total da sua fatura');
   const totalMatch = totalIndex >= 0 ? lines[totalIndex + 1]?.match(AMOUNT_END) : null;
   return {
-    accountKey: `inter:${card?.[1] ?? 'pdf'}`,
+    accountKey: `inter:${cardNumber}`,
     through: new Date(Math.max(...transactions.map((row) => row.date.getTime()))),
     dueDate,
     total: totalMatch ? toCents(totalMatch[2]!) : null,

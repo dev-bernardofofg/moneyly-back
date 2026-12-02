@@ -3,17 +3,8 @@ import { userRepository } from '@modules/user';
 import { dispatchNotification } from './dispatch-notification.use-case';
 import { getBudgetProgressUseCase } from '@modules/budget';
 import { financialPeriodService } from '@modules/financial-period';
-
-type BudgetStatus = 'safe' | 'attention' | 'warning' | 'exceeded';
-
-const STATUS_MAP: Record<
-  Exclude<BudgetStatus, 'safe'>,
-  { severity: 'info' | 'warning' | 'danger'; label: string }
-> = {
-  attention: { severity: 'info', label: 'atingiu 75%' },
-  warning: { severity: 'warning', label: 'atingiu 90%' },
-  exceeded: { severity: 'danger', label: 'foi excedido' },
-};
+import { BUDGET_ALERT_STATUS_MAP } from '../notification.constants';
+import type { BudgetStatus } from '../notification.types';
 
 export const processUserBudgetAlerts = async (userId: string): Promise<void> => {
   const period = await financialPeriodService.ensureCurrentPeriodExists(userId);
@@ -23,7 +14,7 @@ export const processUserBudgetAlerts = async (userId: string): Promise<void> => 
     const status = budget.status as BudgetStatus;
     if (status === 'safe') continue;
 
-    const map = STATUS_MAP[status];
+    const map = BUDGET_ALERT_STATUS_MAP[status];
     const dedupeKey = `budget:${budget.id}:${period.id}:${status}`;
 
     await dispatchNotification({

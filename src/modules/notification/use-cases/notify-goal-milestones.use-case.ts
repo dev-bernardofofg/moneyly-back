@@ -1,9 +1,7 @@
 import { formatCents } from '@core/helpers/amount';
+import { MILESTONE_COMPLETED_PERCENTAGE } from '../notification.constants';
+import type { MilestoneGoal, ReachedMilestone } from '../notification.types';
 import { dispatchNotification } from './dispatch-notification.use-case';
-
-interface ReachedMilestone {
-  percentage: number;
-}
 
 /**
  * Gera notificações para milestones recém-atingidos de uma meta (F9).
@@ -11,12 +9,12 @@ interface ReachedMilestone {
  */
 export const notifyGoalMilestones = async (
   userId: string,
-  goal: { id: string; title: string; targetAmount: number; currentAmount: number | null },
+  goal: MilestoneGoal,
   reachedMilestones: ReachedMilestone[]
 ): Promise<void> => {
   for (const milestone of reachedMilestones) {
     const dedupeKey = `goal:${goal.id}:milestone:${milestone.percentage}`;
-    const completed = milestone.percentage >= 100;
+    const completed = milestone.percentage >= MILESTONE_COMPLETED_PERCENTAGE;
 
     await dispatchNotification({
       userId,

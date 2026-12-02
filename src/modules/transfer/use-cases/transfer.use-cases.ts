@@ -1,11 +1,10 @@
 import { BadRequestError, NotFoundError } from '@core/errors';
 import { parseTransactionDate } from '@core/helpers/dates';
-import { HttpError } from '@core/errors/http-error';
-import type { Account } from '@infra/db/schema';
+import type { Account } from '@infra/db/schema.types';
 import { validateActiveAccount } from '@modules/account/validations/account.validation';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '../repositories/transfer.repository';
-import type { CreateTransferInput } from '../schemas/transfer.schema';
+import type { CreateTransferInput } from '../transfer.types';
 
 // Só entre contas correntes: pagar fatura não é transferência (as compras já contaram).
 export const validateTransferAccount = async (accountId: string, userId: string) => {
@@ -23,13 +22,15 @@ export const createTransferUseCase = async (userId: string, data: CreateTransfer
   ]);
   const date = parseTransactionDate(data.date);
   if (date.getTime() > Date.now()) throw new BadRequestError('A data não pode ser no futuro.');
+  let description: string | null = null;
+  if (data.description != null) description = data.description;
   return transferRepository.create({
     userId,
     fromAccountId: data.fromAccountId,
     toAccountId: data.toAccountId,
     amount: data.amount,
     date,
-    description: data.description ?? null,
+    description,
   });
 };
 
@@ -37,7 +38,7 @@ export const listTransfersUseCase = async (userId: string, periodId?: string) =>
   const period = periodId
     ? await financialPeriodService.getPeriodById(periodId, userId)
     : await financialPeriodService.ensureCurrentPeriodExists(userId);
-  if (!period) throw new HttpError(404, 'Período não encontrado');
+  if (!period) throw new NotFoundError('Período não encontrado');
   return transferRepository.findInRange(
     userId,
     new Date(period.startDate),

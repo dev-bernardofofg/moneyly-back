@@ -1,6 +1,180 @@
-import type { TransactionWithCategory } from './repositories/transaction.repository';
+import type { z } from 'zod';
+import type { Transaction } from '@infra/db/schema.types';
+import type { confirmImportSchema } from './schemas/transaction-import.schema';
+
+export type TransactionType = 'income' | 'expense';
+
+export interface CategoryRef {
+  id: string;
+  name: string;
+}
+
+export type TransactionWithCategory = Omit<Transaction, 'categoryId' | 'userId' | 'externalId'> & {
+  category: CategoryRef;
+};
 
 export type TransactionWithCategoryName = TransactionWithCategory;
+
+export type ConfirmImportInput = z.infer<typeof confirmImportSchema>;
+
+export interface UpdateTransactionData {
+  type?: TransactionType;
+  title?: string;
+  amount?: number;
+  categoryId?: string;
+  description?: string | null;
+  date?: Date;
+  periodId?: string;
+  accountId?: string;
+}
+
+export interface TransactionFiltersQuery {
+  category?: string;
+  startDate?: string;
+  endDate?: string;
+  periodId?: string;
+  type?: TransactionType;
+  accountId?: string;
+}
+
+export interface MonthlySummaryEntry {
+  income: number;
+  expense: number;
+  percentUsed: number | null;
+  alert: string | null;
+}
+
+export interface OfxTransaction {
+  externalId: string;
+  type: TransactionType;
+  amount: number;
+  date: Date;
+  title: string;
+}
+
+export interface OfxStatement {
+  accountKey: string;
+  // Primeiro dia coberto (meia-noite SP): DTSTART, período impresso ou a menor data de
+  // lançamento. Ausente em fatura, que não tem período escolhido.
+  from?: Date;
+  // Último dia coberto pelo arquivo (meia-noite SP): DTEND ou a maior data de lançamento.
+  // Ausente quando o arquivo não traz nenhum dos dois: cobertura desconhecida.
+  through?: Date;
+  transactions: OfxTransaction[];
+}
+
+export interface BillStatement extends OfxStatement {
+  through: Date;
+  dueDate: Date;
+  total: number | null;
+}
+
+export interface DatedRow {
+  date: Date;
+}
+
+export interface PendingBillLine {
+  date: Date;
+  parts: string[];
+}
+
+export interface NubankBillEntry {
+  date: Date;
+  title: string;
+  card: boolean;
+  negative: boolean;
+  amount: number;
+}
+
+export type PendingNubankEntry = Omit<NubankBillEntry, 'negative' | 'amount'>;
+
+export interface ReconcileRow {
+  externalId: string;
+  type: TransactionType;
+  amount: number;
+  date: Date;
+}
+
+export interface ReconcileCandidate {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  date: Date;
+  externalId: string | null;
+  recurringTransactionId: string | null;
+}
+
+export type ReconcileMatch =
+  // Já veio de outro arquivo (ex.: OFX do cartão antes do PDF da fatura).
+  | { kind: 'imported'; transactionId: string }
+  // Lançado no app (manual ou recorrência): confirmar liga a linha a ele em vez de duplicar.
+  | { kind: 'existing'; transactionId: string };
+
+export interface ReconcileOptions {
+  samePeriod?: boolean;
+}
+
+export interface ReconcileBest {
+  candidate: ReconcileCandidate;
+  score: number;
+}
+
+export interface HistoryEntry {
+  title: string;
+  categoryId: string;
+}
+
+export interface SuggestionRule {
+  type: TransactionType;
+  category: string;
+  keywords: string[];
+}
+
+// "fallback" = nada identificou a compra; o front avisa para o usuário escolher.
+export type SuggestionSource = 'history' | 'rule' | 'fallback';
+
+export interface CategorySuggestion {
+  categoryId: string | null;
+  source: SuggestionSource;
+}
+
+export interface ImportCategorySuggester {
+  suggest(title: string, type: TransactionType): CategorySuggestion;
+}
+
+export type ImportItemStatus =
+  | 'new'
+  | 'imported'
+  | 'possible_duplicate'
+  | 'bill_payment'
+  | 'transfer';
+
+export interface ImportedBillPayment {
+  type: TransactionType;
+  amount: number;
+  date: Date;
+}
+
+export interface StatementRow {
+  externalId: string;
+  type: TransactionType;
+  amount: number;
+  date: Date;
+}
+
+export interface StatementTransferRow extends StatementRow {
+  transferOf: string;
+}
+
+export interface TransferMatch {
+  transactionId: string;
+  accountId: string;
+}
+
+export interface LinkImportedData {
+  externalId: string;
+  amount: number;
+}
 
 export interface ITransaction {
   type: 'income' | 'expense';

@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit';
 import slowDown from 'express-slow-down';
 import helmet from 'helmet';
 import { env } from '../config/env';
+import { CorsCallback } from './security.types';
 
 // Rate limiting para endpoints de autenticação
 export const authRateLimit = rateLimit({
@@ -33,8 +34,6 @@ export const speedLimiter = slowDown({
   delayAfter: 50, // permitir 50 requisições sem delay
   delayMs: () => 500, // adicionar 500ms de delay por requisição após o limite
 });
-
-type CorsCallback = (err: Error | null, allow?: boolean) => void;
 
 // Configuração CORS segura
 export const corsOptions = {

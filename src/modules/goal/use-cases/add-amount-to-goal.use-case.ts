@@ -1,5 +1,5 @@
 import { logger } from '@core/lib/logger';
-import { HttpError } from '@core/errors/http-error';
+import { NotFoundError } from '@core/errors';
 import { notifyGoalMilestones } from '@modules/notification';
 import { goalRepository } from '../repositories/goal.repository';
 import { validateGoal, validateUpdateGoal } from '../validations/goal.validation';
@@ -11,7 +11,7 @@ export const addAmountToGoalUseCase = async (userId: string, goalId: string, amo
   const milestonesBefore = await goalRepository.findMilestonesByGoalId(goalId);
 
   const updatedGoal = await goalRepository.addAmount(goalId, amount);
-  if (!updatedGoal) throw new HttpError(404, 'Objetivo não encontrado');
+  if (!updatedGoal) throw new NotFoundError('Objetivo não encontrado');
   validateUpdateGoal(updatedGoal);
 
   const result = await goalRepository.getGoalWithMilestones(goalId);

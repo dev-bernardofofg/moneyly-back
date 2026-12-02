@@ -1,7 +1,7 @@
 import { NextFunction, Response } from 'express';
 import { logger } from '@core/lib/logger';
 import { financialPeriodService } from '../financial-period.service';
-import { AuthenticatedRequest } from '@modules/auth/middlewares/auth';
+import type { AuthenticatedRequest } from '@modules/auth/auth.types';
 
 export const ensurePeriodExists = async (
   req: AuthenticatedRequest,

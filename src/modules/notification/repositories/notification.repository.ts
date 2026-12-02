@@ -1,22 +1,22 @@
 import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { notifications, type NewNotification, type Notification } from '@infra/db/schema';
-import {
-  PaginationHelper,
-  type PaginationQuery,
-  type PaginationResult,
-} from '@core/helpers/pagination';
-import type { INotificationRepository } from './interfaces';
+import { notifications } from '@infra/db/schema';
+import type { Notification } from '@infra/db/schema.types';
+import type { NotificationInput } from '../notification.types';
+import { PaginationHelper } from '@core/helpers/pagination';
+import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
+import type { INotificationRepository } from './INotificationRepository';
 
 export const notificationRepository = {
   // null = dedupeKey já existia (outra execução do scheduler gravou antes).
-  async create(data: Omit<NewNotification, 'id' | 'createdAt'>): Promise<Notification | null> {
+  async create(data: NotificationInput): Promise<Notification | null> {
     const [notification] = await db
       .insert(notifications)
       .values(data)
       .onConflictDoNothing({ target: notifications.dedupeKey })
       .returning();
-    return notification ?? null;
+    if (notification == null) return null;
+    return notification;
   },
 
   async findByDedupeKey(dedupeKey: string): Promise<Notification | null> {
@@ -25,7 +25,8 @@ export const notificationRepository = {
       .from(notifications)
       .where(eq(notifications.dedupeKey, dedupeKey))
       .limit(1);
-    return notification ?? null;
+    if (notification == null) return null;
+    return notification;
   },
 
   async findLatestByType(userId: string, type: string): Promise<Notification | null> {
@@ -37,7 +38,8 @@ export const notificationRepository = {
       )
       .orderBy(desc(notifications.createdAt))
       .limit(1);
-    return notification ?? null;
+    if (notification == null) return null;
+    return notification;
   },
 
   async deleteByDedupeKeys(dedupeKeys: string[]): Promise<number> {
@@ -61,7 +63,9 @@ export const notificationRepository = {
       .select({ value: count() })
       .from(notifications)
       .where(and(...conditions));
-    const total = totalResult[0]?.value ?? 0;
+    let total = 0;
+    const totalRow = totalResult[0];
+    if (totalRow) total = totalRow.value;
 
     const data = await db
       .select()
@@ -81,7 +85,8 @@ export const notificationRepository = {
       .set({ isRead: true })
       .where(and(eq(notifications.id, id), eq(notifications.userId, userId)))
       .returning();
-    return updated ?? null;
+    if (updated == null) return null;
+    return updated;
   },
 
   async markAllRead(userId: string): Promise<number> {

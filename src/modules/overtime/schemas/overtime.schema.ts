@@ -32,6 +32,3 @@ export const overtimeExportQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).optional(),
   companyId: z.string().uuid().optional(),
 });
-
-export type CreateOvertimeInput = z.infer<typeof createOvertimeSchema>;
-export type UpdateOvertimeInput = z.infer<typeof updateOvertimeSchema>;

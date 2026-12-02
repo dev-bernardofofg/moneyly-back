@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { budgets, categories, NewCategoryBudget, type CategoryBudget } from '@infra/db/schema';
+import { budgets, categories } from '@infra/db/schema';
+import type { NewCategoryBudget, CategoryBudget } from '@infra/db/schema.types';
 import type { IBudgetRepository } from './IBudgetRepository';
 
 export const budgetRepository = {
@@ -16,7 +17,8 @@ export const budgetRepository = {
 
   async findByCategoryId(categoryId: string): Promise<CategoryBudget | null> {
     const [budget] = await db.select().from(budgets).where(eq(budgets.categoryId, categoryId));
-    return budget ?? null;
+    if (budget == null) return null;
+    return budget;
   },
 
   async findByUserIdAndCategoryId(
@@ -27,7 +29,8 @@ export const budgetRepository = {
       .select()
       .from(budgets)
       .where(and(eq(budgets.userId, userId), eq(budgets.categoryId, categoryId)));
-    return budget ?? null;
+    if (budget == null) return null;
+    return budget;
   },
 
   async findByIdAndUserId(id: string, userId: string): Promise<CategoryBudget | null> {
@@ -35,7 +38,8 @@ export const budgetRepository = {
       .select()
       .from(budgets)
       .where(and(eq(budgets.id, id), eq(budgets.userId, userId)));
-    return budget ?? null;
+    if (budget == null) return null;
+    return budget;
   },
 
   async update(id: string, data: Partial<NewCategoryBudget>): Promise<CategoryBudget | null> {
@@ -44,7 +48,8 @@ export const budgetRepository = {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(budgets.id, id))
       .returning();
-    return budget ?? null;
+    if (budget == null) return null;
+    return budget;
   },
 
   async delete(id: string): Promise<boolean> {

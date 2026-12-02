@@ -1,5 +1,6 @@
 import { spMidnight } from '@core/helpers/dates';
-import { reconcile, type ReconcileCandidate } from '@modules/transaction/helpers/reconcile';
+import { reconcile } from '@modules/transaction/helpers/reconcile';
+import type { ReconcileCandidate } from '@modules/transaction/transaction.types';
 
 const row = (externalId: string, amount: number, date: string) => ({
   externalId,

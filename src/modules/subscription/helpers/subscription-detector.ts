@@ -1,22 +1,15 @@
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
-
-export type SubscriptionCadence = 'weekly' | 'monthly' | 'yearly';
-
-export interface SubscriptionCandidate {
-  title: string;
-  categoryId: string;
-  categoryName: string;
-  averageAmount: number;
-  occurrences: number;
-  cadence: SubscriptionCadence;
-  firstDate: string;
-  lastDate: string;
-  nextEstimatedDate: string;
-  monthlyCost: number;
-}
-
-const MIN_OCCURRENCES = 3;
-const AMOUNT_TOLERANCE = 0.1; // ±10%
+import {
+  AMOUNT_TOLERANCE,
+  INTERVAL_TOLERANCE,
+  MIN_OCCURRENCES,
+  MS_PER_DAY,
+} from '../subscription.constants';
+import type {
+  SubscriptionCadence,
+  SubscriptionCandidate,
+  TitledRecurrence,
+} from '../subscription.types';
 
 /** Normaliza título: lowercase, sem acento, sem sufixo numérico (ex "Spotify 03/12"). */
 export function normalizeTitle(title: string): string {
@@ -52,7 +45,7 @@ export function addCadence(date: Date, cadence: SubscriptionCadence): Date {
 // Recorrência não cria transação: a linha importada igual a ela nunca ganha vínculo.
 export function excludeActiveRecurring(
   candidates: SubscriptionCandidate[],
-  activeRecurring: { title: string }[]
+  activeRecurring: TitledRecurrence[]
 ): SubscriptionCandidate[] {
   const titles = new Set(activeRecurring.map(({ title }) => normalizeTitle(title)));
   return candidates.filter(({ title }) => !titles.has(normalizeTitle(title)));
@@ -71,7 +64,8 @@ export function groupSubscriptionCandidates(
   for (const tx of expenses) {
     const key = normalizeTitle(tx.title);
     if (!key) continue;
-    const arr = groups.get(key) ?? [];
+    let arr = groups.get(key);
+    if (!arr) arr = [];
     arr.push(tx);
     groups.set(key, arr);
   }
@@ -95,7 +89,7 @@ export function groupSubscriptionCandidates(
 
     const intervals: number[] = [];
     for (let i = 1; i < sorted.length; i++) {
-      intervals.push((sorted[i]!.getTime() - sorted[i - 1]!.getTime()) / 86400000);
+      intervals.push((sorted[i]!.getTime() - sorted[i - 1]!.getTime()) / MS_PER_DAY);
     }
     const avgInterval = intervals.reduce((s, v) => s + v, 0) / intervals.length;
 
@@ -104,7 +98,7 @@ export function groupSubscriptionCandidates(
 
     // Intervalos consistentes (desvio máx 35% da média)
     const intervalConsistent = intervals.every(
-      (v) => Math.abs(v - avgInterval) <= avgInterval * 0.35
+      (v) => Math.abs(v - avgInterval) <= avgInterval * INTERVAL_TOLERANCE
     );
     if (!intervalConsistent) continue;
 
