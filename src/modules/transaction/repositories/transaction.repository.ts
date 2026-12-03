@@ -1,59 +1,25 @@
 import { and, count, desc, eq, gt, gte, inArray, isNull, lte, ne, sql, sum } from 'drizzle-orm';
 import { db } from '@infra/db';
-import {
-  accounts,
-  categories,
-  financialPeriods,
-  transactions,
-  type NewTransaction,
-  type Transaction,
-} from '@infra/db/schema';
-import {
-  PaginationHelper,
-  type PaginationQuery,
-  type PaginationResult,
-} from '@core/helpers/pagination';
+import { accounts, categories, financialPeriods, transactions } from '@infra/db/schema';
+import type { NewTransaction, Transaction } from '@infra/db/schema.types';
+import { PaginationHelper } from '@core/helpers/pagination';
+import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
+import { TRANSACTION_BASE_SELECT } from '../transaction.constants';
+import type { LinkImportedData, TransactionWithCategory } from '../transaction.types';
+import { buildTransactionConditions } from '../helpers/transaction-conditions';
 import type {
   AccountCategoryTotal,
   CardPeriodTotal,
   ITransactionRepository,
   PeriodCategoryTotal,
-  TransferCandidate,
   ReconcileCandidateRow,
+  ReconcileScope,
+  TransactionDateRange,
+  TransferCandidate,
+  TransferCandidateWithAccountType,
   TitleCategory,
   TransactionQueryFilters,
 } from './ITransactionRepository';
-
-export type TransactionWithCategory = Omit<Transaction, 'categoryId' | 'userId' | 'externalId'> & {
-  category: { id: string; name: string };
-};
-
-const buildConditions = (userId: string, filters?: TransactionQueryFilters) => {
-  const conditions = [eq(transactions.userId, userId)];
-  if (filters?.category) conditions.push(eq(transactions.categoryId, filters.category));
-  if (filters?.periodId) conditions.push(eq(transactions.periodId, filters.periodId));
-  if (filters?.type) conditions.push(eq(transactions.type, filters.type));
-  if (filters?.accountId) conditions.push(eq(transactions.accountId, filters.accountId));
-  if (filters?.startDate) conditions.push(gte(transactions.date, filters.startDate));
-  if (filters?.endDate) conditions.push(lte(transactions.date, filters.endDate));
-  return conditions;
-};
-
-const BASE_SELECT = {
-  id: transactions.id,
-  periodId: transactions.periodId,
-  recurringTransactionId: transactions.recurringTransactionId,
-  overtimeRecordId: transactions.overtimeRecordId,
-  accountId: transactions.accountId,
-  type: transactions.type,
-  title: transactions.title,
-  amount: transactions.amount,
-  description: transactions.description,
-  date: transactions.date,
-  createdAt: transactions.createdAt,
-  updatedAt: transactions.updatedAt,
-  category: { id: categories.id, name: categories.name },
-} as const;
 
 export const transactionRepository = {
   async create(data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>): Promise<Transaction> {
@@ -67,15 +33,17 @@ export const transactionRepository = {
     pagination: PaginationQuery,
     filters?: TransactionQueryFilters
   ): Promise<PaginationResult<TransactionWithCategory>> {
-    const conditions = buildConditions(userId, filters);
+    const conditions = buildTransactionConditions(userId, filters);
 
     const totalResult = await db
       .select({ value: count() })
       .from(transactions)
       .where(and(...conditions));
-    const total = totalResult[0]?.value ?? 0;
+    let total = 0;
+    const totalRow = totalResult[0];
+    if (totalRow) total = totalRow.value;
     const data = await db
-      .select(BASE_SELECT)
+      .select(TRANSACTION_BASE_SELECT)
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
@@ -91,10 +59,10 @@ export const transactionRepository = {
     userId: string,
     filters?: TransactionQueryFilters
   ): Promise<TransactionWithCategory[]> {
-    const conditions = buildConditions(userId, filters);
+    const conditions = buildTransactionConditions(userId, filters);
 
     return db
-      .select(BASE_SELECT)
+      .select(TRANSACTION_BASE_SELECT)
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
@@ -106,7 +74,8 @@ export const transactionRepository = {
       .select()
       .from(transactions)
       .where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
-    return transaction ?? null;
+    if (!transaction) return null;
+    return transaction;
   },
 
   async update(
@@ -119,7 +88,8 @@ export const transactionRepository = {
       .set({ ...updateData, updatedAt: new Date() })
       .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
       .returning();
-    return transaction ?? null;
+    if (!transaction) return null;
+    return transaction;
   },
 
   async delete(id: string, userId: string): Promise<Transaction | null> {
@@ -127,12 +97,13 @@ export const transactionRepository = {
       .delete(transactions)
       .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
       .returning();
-    return transaction ?? null;
+    if (!transaction) return null;
+    return transaction;
   },
 
   async findAllByUserId(userId: string): Promise<TransactionWithCategory[]> {
     return db
-      .select({ ...BASE_SELECT, userId: transactions.userId })
+      .select({ ...TRANSACTION_BASE_SELECT, userId: transactions.userId })
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(eq(transactions.userId, userId))
@@ -141,7 +112,7 @@ export const transactionRepository = {
 
   async findByPeriodId(userId: string, periodId: string): Promise<TransactionWithCategory[]> {
     return db
-      .select(BASE_SELECT)
+      .select(TRANSACTION_BASE_SELECT)
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(eq(transactions.userId, userId), eq(transactions.periodId, periodId)))
@@ -153,7 +124,7 @@ export const transactionRepository = {
     userId: string
   ): Promise<TransactionWithCategory[]> {
     return db
-      .select(BASE_SELECT)
+      .select(TRANSACTION_BASE_SELECT)
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(
@@ -168,7 +139,7 @@ export const transactionRepository = {
   async findByPeriodIdOrDate(
     userId: string,
     periodId?: string,
-    dateRange?: { startDate: Date; endDate: Date }
+    dateRange?: TransactionDateRange
   ): Promise<TransactionWithCategory[]> {
     if (periodId) return transactionRepository.findByPeriodId(userId, periodId);
     if (dateRange) return transactionRepository.findByUserId(userId, dateRange);
@@ -187,8 +158,15 @@ export const transactionRepository = {
   async findReconcileCandidates(
     userId: string,
     accountId: string,
-    scope: { periodId: string } | { start: Date; end: Date }
+    scope: ReconcileScope
   ): Promise<ReconcileCandidateRow[]> {
+    const conditions = [eq(transactions.userId, userId), eq(transactions.accountId, accountId)];
+    if ('periodId' in scope) {
+      conditions.push(eq(transactions.periodId, scope.periodId));
+    } else {
+      conditions.push(gte(transactions.date, scope.start), lte(transactions.date, scope.end));
+    }
+
     return db
       .select({
         id: transactions.id,
@@ -199,22 +177,10 @@ export const transactionRepository = {
         recurringTransactionId: transactions.recurringTransactionId,
       })
       .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          eq(transactions.accountId, accountId),
-          ...('periodId' in scope
-            ? [eq(transactions.periodId, scope.periodId)]
-            : [gte(transactions.date, scope.start), lte(transactions.date, scope.end)])
-        )
-      );
+      .where(and(...conditions));
   },
 
-  async linkImported(
-    id: string,
-    userId: string,
-    data: { externalId: string; amount: number }
-  ): Promise<boolean> {
+  async linkImported(id: string, userId: string, data: LinkImportedData): Promise<boolean> {
     const rows = await db
       .update(transactions)
       .set({ ...data, updatedAt: new Date() })
@@ -262,7 +228,7 @@ export const transactionRepository = {
         )
       )
       .groupBy(transactions.accountId, categories.id, categories.name);
-    return rows.map((row) => ({ ...row, total: Number(row.total ?? 0) }));
+    return rows.map((row) => ({ ...row, total: Number(row.total) }));
   },
 
   async findTransferCandidates(
@@ -297,7 +263,7 @@ export const transactionRepository = {
   async findTransferCandidateById(
     id: string,
     userId: string
-  ): Promise<(TransferCandidate & { accountType: string }) | null> {
+  ): Promise<TransferCandidateWithAccountType | null> {
     const [row] = await db
       .select({
         id: transactions.id,
@@ -311,7 +277,8 @@ export const transactionRepository = {
       .from(transactions)
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
-    return row ?? null;
+    if (!row) return null;
+    return row;
   },
 
   async sumByPeriodAndCategory(
@@ -331,7 +298,7 @@ export const transactionRepository = {
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(eq(transactions.userId, userId), inArray(transactions.periodId, periodIds)))
       .groupBy(transactions.periodId, transactions.type, categories.id, categories.name);
-    return rows.map((row) => ({ ...row, periodId: row.periodId!, total: Number(row.total ?? 0) }));
+    return rows.map((row) => ({ ...row, periodId: row.periodId!, total: Number(row.total) }));
   },
 
   async sumSignedSince(userId: string, accountId: string, since: Date): Promise<number> {
@@ -347,7 +314,8 @@ export const transactionRepository = {
           gt(transactions.date, since)
         )
       );
-    return Number(row?.total ?? 0);
+    if (!row) return 0;
+    return Number(row.total);
   },
 
   async sumCardExpensesByPeriod(
@@ -374,7 +342,7 @@ export const transactionRepository = {
         )
       )
       .groupBy(transactions.accountId, financialPeriods.startDate, financialPeriods.endDate);
-    return rows.map((row) => ({ ...row, total: Number(row.total ?? 0) }));
+    return rows.map((row) => ({ ...row, total: Number(row.total) }));
   },
 
   async findDatesByAccountId(
@@ -407,4 +375,4 @@ export const transactionRepository = {
   },
 } satisfies ITransactionRepository;
 
-export type { ITransactionRepository };
+export type { ITransactionRepository, TransactionWithCategory };

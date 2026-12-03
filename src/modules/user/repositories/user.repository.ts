@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { users, type NewUser, type User } from '@infra/db/schema';
+import { users } from '@infra/db/schema';
+import type { NewUser, User } from '@infra/db/schema.types';
+import type { GoogleInfo } from '../user.types';
 import type { IUserRepository } from './IUserRepository';
 
 export const userRepository = {
@@ -16,17 +18,20 @@ export const userRepository = {
 
   async findByEmail(email: string): Promise<User | null> {
     const [user] = await db.select().from(users).where(eq(users.email, email));
-    return user ?? null;
+    if (!user) return null;
+    return user;
   },
 
   async findByGoogleId(googleId: string): Promise<User | null> {
     const [user] = await db.select().from(users).where(eq(users.googleId, googleId));
-    return user ?? null;
+    if (!user) return null;
+    return user;
   },
 
   async findById(id: string): Promise<User | null> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user ?? null;
+    if (!user) return null;
+    return user;
   },
 
   async findByIdWithoutPassword(id: string): Promise<Omit<User, 'password'> | null> {
@@ -45,19 +50,18 @@ export const userRepository = {
       })
       .from(users)
       .where(eq(users.id, id));
-    return user ?? null;
+    if (!user) return null;
+    return user;
   },
 
-  async updateGoogleInfo(
-    id: string,
-    googleInfo: { googleId: string; avatar?: string }
-  ): Promise<User | null> {
+  async updateGoogleInfo(id: string, googleInfo: GoogleInfo): Promise<User | null> {
     const [user] = await db
       .update(users)
       .set({ googleId: googleInfo.googleId, avatar: googleInfo.avatar, updatedAt: new Date() })
       .where(eq(users.id, id))
       .returning();
-    return user ?? null;
+    if (!user) return null;
+    return user;
   },
 
   async updateFinancialPeriod(
@@ -70,7 +74,8 @@ export const userRepository = {
       .set({ financialDayStart, financialDayEnd, firstAccess: false, updatedAt: new Date() })
       .where(eq(users.id, id))
       .returning();
-    return user ?? null;
+    if (!user) return null;
+    return user;
   },
 
   async updateIncomeAndPeriod(
@@ -88,7 +93,8 @@ export const userRepository = {
       })
       .where(eq(users.id, id))
       .returning();
-    return user ?? null;
+    if (!user) return null;
+    return user;
   },
 
   async updateFirstAccess(id: string, firstAccess: boolean): Promise<User | null> {
@@ -97,7 +103,8 @@ export const userRepository = {
       .set({ firstAccess, updatedAt: new Date() })
       .where(eq(users.id, id))
       .returning();
-    return user ?? null;
+    if (!user) return null;
+    return user;
   },
 } satisfies IUserRepository;
 

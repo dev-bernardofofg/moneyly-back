@@ -1,6 +1,5 @@
 import { spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
-
-export type AccountFreshness = 'fresh' | 'stale' | 'empty';
+import type { AccountFreshness } from '../account.types';
 
 const FRESH_WINDOW_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -1,7 +1,8 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/middlewares/auth';
+import type { AuthRequest } from '@modules/auth/auth.types';
 import { BadRequestError } from '@core/errors';
+import type { BudgetPeriodQuery } from './budget.types';
 import { createBudgetUseCase } from './use-cases/create-budget.use-case';
 import { deleteBudgetUseCase } from './use-cases/delete-budget.use-case';
 import { listBudgetsUseCase } from './use-cases/list-budgets.use-case';
@@ -14,7 +15,7 @@ export const createCategoryBudget = asyncHandler<AuthRequest>(async (req, res) =
 });
 
 export const getUserBudgets = asyncHandler<AuthRequest>(async (req, res) => {
-  const { periodId } = req.query as { periodId?: string };
+  const { periodId } = req.query as BudgetPeriodQuery;
   const budgets = await listBudgetsUseCase(req.user.id, periodId);
   return ResponseHandler.success(res, budgets, 'Orçamentos por categoria recuperados com sucesso');
 });

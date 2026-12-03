@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
+import { AccessTokenPayload } from './token.types';
 
 export const generateAccessToken = (userId: string): string => {
   return jwt.sign({ userId }, env.JWT_SECRET, { expiresIn: '15m' });
@@ -25,7 +26,7 @@ export const verifyRefreshToken = (token: string, hashedToken: string): boolean 
   return timingSafeEqual(a, b);
 };
 
-export const verifyAccessToken = (token: string): { userId: string } => {
+export const verifyAccessToken = (token: string): AccessTokenPayload => {
   const decoded = jwt.verify(token, env.JWT_SECRET);
   if (
     typeof decoded !== 'object' ||

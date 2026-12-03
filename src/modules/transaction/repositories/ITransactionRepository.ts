@@ -1,6 +1,6 @@
-import type { NewTransaction, Transaction } from '@infra/db/schema';
-import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination';
-import type { TransactionWithCategory } from './transaction.repository';
+import type { NewTransaction, Transaction } from '@infra/db/schema.types';
+import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
+import type { LinkImportedData, TransactionWithCategory } from '../transaction.types';
 
 export interface TransactionQueryFilters {
   category?: string;
@@ -10,6 +10,13 @@ export interface TransactionQueryFilters {
   type?: 'income' | 'expense';
   accountId?: string;
 }
+
+export interface TransactionDateRange {
+  startDate: Date;
+  endDate: Date;
+}
+
+export type ReconcileScope = { periodId: string } | { start: Date; end: Date };
 
 export interface ITransactionRepository {
   create(data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>): Promise<Transaction>;
@@ -34,7 +41,7 @@ export interface ITransactionRepository {
   findByPeriodIdOrDate(
     userId: string,
     periodId?: string,
-    dateRange?: { startDate: Date; endDate: Date }
+    dateRange?: TransactionDateRange
   ): Promise<TransactionWithCategory[]>;
   findByRecurringTransactionId(
     recurringTransactionId: string,
@@ -44,13 +51,9 @@ export interface ITransactionRepository {
   findReconcileCandidates(
     userId: string,
     accountId: string,
-    scope: { periodId: string } | { start: Date; end: Date }
+    scope: ReconcileScope
   ): Promise<ReconcileCandidateRow[]>;
-  linkImported(
-    id: string,
-    userId: string,
-    data: { externalId: string; amount: number }
-  ): Promise<boolean>;
+  linkImported(id: string, userId: string, data: LinkImportedData): Promise<boolean>;
   findRecentTitleCategories(userId: string, limit: number): Promise<TitleCategory[]>;
   sumExpensesByAccountAndCategory(
     userId: string,
@@ -66,7 +69,7 @@ export interface ITransactionRepository {
   findTransferCandidateById(
     id: string,
     userId: string
-  ): Promise<(TransferCandidate & { accountType: string }) | null>;
+  ): Promise<TransferCandidateWithAccountType | null>;
   sumByPeriodAndCategory(userId: string, periodIds: string[]): Promise<PeriodCategoryTotal[]>;
   sumSignedSince(userId: string, accountId: string, since: Date): Promise<number>;
   sumCardExpensesByPeriod(
@@ -107,3 +110,4 @@ export type AccountCategoryTotal = {
   categoryName: string;
   total: number;
 };
+export type TransferCandidateWithAccountType = TransferCandidate & { accountType: string };

@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, lt, lte, or } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { transfers, type NewTransfer, type Transfer } from '@infra/db/schema';
+import { transfers } from '@infra/db/schema';
+import type { NewTransfer, Transfer } from '@infra/db/schema.types';
 import type { ITransferRepository } from './ITransferRepository';
 
 export const transferRepository = {
@@ -15,7 +16,8 @@ export const transferRepository = {
       .select()
       .from(transfers)
       .where(and(eq(transfers.id, id), eq(transfers.userId, userId)));
-    return transfer ?? null;
+    if (!transfer) return null;
+    return transfer;
   },
 
   async findInRange(userId: string, start: Date, end: Date): Promise<Transfer[]> {
@@ -29,16 +31,13 @@ export const transferRepository = {
   },
 
   async findSince(userId: string, since: Date, before?: Date): Promise<Transfer[]> {
+    const conditions = [eq(transfers.userId, userId), gte(transfers.date, since)];
+    if (before) conditions.push(lt(transfers.date, before));
+
     return db
       .select()
       .from(transfers)
-      .where(
-        and(
-          eq(transfers.userId, userId),
-          gte(transfers.date, since),
-          ...(before ? [lt(transfers.date, before)] : [])
-        )
-      );
+      .where(and(...conditions));
   },
 
   async findExternalIds(userId: string, externalIds: string[]): Promise<string[]> {

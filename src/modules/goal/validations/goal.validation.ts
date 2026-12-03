@@ -1,4 +1,4 @@
-import { Goal } from '@infra/db/schema';
+import type { Goal } from '@infra/db/schema.types';
 import { HttpError } from '@core/errors/http-error';
 
 export const validateGoal = (goal: Goal | null, userId: string) => {

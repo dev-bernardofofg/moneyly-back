@@ -71,7 +71,7 @@ const OUTPUT = join(__dirname, '../../../openapi.json');
 function main() {
   const doc = generateOpenApiDocument();
   writeFileSync(OUTPUT, JSON.stringify(doc, null, 2) + '\n', 'utf-8');
-  const pathCount = Object.keys(doc.paths ?? {}).length;
+  const pathCount = Object.keys(doc.paths == null ? {} : doc.paths).length;
   // eslint-disable-next-line no-console
   console.log(`openapi.json gerado: ${pathCount} paths → ${OUTPUT}`);
 }

@@ -1,7 +1,8 @@
 import { spDayString, spEndOfDay, spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
-import { isWeakStatementKey, requiredAccountType } from '../helpers/statement-key';
+import { isBill, isWeakStatementKey, requiredAccountType } from '../helpers/statement-key';
+import { assertAccountType, findStatementAccount } from '../helpers/statement-account';
 import { BadRequestError } from '@core/errors';
 import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
@@ -12,62 +13,24 @@ import { transferRepository } from '@modules/transfer/repositories/transfer.repo
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
 import { convertToTransfer, findTransferMatches } from './import-transfers.use-case';
 import { buildImportCategorySuggester, isBillPayment } from '../helpers/import-category-suggester';
-import { parseInterBill, type BillStatement } from '../helpers/inter-bill-parser';
+import { parseInterBill } from '../helpers/inter-bill-parser';
 import { parseInterStatement } from '../helpers/inter-statement-parser';
 import { parseNubankBill } from '../helpers/nubank-bill-parser';
 import { parseNubankStatement } from '../helpers/nubank-statement-parser';
-import { decodeOfxFile, parseOfx, type OfxStatement } from '../helpers/ofx-parser';
+import { decodeOfxFile, parseOfx } from '../helpers/ofx-parser';
 import { reconcile } from '../helpers/reconcile';
 import { extractPdfText, isPdf } from '../helpers/pdf-text';
+import type { ReconcileScope } from '../repositories/ITransactionRepository';
 import { transactionRepository } from '../repositories/transaction.repository';
-import type { ConfirmImportInput } from '../schemas/transaction-import.schema';
+import { RECONCILE_MARGIN_MS, TITLE_HISTORY_LIMIT } from '../transaction.constants';
+import type {
+  BillStatement,
+  ConfirmImportInput,
+  ImportItemStatus,
+  OfxStatement,
+  TransferMatch,
+} from '../transaction.types';
 import { validateCategoryExistsForUser } from '../validations/transaction.validation';
-
-const TITLE_HISTORY_LIMIT = 2000;
-
-export type ImportItemStatus =
-  | 'new'
-  | 'imported'
-  | 'possible_duplicate'
-  | 'bill_payment'
-  | 'transfer';
-
-// Extrato de conta em PDF também não traz vencimento: é isso que o separa de fatura.
-const isBill = (statement: OfxStatement): statement is BillStatement => 'dueDate' in statement;
-
-const RECONCILE_MARGIN_MS = 3 * 24 * 60 * 60 * 1000;
-
-const WRONG_ACCOUNT_TYPE = {
-  checking: 'Extrato de conta só entra em conta corrente. Escolha uma conta corrente.',
-  credit_card: 'Fatura só entra em cartão. Escolha um cartão.',
-};
-
-// Extrato no cartão vira dívida de fatura; fatura na conta tira a compra do saldo.
-const assertAccountType = (
-  account: { type: 'checking' | 'credit_card' },
-  required: ReturnType<typeof requiredAccountType>
-) => {
-  if (required && account.type !== required) {
-    throw new BadRequestError(WRONG_ACCOUNT_TYPE[required]);
-  }
-};
-
-const findStatementAccount = async (
-  userId: string,
-  accountKey: string,
-  required: ReturnType<typeof requiredAccountType>,
-  accountId?: string
-) => {
-  if (accountId) {
-    const account = await resolveAccount(userId, accountId);
-    assertAccountType(account, required);
-    return account;
-  }
-  if (isWeakStatementKey(accountKey)) return null;
-  const known = await accountRepository.findByStatementKey(userId, accountKey);
-  // Chave gravada em conta do tipo errado por importação antiga: pede a escolha de novo.
-  return known?.isActive && (!required || known.type === required) ? known : null;
-};
 
 export const previewTransactionImportUseCase = async (
   userId: string,
@@ -80,11 +43,10 @@ export const previewTransactionImportUseCase = async (
     let pdfStatement: OfxStatement | BillStatement | null = null;
     try {
       const pdfText = await extractPdfText(bytes);
-      pdfStatement =
-        parseInterBill(pdfText) ??
-        parseNubankBill(pdfText) ??
-        parseInterStatement(pdfText) ??
-        parseNubankStatement(pdfText);
+      pdfStatement = parseInterBill(pdfText);
+      if (!pdfStatement) pdfStatement = parseNubankBill(pdfText);
+      if (!pdfStatement) pdfStatement = parseInterStatement(pdfText);
+      if (!pdfStatement) pdfStatement = parseNubankStatement(pdfText);
     } catch (error) {
       logger.warn(`[transactions] PDF text extraction failed: ${(error as Error).message}`);
     }
@@ -103,7 +65,8 @@ export const previewTransactionImportUseCase = async (
   }
   // Semana sem movimento gera OFX válido sem lançamentos: o DTEND ainda atualiza a cobertura.
   const { through } = statement;
-  const from = statement.from ?? null;
+  let from: Date | null = null;
+  if (statement.from != null) from = statement.from;
   if (statement.transactions.length === 0 && !through) {
     throw new BadRequestError('Nenhuma transação encontrada no extrato');
   }
@@ -144,13 +107,16 @@ export const previewTransactionImportUseCase = async (
   const externalIds = statement.transactions.map((transaction) => transaction.externalId);
   const billDueDate = isBill(statement) ? statement.dueDate : null;
   // Fatura no cartão: o que já existe no período dela é candidato, venha de onde vier a data.
-  const scope =
-    billDueDate && account.type === 'credit_card'
-      ? { periodId: await financialPeriodService.findOrCreatePeriodForDate(userId, billDueDate) }
-      : {
-          start: new Date(Math.min(...times) - RECONCILE_MARGIN_MS),
-          end: spEndOfDay(new Date(Math.max(...times) + RECONCILE_MARGIN_MS)),
-        };
+  let scope: ReconcileScope;
+  if (billDueDate && account.type === 'credit_card') {
+    const periodId = await financialPeriodService.findOrCreatePeriodForDate(userId, billDueDate);
+    scope = { periodId };
+  } else {
+    scope = {
+      start: new Date(Math.min(...times) - RECONCILE_MARGIN_MS),
+      end: spEndOfDay(new Date(Math.max(...times) + RECONCILE_MARGIN_MS)),
+    };
+  }
   const [imported, importedAsTransfer, importedAsOutflow, candidates, history, categories] =
     await Promise.all([
       transactionRepository.findImportedExternalIds(userId, externalIds),
@@ -194,7 +160,9 @@ export const previewTransactionImportUseCase = async (
     items: statement.transactions.map((transaction) => {
       const match = matches.get(transaction.externalId);
       const duplicateOf = match?.kind === 'existing' ? match.transactionId : null;
-      const transferOf = transferMatches.get(transaction.externalId) ?? null;
+      let transferOf: TransferMatch | null = null;
+      const transferMatch = transferMatches.get(transaction.externalId);
+      if (transferMatch) transferOf = transferMatch;
       const status: ImportItemStatus =
         importedIds.has(transaction.externalId) || match?.kind === 'imported'
           ? 'imported'
@@ -300,25 +268,24 @@ export const confirmTransactionImportUseCase = async (
     if (!existing || existing.accountId !== account.id || existing.type !== item.type) {
       throw new BadRequestError('O lançamento indicado não pertence a esta conta');
     }
-    if (
-      await transactionRepository.linkImported(existing.id, userId, {
-        externalId: item.externalId,
-        amount: item.amount,
-      })
-    ) {
-      linked++;
-    }
+    const wasLinked = await transactionRepository.linkImported(existing.id, userId, {
+      externalId: item.externalId,
+      amount: item.amount,
+    });
+    if (wasLinked) linked++;
   }
 
   // DTEND futuro não pode marcar a conta como em dia além de hoje (nem vazar a ocorrência de
   // hoje para o passado coberto).
   const today = spMidnight(new Date());
   const capped = (date: Date) => (date > today ? today : date);
+  let dueDate: Date | null = null;
+  if (billDueDate != null) dueDate = billDueDate;
   await accountRepository.recordImport(account.id, userId, {
     statementKey: isWeakStatementKey(accountKey) ? undefined : accountKey,
     from: from ? capped(from) : null,
     through: capped(through),
-    dueDate: billDueDate ?? null,
+    dueDate,
   });
 
   return {

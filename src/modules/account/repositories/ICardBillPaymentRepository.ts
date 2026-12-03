@@ -1,4 +1,4 @@
-import type { CardBillPayment } from '@infra/db/schema';
+import type { CardBillPayment } from '@infra/db/schema.types';
 
 export type CardBillPaymentKey = { userId: string; accountId: string; dueDate: Date };
 

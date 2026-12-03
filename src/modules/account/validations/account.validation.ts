@@ -1,5 +1,5 @@
 import { BadRequestError, ConflictError, NotFoundError } from '@core/errors';
-import type { Account } from '@infra/db/schema';
+import type { Account } from '@infra/db/schema.types';
 import { accountRepository } from '../repositories/account.repository';
 
 export async function validateActiveAccount(id: string, userId: string): Promise<Account> {

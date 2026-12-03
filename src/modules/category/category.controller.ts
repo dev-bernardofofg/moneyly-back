@@ -1,7 +1,8 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/middlewares/auth';
+import type { AuthRequest } from '@modules/auth/auth.types';
 import { BadRequestError } from '@core/errors';
+import type { PaginationParams } from '@core/helpers/pagination.types';
 import { createCategoryUseCase } from './use-cases/create-category.use-case';
 import { deleteCategoryUseCase } from './use-cases/delete-category.use-case';
 import { listCategoriesUseCase } from './use-cases/list-categories.use-case';
@@ -14,7 +15,7 @@ export const createCategory = asyncHandler<AuthRequest>(async (req, res) => {
 });
 
 export const getCategories = asyncHandler<AuthRequest>(async (req, res) => {
-  const { page, limit } = req.query as { page?: number; limit?: number };
+  const { page, limit } = req.query as PaginationParams;
   const result = await listCategoriesUseCase(req.user.id, { page, limit });
   return ResponseHandler.paginated(
     res,

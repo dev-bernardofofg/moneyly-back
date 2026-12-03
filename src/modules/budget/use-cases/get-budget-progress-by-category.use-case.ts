@@ -2,13 +2,15 @@ import { sumAmounts } from '@core/helpers/amount';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { financialPeriodService } from '@modules/financial-period';
 import { requireUser } from '@modules/user';
+import { PERCENT_BASE } from '../budget.constants';
+import type { BudgetPercentageStatus } from '../budget.types';
 import { getBudgetStatus } from '../helpers/budget-status';
 import { budgetRepository } from '../repositories/budget.repository';
 
 export const getBudgetProgressByCategoryUseCase = async (
   userId: string,
   categoryId: string
-): Promise<{ percentage: number; status: string }> => {
+): Promise<BudgetPercentageStatus> => {
   await requireUser(userId);
 
   const [currentPeriod, budget] = await Promise.all([
@@ -26,7 +28,10 @@ export const getBudgetProgressByCategoryUseCase = async (
     transactions.filter((tx) => tx.type === 'expense' && tx.category.id === categoryId)
   );
 
-  const percentage = Math.min((categoryExpenses / Number(budget.monthlyLimit)) * 100, 100);
+  const percentage = Math.min(
+    (categoryExpenses / Number(budget.monthlyLimit)) * PERCENT_BASE,
+    PERCENT_BASE
+  );
 
   return {
     percentage,

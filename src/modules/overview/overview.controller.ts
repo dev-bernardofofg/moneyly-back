@@ -1,8 +1,12 @@
 import { formatBrazilianDate } from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/middlewares/auth';
-import type { GetDashboardOverviewQuery } from './schemas/overview.schema';
+import type { AuthRequest } from '@modules/auth/auth.types';
+import {
+  DEFAULT_FINANCIAL_DAY_END,
+  DEFAULT_FINANCIAL_DAY_START,
+} from '@modules/user/user.constants';
+import type { DashboardOverviewRequest, PeriodIdQuery } from './overview.types';
 import { getAvailablePeriodsUseCase } from './use-cases/get-available-periods.use-case';
 import { getCardBillsUseCase } from './use-cases/get-card-bills.use-case';
 import { getDashboardOverviewUseCase } from './use-cases/get-dashboard-overview.use-case';
@@ -11,26 +15,25 @@ import { getFinancialInsightsUseCase } from './use-cases/get-financial-insights.
 import { getFreeBalanceUseCase } from './use-cases/get-free-balance.use-case';
 import { getPeriodTransactionsUseCase } from './use-cases/get-period-transactions.use-case';
 
-export const getDashboardOverview = asyncHandler<
-  AuthRequest & { query: GetDashboardOverviewQuery }
->(async (req, res) => {
+export const getDashboardOverview = asyncHandler<DashboardOverviewRequest>(async (req, res) => {
   const { user } = req;
   const { periodId } = req.query;
   const { id: userId, financialDayStart, financialDayEnd } = user;
 
+  let startDay = DEFAULT_FINANCIAL_DAY_START;
+  if (financialDayStart != null) startDay = financialDayStart;
+  let endDay = DEFAULT_FINANCIAL_DAY_END;
+  if (financialDayEnd != null) endDay = financialDayEnd;
+
   const { transactions, availablePeriods, selectedPeriod } = await getPeriodTransactionsUseCase(
     userId,
-    { startDay: financialDayStart ?? 1, endDay: financialDayEnd ?? 31 },
+    { startDay, endDay },
     periodId
   );
 
   const { stats, chart, recentTransactions } = await getDashboardOverviewUseCase(transactions);
 
-  const previews = await getDashboardPreviewsUseCase(
-    userId,
-    financialDayStart ?? 1,
-    financialDayEnd ?? 31
-  );
+  const previews = await getDashboardPreviewsUseCase(userId, startDay, endDay);
 
   return ResponseHandler.success(
     res,
@@ -68,7 +71,7 @@ export const getAvailablePeriods = asyncHandler<AuthRequest>(async (req, res) =>
 });
 
 export const getFinancialInsights = asyncHandler<AuthRequest>(async (req, res) => {
-  const { periodId } = req.query as { periodId?: string };
+  const { periodId } = req.query as PeriodIdQuery;
   const insights = await getFinancialInsightsUseCase(req.user.id, periodId);
   return ResponseHandler.success(res, insights, 'Insights financeiros gerados com sucesso');
 });
@@ -79,7 +82,7 @@ export const getForecast = asyncHandler<AuthRequest>(async (req, res) => {
 });
 
 export const getCardBills = asyncHandler<AuthRequest>(async (req, res) => {
-  const { periodId } = req.query as { periodId?: string };
+  const { periodId } = req.query as PeriodIdQuery;
   const bills = await getCardBillsUseCase(req.user.id, periodId);
   return ResponseHandler.success(res, bills, 'Faturas do período recuperadas com sucesso');
 });

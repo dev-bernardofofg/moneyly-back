@@ -1,14 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { cardBillPayments, type CardBillPayment } from '@infra/db/schema';
+import { cardBillPayments } from '@infra/db/schema';
+import type { CardBillPayment } from '@infra/db/schema.types';
+import { byKey } from '../helpers/card-bill-payment-key';
 import type { CardBillPaymentKey, ICardBillPaymentRepository } from './ICardBillPaymentRepository';
-
-const byKey = ({ userId, accountId, dueDate }: CardBillPaymentKey) =>
-  and(
-    eq(cardBillPayments.userId, userId),
-    eq(cardBillPayments.accountId, accountId),
-    eq(cardBillPayments.dueDate, dueDate)
-  );
 
 export const cardBillPaymentRepository = {
   async findByAccountIds(userId: string, accountIds: string[]): Promise<CardBillPayment[]> {

@@ -1,18 +1,13 @@
-import { HttpError } from '@core/errors/http-error';
+import { ConflictError } from '@core/errors';
 import { requireUser } from '@modules/user';
+import type { CreateBudgetData } from '../budget.types';
 import { budgetRepository } from '../repositories/budget.repository';
 
-export const createBudgetUseCase = async (
-  userId: string,
-  data: {
-    categoryId: string;
-    monthlyLimit: number;
-  }
-) => {
+export const createBudgetUseCase = async (userId: string, data: CreateBudgetData) => {
   await requireUser(userId);
 
   const existing = await budgetRepository.findByUserIdAndCategoryId(userId, data.categoryId);
-  if (existing) throw new HttpError(409, 'Já existe um orçamento para esta categoria');
+  if (existing) throw new ConflictError('Já existe um orçamento para esta categoria');
 
   const budget = await budgetRepository.create({
     userId,

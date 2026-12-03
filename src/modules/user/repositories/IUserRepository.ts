@@ -1,4 +1,5 @@
-import type { NewUser, User } from '@infra/db/schema';
+import type { NewUser, User } from '@infra/db/schema.types';
+import type { GoogleInfo } from '../user.types';
 
 export interface IUserRepository {
   create(userData: Omit<NewUser, 'id' | 'createdAt' | 'updatedAt'>): Promise<User>;
@@ -7,10 +8,7 @@ export interface IUserRepository {
   findByGoogleId(googleId: string): Promise<User | null>;
   findById(id: string): Promise<User | null>;
   findByIdWithoutPassword(id: string): Promise<Omit<User, 'password'> | null>;
-  updateGoogleInfo(
-    id: string,
-    googleInfo: { googleId: string; avatar?: string }
-  ): Promise<User | null>;
+  updateGoogleInfo(id: string, googleInfo: GoogleInfo): Promise<User | null>;
   updateFinancialPeriod(
     id: string,
     financialDayStart: number,

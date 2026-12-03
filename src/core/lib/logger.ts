@@ -4,6 +4,7 @@
  */
 
 import { env } from '../config/env';
+import { LogMetadata } from './logger.types';
 
 // Níveis de log disponíveis
 export enum LogLevel {
@@ -11,11 +12,6 @@ export enum LogLevel {
   INFO = 'INFO',
   WARN = 'WARN',
   ERROR = 'ERROR',
-}
-
-// Interface para metadata adicional do log
-interface LogMetadata {
-  [key: string]: unknown;
 }
 
 // Cores ANSI para terminal
@@ -104,12 +100,9 @@ class Logger {
    * Log de entrada de requisição HTTP
    */
   http(method: string, url: string, statusCode?: number, duration?: number): void {
-    const metadata: LogMetadata = {
-      method,
-      url,
-      ...(statusCode && { statusCode }),
-      ...(duration && { duration: `${duration}ms` }),
-    };
+    const metadata: LogMetadata = { method, url };
+    if (statusCode) metadata.statusCode = statusCode;
+    if (duration) metadata.duration = `${duration}ms`;
 
     const message = statusCode ? `${method} ${url} - ${statusCode}` : `${method} ${url}`;
 
@@ -126,11 +119,10 @@ class Logger {
   database(query: string, duration?: number, metadata?: LogMetadata): void {
     if (!this.isDevelopment) return;
 
-    this.debug('Database Query', {
-      query,
-      ...(duration && { duration: `${duration}ms` }),
-      ...metadata,
-    });
+    const debugMetadata: LogMetadata = { query };
+    if (duration) debugMetadata.duration = `${duration}ms`;
+    Object.assign(debugMetadata, metadata);
+    this.debug('Database Query', debugMetadata);
   }
 }
 

@@ -1,39 +1,16 @@
 import { and, count, desc, eq, gte, lte, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
-import {
-  companies,
-  overtimeRecords,
-  type NewOvertimeRecord,
-  type OvertimeRecord,
-} from '@infra/db/schema';
-import {
-  PaginationHelper,
-  type PaginationQuery,
-  type PaginationResult,
-} from '@core/helpers/pagination';
+import { companies, overtimeRecords } from '@infra/db/schema';
+import type { NewOvertimeRecord, OvertimeRecord } from '@infra/db/schema.types';
+import { PaginationHelper } from '@core/helpers/pagination';
+import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import type {
   IOvertimeRepository,
   OvertimeSummary,
   OvertimeWithCompany,
 } from './IOvertimeRepository';
-
-const BASE_SELECT = {
-  id: overtimeRecords.id,
-  userId: overtimeRecords.userId,
-  companyId: overtimeRecords.companyId,
-  description: overtimeRecords.description,
-  startTime: overtimeRecords.startTime,
-  endTime: overtimeRecords.endTime,
-  hoursWorked: overtimeRecords.hoursWorked,
-  hourlyRateSnapshot: overtimeRecords.hourlyRateSnapshot,
-  amount: overtimeRecords.amount,
-  month: overtimeRecords.month,
-  year: overtimeRecords.year,
-  transactionId: overtimeRecords.transactionId,
-  createdAt: overtimeRecords.createdAt,
-  updatedAt: overtimeRecords.updatedAt,
-  company: { id: companies.id, name: companies.name },
-} as const;
+import { OVERTIME_BASE_SELECT } from '../overtime.constants';
+import type { OvertimeFilters } from '../overtime.types';
 
 export const overtimeRepository = {
   async create(
@@ -46,24 +23,22 @@ export const overtimeRepository = {
 
   async findByIdAndUserId(id: string, userId: string): Promise<OvertimeWithCompany | null> {
     const [record] = await db
-      .select(BASE_SELECT)
+      .select(OVERTIME_BASE_SELECT)
       .from(overtimeRecords)
       .innerJoin(companies, eq(overtimeRecords.companyId, companies.id))
       .where(and(eq(overtimeRecords.id, id), eq(overtimeRecords.userId, userId)));
-    return record ?? null;
+    if (!record) return null;
+    return record;
   },
 
-  async findByUserId(
-    userId: string,
-    filters?: { month?: number; year?: number; companyId?: string }
-  ): Promise<OvertimeWithCompany[]> {
+  async findByUserId(userId: string, filters?: OvertimeFilters): Promise<OvertimeWithCompany[]> {
     const conditions = [eq(overtimeRecords.userId, userId)];
     if (filters?.month !== undefined) conditions.push(eq(overtimeRecords.month, filters.month));
     if (filters?.year !== undefined) conditions.push(eq(overtimeRecords.year, filters.year));
     if (filters?.companyId) conditions.push(eq(overtimeRecords.companyId, filters.companyId));
 
     return db
-      .select(BASE_SELECT)
+      .select(OVERTIME_BASE_SELECT)
       .from(overtimeRecords)
       .innerJoin(companies, eq(overtimeRecords.companyId, companies.id))
       .where(and(...conditions))
@@ -76,7 +51,7 @@ export const overtimeRepository = {
     endDate: Date
   ): Promise<OvertimeWithCompany[]> {
     return db
-      .select(BASE_SELECT)
+      .select(OVERTIME_BASE_SELECT)
       .from(overtimeRecords)
       .innerJoin(companies, eq(overtimeRecords.companyId, companies.id))
       .where(
@@ -91,7 +66,7 @@ export const overtimeRepository = {
 
   async findByUserIdPaginated(
     userId: string,
-    filters: { month?: number; year?: number; companyId?: string },
+    filters: OvertimeFilters,
     pagination: PaginationQuery
   ): Promise<PaginationResult<OvertimeWithCompany>> {
     const conditions = [eq(overtimeRecords.userId, userId)];
@@ -105,7 +80,7 @@ export const overtimeRepository = {
         .from(overtimeRecords)
         .where(and(...conditions)),
       db
-        .select(BASE_SELECT)
+        .select(OVERTIME_BASE_SELECT)
         .from(overtimeRecords)
         .innerJoin(companies, eq(overtimeRecords.companyId, companies.id))
         .where(and(...conditions))
@@ -114,7 +89,9 @@ export const overtimeRepository = {
         .offset(pagination.offset),
     ]);
 
-    const total = totalResult[0]?.value ?? 0;
+    let total = 0;
+    const totalRow = totalResult[0];
+    if (totalRow) total = totalRow.value;
     const page = Math.floor(pagination.offset / pagination.limit) + 1;
     return PaginationHelper.createPaginationResult(rows, total, page, pagination.limit);
   },
@@ -129,7 +106,8 @@ export const overtimeRepository = {
       .set({ ...data, updatedAt: new Date() })
       .where(and(eq(overtimeRecords.id, id), eq(overtimeRecords.userId, userId)))
       .returning();
-    return record ?? null;
+    if (!record) return null;
+    return record;
   },
 
   async delete(id: string, userId: string): Promise<OvertimeRecord | null> {
@@ -137,7 +115,8 @@ export const overtimeRepository = {
       .delete(overtimeRecords)
       .where(and(eq(overtimeRecords.id, id), eq(overtimeRecords.userId, userId)))
       .returning();
-    return record ?? null;
+    if (!record) return null;
+    return record;
   },
 
   async getSummary(userId: string, month: number, year: number): Promise<OvertimeSummary> {
@@ -159,12 +138,13 @@ export const overtimeRepository = {
       )
       .groupBy(companies.id, companies.name);
 
-    const byCompany = rows.map((r) => ({
-      companyId: r.companyId,
-      companyName: r.companyName,
-      hours: Number(r.hours ?? 0),
-      amount: Number(r.amount ?? 0),
-    }));
+    const byCompany = rows.map((r) => {
+      let hours = 0;
+      if (r.hours != null) hours = Number(r.hours);
+      let amount = 0;
+      if (r.amount != null) amount = Number(r.amount);
+      return { companyId: r.companyId, companyName: r.companyName, hours, amount };
+    });
 
     const totalHours = byCompany.reduce((acc, r) => acc + r.hours, 0);
     const totalAmount = byCompany.reduce((acc, r) => acc + r.amount, 0);

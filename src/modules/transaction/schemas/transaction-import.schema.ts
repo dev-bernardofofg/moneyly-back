@@ -74,5 +74,3 @@ export const confirmImportSchema = z
     message: 'O início do período não pode ser depois do fim.',
     path: ['from'],
   });
-
-export type ConfirmImportInput = z.infer<typeof confirmImportSchema>;

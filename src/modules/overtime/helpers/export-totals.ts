@@ -1,23 +1,10 @@
-interface ExportRecord {
-  hoursWorked: string | number;
-  amount: number;
-  company: { name: string };
-}
-
-export interface OvertimeTotals {
-  hours: number;
-  amount: number;
-  byCompany: { name: string; hours: number; amount: number }[];
-}
+import type { ExportRecord, OvertimeCompanyTotal, OvertimeTotals } from '../overtime.types';
 
 export const overtimeTotals = (records: ExportRecord[]): OvertimeTotals => {
-  const byCompany = new Map<string, { name: string; hours: number; amount: number }>();
+  const byCompany = new Map<string, OvertimeCompanyTotal>();
   for (const record of records) {
-    const entry = byCompany.get(record.company.name) ?? {
-      name: record.company.name,
-      hours: 0,
-      amount: 0,
-    };
+    let entry = byCompany.get(record.company.name);
+    if (!entry) entry = { name: record.company.name, hours: 0, amount: 0 };
     entry.hours += Number(record.hoursWorked);
     entry.amount += record.amount;
     byCompany.set(record.company.name, entry);

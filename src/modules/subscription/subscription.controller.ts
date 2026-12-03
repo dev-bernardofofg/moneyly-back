@@ -1,6 +1,6 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/middlewares/auth';
+import type { AuthRequest } from '@modules/auth/auth.types';
 import { convertSubscriptionToRecurringUseCase } from './use-cases/convert-subscription-to-recurring.use-case';
 import { detectSubscriptionsUseCase } from './use-cases/detect-subscriptions.use-case';
 

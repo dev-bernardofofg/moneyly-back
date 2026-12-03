@@ -5,29 +5,14 @@ import { expectedIncomeForPeriod } from '@modules/overview/helpers/expected-inco
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { userRepository } from '@modules/user';
 import { notificationRepository } from '../repositories/notification.repository';
+import { spendingDedupeKey, statusesAbove } from '../helpers/spending-alerts';
+import {
+  PERCENT_BASE,
+  PERCENT_ROUNDING_FACTOR,
+  SPENDING_ALERT_STATUS_MAP,
+} from '../notification.constants';
+import type { SpendingStatus } from '../notification.types';
 import { dispatchNotification } from './dispatch-notification.use-case';
-
-type SpendingStatus = 'safe' | 'attention' | 'warning' | 'exceeded';
-
-const ALERT_STATUSES = ['attention', 'warning', 'exceeded'] as const;
-
-const STATUS_MAP: Record<
-  Exclude<SpendingStatus, 'safe'>,
-  { severity: 'info' | 'warning' | 'danger'; label: string }
-> = {
-  attention: { severity: 'info', label: 'atingiu 75%' },
-  warning: { severity: 'warning', label: 'atingiu 90%' },
-  exceeded: { severity: 'danger', label: 'ultrapassou 100%' },
-};
-
-/** Statuses estritamente acima do atual — devem ser removidos se o gasto cair. */
-const statusesAbove = (status: SpendingStatus): (typeof ALERT_STATUSES)[number][] => {
-  const rank = status === 'safe' ? -1 : ALERT_STATUSES.indexOf(status);
-  return ALERT_STATUSES.filter((_, index) => index > rank);
-};
-
-const spendingDedupeKey = (userId: string, periodId: string, status: string) =>
-  `spending:${userId}:${periodId}:${status}`;
 
 /**
  * Sincroniza alertas de gasto do período:
@@ -49,7 +34,8 @@ export const processUserSpendingAlert = async (
   const transactions = await transactionRepository.findByPeriodId(userId, period.id);
   const totalExpense = sumAmounts(transactions.filter((tx) => tx.type === 'expense'));
 
-  const percentage = Math.round((totalExpense / monthlyIncome) * 10000) / 100;
+  const percentage =
+    Math.round((totalExpense / monthlyIncome) * PERCENT_ROUNDING_FACTOR) / PERCENT_BASE;
   const status = getBudgetStatus(percentage) as SpendingStatus;
 
   const staleKeys = statusesAbove(status).map((s) => spendingDedupeKey(userId, period.id, s));
@@ -59,7 +45,7 @@ export const processUserSpendingAlert = async (
 
   if (status === 'safe') return;
 
-  const map = STATUS_MAP[status];
+  const map = SPENDING_ALERT_STATUS_MAP[status];
   await dispatchNotification({
     userId,
     type: 'spending_alert',

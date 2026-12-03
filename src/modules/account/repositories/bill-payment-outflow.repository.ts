@@ -39,6 +39,7 @@ export const billPaymentOutflowRepository = {
           gt(billPaymentOutflows.date, cutoff)
         )
       );
-    return Number(row?.total ?? 0);
+    if (row?.total == null) return 0;
+    return Number(row.total);
   },
 } satisfies IBillPaymentOutflowRepository;

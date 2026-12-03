@@ -1,10 +1,10 @@
 import { toSaoPauloTimezone } from '@core/helpers/dates';
-import { HttpError } from '@core/errors/http-error';
+import { NotFoundError } from '@core/errors';
 import { calcHours } from '../helpers/calc-hours';
 import { overtimeRepository } from '../repositories/overtime.repository';
 import { validateActiveCompany } from '../validations/company.validation';
 import { validateOvertimeOwnership, validateTimeRange } from '../validations/overtime.validation';
-import type { UpdateOvertimeInput } from '../schemas/overtime.schema';
+import type { UpdateOvertimeInput } from '../overtime.types';
 
 export const updateOvertimeUseCase = async (
   id: string,
@@ -29,10 +29,9 @@ export const updateOvertimeUseCase = async (
 
   if (needsRecalc) validateTimeRange(startTime, endTime);
 
-  const updatePayload: Parameters<typeof overtimeRepository.update>[2] = {
-    ...(data.description !== undefined && { description: data.description || null }),
-    ...(data.companyId !== undefined && { companyId: data.companyId }),
-  };
+  const updatePayload: Parameters<typeof overtimeRepository.update>[2] = {};
+  if (data.description !== undefined) updatePayload.description = data.description || null;
+  if (data.companyId !== undefined) updatePayload.companyId = data.companyId;
 
   if (needsRecalc) {
     const hoursWorked = calcHours(startTime, endTime);
@@ -55,7 +54,7 @@ export const updateOvertimeUseCase = async (
   }
 
   const updated = await overtimeRepository.update(id, userId, updatePayload);
-  if (!updated) throw new HttpError(404, 'Registro de hora extra não encontrado');
+  if (!updated) throw new NotFoundError('Registro de hora extra não encontrado');
 
   return updated;
 };

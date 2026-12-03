@@ -1,4 +1,4 @@
-import type { RecurringTransaction } from '@infra/db/schema';
+import type { RecurringTransaction } from '@infra/db/schema.types';
 import { ConflictError } from '@core/errors';
 import { resolveAccountId } from '@modules/account/use-cases/account.use-cases';
 import { calculateFirstExecution } from '../helpers/execution-dates';
@@ -32,15 +32,20 @@ export const updateRecurringTransactionUseCase = async (
 
   let nextExecution: Date | undefined;
   if (frequencyChanged || dayChanged) {
-    nextExecution = calculateFirstExecution(
-      data.frequency ?? existing.frequency,
-      data.dayOfMonth ?? existing.dayOfMonth ?? undefined,
-      data.dayOfWeek ?? existing.dayOfWeek ?? undefined
-    );
+    let frequency = existing.frequency;
+    if (data.frequency != null) frequency = data.frequency;
+    let dayOfMonth: number | undefined;
+    if (data.dayOfMonth != null) dayOfMonth = data.dayOfMonth;
+    else if (existing.dayOfMonth != null) dayOfMonth = existing.dayOfMonth;
+    let dayOfWeek: number | undefined;
+    if (data.dayOfWeek != null) dayOfWeek = data.dayOfWeek;
+    else if (existing.dayOfWeek != null) dayOfWeek = existing.dayOfWeek;
+
+    nextExecution = calculateFirstExecution(frequency, dayOfMonth, dayOfWeek);
   }
 
-  return recurringTransactionRepository.update(id, userId, {
-    ...data,
-    ...(nextExecution ? { nextExecution } : {}),
-  });
+  const payload: Parameters<typeof recurringTransactionRepository.update>[2] = { ...data };
+  if (nextExecution) payload.nextExecution = nextExecution;
+
+  return recurringTransactionRepository.update(id, userId, payload);
 };

@@ -1,10 +1,5 @@
-import type { NextFunction, Request, RequestHandler, Response } from 'express';
-
-type AsyncHandler<Req extends Request = Request> = (
-  req: Req,
-  res: Response,
-  next: NextFunction
-) => Promise<unknown>;
+import type { Request, RequestHandler } from 'express';
+import type { AsyncHandler } from './async-handler.types';
 
 export const asyncHandler =
   <Req extends Request = Request>(handler: AsyncHandler<Req>): RequestHandler =>

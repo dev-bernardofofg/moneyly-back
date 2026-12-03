@@ -1,5 +1,5 @@
 import { spMidnightOf, spParts } from '@core/helpers/dates';
-import type { Account } from '@infra/db/schema';
+import type { Account } from '@infra/db/schema.types';
 
 /**
  * Vencimento da fatura que recebe uma compra. Compra no dia do fechamento ou depois cai

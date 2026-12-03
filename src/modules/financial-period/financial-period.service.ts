@@ -1,4 +1,4 @@
-import type { FinancialPeriod } from '@infra/db/schema';
+import type { FinancialPeriod } from '@infra/db/schema.types';
 import {
   formatPeriodLabel,
   getCurrentFinancialPeriod,
@@ -6,20 +6,20 @@ import {
 } from './helpers/financial-period';
 import { spMidnightOf, spParts } from '@core/helpers/dates';
 import { financialPeriodRepository } from './repositories/financial-period.repository';
-import { HttpError } from '@core/errors/http-error';
-
-async function getPeriodDays(userId: string) {
-  const days = await financialPeriodRepository.findUserPeriodDays(userId);
-  if (!days) throw new HttpError(404, 'Usuário não encontrado');
-  return days;
-}
+import { getPeriodDays } from './helpers/period-days';
+import {
+  DEFAULT_FINANCIAL_DAY_END,
+  DEFAULT_FINANCIAL_DAY_START,
+  DEFAULT_NEXT_PERIODS,
+  MID_MONTH_ANCHOR_DAY,
+} from './financial-period.constants';
 
 export const financialPeriodService = {
   async ensureCurrentPeriodExists(userId: string): Promise<FinancialPeriod> {
     const days = await getPeriodDays(userId);
     const currentPeriod = getCurrentFinancialPeriod(
-      days.financialDayStart || 1,
-      days.financialDayEnd || 31
+      days.financialDayStart || DEFAULT_FINANCIAL_DAY_START,
+      days.financialDayEnd || DEFAULT_FINANCIAL_DAY_END
     );
     return financialPeriodRepository.findOrCreatePeriod(
       userId,
@@ -35,8 +35,8 @@ export const financialPeriodService = {
   ): Promise<FinancialPeriod> {
     const days = await getPeriodDays(userId);
     const period = getFinancialPeriodForMonth(
-      days.financialDayStart || 1,
-      days.financialDayEnd || 31,
+      days.financialDayStart || DEFAULT_FINANCIAL_DAY_START,
+      days.financialDayEnd || DEFAULT_FINANCIAL_DAY_END,
       year,
       month
     );
@@ -52,8 +52,8 @@ export const financialPeriodService = {
     const days = await getPeriodDays(userId);
     // getCurrentFinancialPeriod extrai o dia SP do instante internamente.
     const period = getCurrentFinancialPeriod(
-      days.financialDayStart ?? 1,
-      days.financialDayEnd ?? 31,
+      days.financialDayStart == null ? DEFAULT_FINANCIAL_DAY_START : days.financialDayStart,
+      days.financialDayEnd == null ? DEFAULT_FINANCIAL_DAY_END : days.financialDayEnd,
       date
     );
     const stored = await financialPeriodRepository.findOrCreatePeriod(
@@ -82,17 +82,20 @@ export const financialPeriodService = {
     return financialPeriodRepository.findById(periodId, userId);
   },
 
-  async createNextPeriods(userId: string, numberOfPeriods: number = 3): Promise<FinancialPeriod[]> {
+  async createNextPeriods(
+    userId: string,
+    numberOfPeriods: number = DEFAULT_NEXT_PERIODS
+  ): Promise<FinancialPeriod[]> {
     const days = await getPeriodDays(userId);
     const periods: FinancialPeriod[] = [];
     const { year, month } = spParts(new Date());
 
     for (let i = 0; i < numberOfPeriods; i++) {
       // Âncora no dia 15 do mês alvo: imune a overflow de fim de mês.
-      const futureDate = spMidnightOf(year, month + i, 15);
+      const futureDate = spMidnightOf(year, month + i, MID_MONTH_ANCHOR_DAY);
       const period = getCurrentFinancialPeriod(
-        days.financialDayStart || 1,
-        days.financialDayEnd || 31,
+        days.financialDayStart || DEFAULT_FINANCIAL_DAY_START,
+        days.financialDayEnd || DEFAULT_FINANCIAL_DAY_END,
         futureDate
       );
       const created = await financialPeriodRepository.findOrCreatePeriod(

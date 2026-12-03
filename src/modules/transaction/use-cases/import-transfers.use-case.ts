@@ -1,23 +1,9 @@
 import { BadRequestError } from '@core/errors';
-import type { Account } from '@infra/db/schema';
+import type { Account } from '@infra/db/schema.types';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { transactionRepository } from '../repositories/transaction.repository';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-// PIX/TED entre bancos cai no mesmo dia ou no seguinte.
-const MATCH_WINDOW_MS = DAY_MS;
-
-interface StatementRow {
-  externalId: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: Date;
-}
-
-export interface TransferMatch {
-  transactionId: string;
-  accountId: string;
-}
+import { TRANSFER_MATCH_WINDOW_MS } from '../transaction.constants';
+import type { StatementRow, StatementTransferRow, TransferMatch } from '../transaction.types';
 
 /**
  * Linhas do extrato de uma conta corrente que têm a outra ponta já lançada noutra conta corrente:
@@ -35,8 +21,8 @@ export const findTransferMatches = async (
   const candidates = await transactionRepository.findTransferCandidates(
     userId,
     account.id,
-    new Date(Math.min(...times) - MATCH_WINDOW_MS),
-    new Date(Math.max(...times) + MATCH_WINDOW_MS)
+    new Date(Math.min(...times) - TRANSFER_MATCH_WINDOW_MS),
+    new Date(Math.max(...times) + TRANSFER_MATCH_WINDOW_MS)
   );
   const used = new Set<string>();
 
@@ -46,7 +32,7 @@ export const findTransferMatches = async (
         !used.has(transaction.id) &&
         transaction.type !== row.type &&
         transaction.amount === row.amount &&
-        Math.abs(transaction.date.getTime() - row.date.getTime()) <= MATCH_WINDOW_MS
+        Math.abs(transaction.date.getTime() - row.date.getTime()) <= TRANSFER_MATCH_WINDOW_MS
     );
     if (!candidate) continue;
     used.add(candidate.id);
@@ -62,7 +48,7 @@ export const findTransferMatches = async (
 export const convertToTransfer = async (
   userId: string,
   account: Account,
-  row: StatementRow & { transferOf: string }
+  row: StatementTransferRow
 ) => {
   const other = await transactionRepository.findTransferCandidateById(row.transferOf, userId);
   const isPair =

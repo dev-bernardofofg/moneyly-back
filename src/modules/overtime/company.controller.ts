@@ -1,6 +1,6 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/middlewares/auth';
+import type { AuthRequest } from '@modules/auth/auth.types';
 import { BadRequestError } from '@core/errors';
 import { createCompanyUseCase } from './use-cases/create-company.use-case';
 import { deleteCompanyUseCase } from './use-cases/delete-company.use-case';

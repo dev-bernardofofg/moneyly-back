@@ -1,12 +1,18 @@
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { db } from '@infra/db';
-import { accounts, type Account, type NewAccount } from '@infra/db/schema';
-import type { AccountUpdate, IAccountRepository } from './IAccountRepository';
-
-const DEFAULT_ACCOUNT_NAME = 'Conta principal';
+import { accounts } from '@infra/db/schema';
+import type { Account } from '@infra/db/schema.types';
+import { DEFAULT_ACCOUNT_NAME } from '../account.constants';
+import type {
+  AccountCreate,
+  AccountImportRecord,
+  AccountUpdate,
+  IAccountRepository,
+} from './IAccountRepository';
 
 export const accountRepository = {
-  async create(data: Omit<NewAccount, 'id' | 'createdAt' | 'updatedAt'>): Promise<Account> {
+  async create(data: AccountCreate): Promise<Account> {
     const [account] = await db.insert(accounts).values(data).returning();
     if (!account) throw new Error('Falha ao criar conta');
     return account;
@@ -40,7 +46,8 @@ export const accountRepository = {
       .select()
       .from(accounts)
       .where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
-    return account ?? null;
+    if (account == null) return null;
+    return account;
   },
 
   async findActiveByName(userId: string, name: string): Promise<Account | null> {
@@ -54,7 +61,8 @@ export const accountRepository = {
           sql`lower(${accounts.name}) = lower(${name})`
         )
       );
-    return account ?? null;
+    if (account == null) return null;
+    return account;
   },
 
   async findByStatementKey(userId: string, key: string): Promise<Account | null> {
@@ -62,17 +70,14 @@ export const accountRepository = {
       .select()
       .from(accounts)
       .where(and(eq(accounts.userId, userId), eq(accounts.statementKey, key)));
-    return account ?? null;
+    if (account == null) return null;
+    return account;
   },
 
   // GREATEST: reenviar um extrato antigo nunca recua a cobertura já registrada.
   // Sem statementKey mudam só a cobertura e o período do último arquivo. A chave é única por
   // usuário: quem a tinha perde, a última escolha vence.
-  async recordImport(
-    id: string,
-    userId: string,
-    data: { statementKey?: string; from: Date | null; through: Date; dueDate: Date | null }
-  ): Promise<void> {
+  async recordImport(id: string, userId: string, data: AccountImportRecord): Promise<void> {
     await db.transaction(async (tx) => {
       if (data.statementKey) {
         await tx
@@ -86,16 +91,17 @@ export const accountRepository = {
             )
           );
       }
+      const changes: PgUpdateSetSource<typeof accounts> = {
+        dataThrough: sql`greatest(${accounts.dataThrough}, ${data.through.toISOString()}::timestamp)`,
+        lastImportFrom: data.from,
+        lastImportThrough: data.through,
+        lastImportDueDate: data.dueDate,
+        updatedAt: new Date(),
+      };
+      if (data.statementKey) changes.statementKey = data.statementKey;
       await tx
         .update(accounts)
-        .set({
-          ...(data.statementKey ? { statementKey: data.statementKey } : {}),
-          dataThrough: sql`greatest(${accounts.dataThrough}, ${data.through.toISOString()}::timestamp)`,
-          lastImportFrom: data.from,
-          lastImportThrough: data.through,
-          lastImportDueDate: data.dueDate,
-          updatedAt: new Date(),
-        })
+        .set(changes)
         .where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
     });
   },
@@ -105,7 +111,8 @@ export const accountRepository = {
       .select()
       .from(accounts)
       .where(and(eq(accounts.userId, userId), eq(accounts.isDefault, true)));
-    return account ?? null;
+    if (account == null) return null;
+    return account;
   },
 
   // Índice único parcial (user_id) WHERE is_default: requisições concorrentes criam uma só.
@@ -129,7 +136,8 @@ export const accountRepository = {
       .set({ ...data, updatedAt: new Date() })
       .where(and(eq(accounts.id, id), eq(accounts.userId, userId)))
       .returning();
-    return account ?? null;
+    if (account == null) return null;
+    return account;
   },
 } satisfies IAccountRepository;
 

@@ -1,6 +1,11 @@
 import { spDayString, spMidnight } from '@core/helpers/dates';
-import type { BillStatement } from './inter-bill-parser';
-import type { OfxTransaction } from './ofx-parser';
+import type {
+  BillStatement,
+  NubankBillEntry,
+  OfxTransaction,
+  PendingNubankEntry,
+} from '../transaction.types';
+import { nextOccurrenceOrder } from './occurrence-order';
 
 const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
 const MONTH = MONTHS.join('|');
@@ -18,14 +23,6 @@ const INSTALLMENT = /Parcela \d+\/\d+/i;
 const PAYMENT = /^Pagamento em\b/i;
 
 const toCents = (value: string) => Number(value.replace(/\D/g, ''));
-
-interface Entry {
-  date: Date;
-  title: string;
-  card: boolean;
-  negative: boolean;
-  amount: number;
-}
 
 /**
  * Texto extraído da fatura em PDF do Nubank. Só vale o que está depois de "TRANSAÇÕES DE".
@@ -47,9 +44,9 @@ export function parseNubankBill(text: string): BillStatement | null {
     `${dueYear}-${String(dueMonth + 1).padStart(2, '0')}-${dueMatch[1]!.padStart(2, '0')}`
   );
 
-  const entries: Entry[] = [];
+  const entries: NubankBillEntry[] = [];
   let inSection = false;
-  let pending: Omit<Entry, 'negative' | 'amount'> | null = null;
+  let pending: PendingNubankEntry | null = null;
 
   const push = (negative: boolean, value: string) => {
     if (!pending) return;
@@ -101,8 +98,7 @@ export function parseNubankBill(text: string): BillStatement | null {
 
     // Sem id no PDF: dia + valor + título + ordem, estável ao reimportar a mesma fatura.
     const key = `${entry.date.toISOString().slice(0, 10)}:${entry.amount}:${entry.title}`;
-    const order = (occurrences.get(key) ?? 0) + 1;
-    occurrences.set(key, order);
+    const order = nextOccurrenceOrder(occurrences, key);
     transactions.push({
       externalId: `nubank-pdf:${accountKey}:${key}:${order}`.slice(0, 200),
       type: entry.negative ? 'income' : 'expense',

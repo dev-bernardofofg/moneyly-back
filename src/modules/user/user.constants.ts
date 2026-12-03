@@ -1,0 +1,2 @@
+export const DEFAULT_FINANCIAL_DAY_START = 1;
+export const DEFAULT_FINANCIAL_DAY_END = 31;

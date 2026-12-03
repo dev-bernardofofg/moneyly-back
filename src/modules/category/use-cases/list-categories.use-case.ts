@@ -1,10 +1,8 @@
+import type { PaginationParams } from '@core/helpers/pagination.types';
 import { validatePagination } from '@core/validations/pagination.validation';
 import { categoryRepository } from '../repositories/category.repository';
 
-export const listCategoriesUseCase = async (
-  userId: string,
-  pagination: { page?: number; limit?: number }
-) => {
+export const listCategoriesUseCase = async (userId: string, pagination: PaginationParams) => {
   const paginationExists = await validatePagination(pagination.page, pagination.limit);
 
   if (paginationExists) {

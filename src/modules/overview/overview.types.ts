@@ -1,6 +1,14 @@
-import type { Category } from '@infra/db/schema';
+import type { z } from 'zod';
+import type { AuthRequest } from '@modules/auth/auth.types';
+import type { Category } from '@infra/db/schema.types';
+import type { AccountFreshness } from '@modules/account/account.types';
+import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
 import type { CategoryChartData, TransactionStats } from '@modules/transaction/transaction.types';
+import type {
+  getAvailablePeriodsQuerySchema,
+  getDashboardOverviewQuerySchema,
+} from './schemas/overview.schema';
 
 export interface BudgetProgress {
   categoryId: string;
@@ -47,4 +55,200 @@ export interface OverviewResponse {
 export interface ChartCalculationParams {
   transactions: TransactionWithCategory[];
   categories: Category[];
+}
+
+export type GetDashboardOverviewQuery = z.infer<typeof getDashboardOverviewQuerySchema>;
+export type DashboardOverviewRequest = AuthRequest & { query: GetDashboardOverviewQuery };
+export type GetAvailablePeriodsQuery = z.infer<typeof getAvailablePeriodsQuerySchema>;
+
+// Vem de req.query: o Express não garante a presença do campo.
+export interface PeriodIdQuery {
+  periodId?: string;
+}
+
+export interface FinancialDays {
+  startDay: number;
+  endDay: number;
+}
+
+export interface BalanceAccount {
+  id: string;
+  type: 'checking' | 'credit_card';
+  openingBalance: number;
+  openingBalanceDate: Date | null;
+}
+
+export interface CarryOverFlow {
+  accountId: string;
+  type: 'income' | 'expense';
+  amount: number;
+  date: Date;
+}
+
+export type CompareSignal = 'up' | 'down' | 'stable';
+
+export interface ComparativePeriod {
+  startDate: Date;
+  endDate: Date;
+  label: string;
+}
+
+export interface CategoryComparison {
+  categoryId: string;
+  categoryName: string;
+  currentExpense: number;
+  averageExpense: number;
+  deltaPct: number | null;
+  signal: CompareSignal;
+  message: string;
+}
+
+export interface ComparativeCurrentPeriod {
+  startDate: string;
+  endDate: string;
+  label: string;
+}
+
+export interface ComparativeBasis {
+  periodsCompared: number;
+  currentPeriod: ComparativeCurrentPeriod;
+}
+
+export interface ComparativeTotals {
+  currentExpense: number;
+  averageExpense: number;
+  deltaPct: number | null;
+  signal: CompareSignal;
+}
+
+export interface ComparativeInsights {
+  basis: ComparativeBasis;
+  totals: ComparativeTotals;
+  byCategory: CategoryComparison[];
+  highlights: string[];
+}
+
+export interface CategoryExpenseAccumulator {
+  name: string;
+  current: number;
+  prevSum: number;
+}
+
+export interface DashboardSubscriptionsPreview {
+  count: number;
+  topMonthlyCost: number | null;
+  topTitle: string | null;
+}
+
+export interface DashboardComparisonPreview {
+  signal: CompareSignal;
+  deltaPct: number | null;
+  topHighlight: string | null;
+}
+
+export interface DashboardPreviews {
+  subscriptions: DashboardSubscriptionsPreview;
+  comparison: DashboardComparisonPreview;
+}
+
+export type ForecastConfidence = 'low' | 'medium' | 'high';
+
+export interface FreeBalanceInput {
+  accountsBalance: number;
+  otherIncome: number;
+  recurringExpense: number;
+  cardBills: number;
+}
+
+export interface ConfidenceAccount {
+  freshness: AccountFreshness;
+  hasOpeningBalance: boolean;
+}
+
+export interface FreeBalanceConfidenceInput {
+  accounts: ConfidenceAccount[];
+  hasSalary: boolean;
+}
+
+export interface NextPayment {
+  date: string;
+  salary: number;
+  overtime: number;
+  total: number;
+}
+
+export interface FreeBalance {
+  total: number;
+  until: string;
+  confidence: ForecastConfidence;
+  components: FreeBalanceInput;
+  nextPayment: NextPayment | null;
+  committedAfter: number;
+}
+
+export interface SalaryPayment {
+  date: Date;
+  recurrence: { amount: number };
+}
+
+export interface RecentTransactionItem {
+  id: string;
+  type: 'income' | 'expense';
+  amount: number;
+  date: string;
+  category: string;
+  description: string;
+}
+
+export interface CategoryChartItem {
+  name: string;
+  income: number;
+  expense: number;
+}
+
+export interface ChartCategory {
+  id: string;
+  name: string;
+}
+
+export interface PeriodChartData {
+  data: CategoryChartItem[];
+  categories: ChartCategory[];
+}
+
+export interface PeriodFlow {
+  income: number;
+  expense: number;
+}
+
+export interface InsightPeriod {
+  id: string;
+  startDate: Date;
+  endDate: Date;
+  label: string;
+}
+
+export interface BuildPeriodInsightsInput {
+  /** Do mais antigo ao mais novo; o selecionado é o último. */
+  periods: InsightPeriod[];
+  selectedId: string;
+  totals: PeriodCategoryTotal[];
+  /** Contas recorrentes ainda previstas no período selecionado. */
+  upcomingExpense: number;
+  isOpen: boolean;
+}
+
+export interface CategoryPeriodAccumulator {
+  name: string;
+  amount: number;
+  previousTotal: number;
+}
+
+export interface PeriodOccurrence {
+  recurringTransactionId: string;
+  title: string;
+  type: 'income' | 'expense';
+  amount: number;
+  date: string;
+  categoryId: string;
 }

@@ -1,6 +1,7 @@
 import { and, eq, gte, lt } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { refreshTokens, type NewRefreshToken, type RefreshToken } from '@infra/db/schema';
+import { refreshTokens } from '@infra/db/schema';
+import type { NewRefreshToken, RefreshToken } from '@infra/db/schema.types';
 import type { IRefreshTokenRepository } from './IRefreshTokenRepository';
 
 export const refreshTokenRepository = {
@@ -16,7 +17,8 @@ export const refreshTokenRepository = {
       .from(refreshTokens)
       .where(eq(refreshTokens.token, hashedToken))
       .limit(1);
-    return token ?? null;
+    if (token == null) return null;
+    return token;
   },
 
   async findValidToken(hashedToken: string): Promise<RefreshToken | null> {
@@ -26,7 +28,8 @@ export const refreshTokenRepository = {
       .from(refreshTokens)
       .where(and(eq(refreshTokens.token, hashedToken), gte(refreshTokens.expiresAt, now)))
       .limit(1);
-    return token ?? null;
+    if (token == null) return null;
+    return token;
   },
 
   async findByUserId(userId: string): Promise<RefreshToken[]> {

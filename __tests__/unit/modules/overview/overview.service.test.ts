@@ -2,10 +2,8 @@
  * Testes unitários para overview.service (reescrito contra a API atual).
  * Funções puras testadas direto; serviços que tocam DB com mocks.
  */
-import {
-  getDashboardOverviewUseCase,
-  getStatsOverview,
-} from '@modules/overview/use-cases/get-dashboard-overview.use-case';
+import { calculateStats } from '@modules/overview/helpers/overview-handlers';
+import { getDashboardOverviewUseCase } from '@modules/overview/use-cases/get-dashboard-overview.use-case';
 import { getPeriodTransactionsUseCase } from '@modules/overview/use-cases/get-period-transactions.use-case';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
@@ -34,9 +32,9 @@ const tx = (type: 'income' | 'expense', amount: string, catId = 'c1') => ({
 
 beforeEach(() => jest.clearAllMocks());
 
-describe('getStatsOverview (pure via handlers)', () => {
+describe('calculateStats (pure via handlers)', () => {
   it('sums income/expense and computes balance/percentUsed', async () => {
-    const r = await getStatsOverview([tx('income', '1000'), tx('expense', '400')] as never);
+    const r = calculateStats([tx('income', '1000'), tx('expense', '400')] as never);
     expect(r.totalIncome).toBe(1000);
     expect(r.totalExpense).toBe(400);
     // Só o que entrou de fato: sem renda fixa do perfil.

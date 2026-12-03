@@ -1,16 +1,9 @@
-import type { Goal } from '@infra/db/schema';
+import type { GoalProgress, GoalProgressSource } from '../goal.types';
 
-export type GoalProgress = {
-  percentage: number;
-  remaining: number;
-  daysRemaining: number;
-};
-
-export function calculateGoalProgress(
-  goal: Pick<Goal, 'targetAmount' | 'currentAmount' | 'targetDate'>
-): GoalProgress {
+export function calculateGoalProgress(goal: GoalProgressSource): GoalProgress {
   const targetAmount = Number(goal.targetAmount);
-  const currentAmount = Number(goal.currentAmount ?? 0);
+  let currentAmount = 0;
+  if (goal.currentAmount != null) currentAmount = Number(goal.currentAmount);
   const percentage = targetAmount > 0 ? Math.round((currentAmount / targetAmount) * 100) : 0;
   const remaining = Math.max(0, targetAmount - currentAmount);
   const daysRemaining = Math.ceil(

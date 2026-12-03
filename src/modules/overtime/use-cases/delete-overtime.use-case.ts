@@ -1,5 +1,5 @@
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
-import { HttpError } from '@core/errors/http-error';
+import { NotFoundError } from '@core/errors';
 import { overtimeRepository } from '../repositories/overtime.repository';
 import { validateOvertimeOwnership } from '../validations/overtime.validation';
 
@@ -11,6 +11,6 @@ export const deleteOvertimeUseCase = async (id: string, userId: string) => {
   }
 
   const deleted = await overtimeRepository.delete(id, userId);
-  if (!deleted) throw new HttpError(404, 'Registro de hora extra não encontrado');
+  if (!deleted) throw new NotFoundError('Registro de hora extra não encontrado');
   return deleted;
 };

@@ -1,13 +1,7 @@
 import { OAuth2Client } from 'google-auth-library';
 import { env } from '@core/config/env';
 import { HttpError } from '@core/errors/http-error';
-
-interface GoogleUserInfo {
-  sub: string;
-  name: string;
-  email: string;
-  picture: string;
-}
+import type { GoogleUserInfo } from '../auth.types';
 
 export const googleOAuth2Client = new OAuth2Client(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
 

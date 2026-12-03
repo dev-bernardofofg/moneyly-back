@@ -1,11 +1,5 @@
-import type { Transfer } from '@infra/db/schema';
-
-export interface TransferLeg {
-  accountId: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: Date;
-}
+import type { Transfer } from '@infra/db/schema.types';
+import type { TransferLeg } from '../transfer.types';
 
 /** Saída na origem e entrada no destino: entram no saldo de cada conta, nunca em receita/despesa. */
 export const transferLegs = (transfer: Transfer): TransferLeg[] => [

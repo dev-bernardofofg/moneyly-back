@@ -1,12 +1,9 @@
-import type { Goal, GoalMilestone, NewGoal, NewGoalMilestone } from '@infra/db/schema';
+import type { Goal, GoalMilestone, NewGoal, NewGoalMilestone } from '@infra/db/schema.types';
+import type { GoalProgress } from '../goal.types';
 
 export type GoalWithMilestones = Goal & {
   milestones: GoalMilestone[];
-  progress: {
-    percentage: number;
-    remaining: number;
-    daysRemaining: number;
-  };
+  progress: GoalProgress;
 };
 
 export interface IGoalRepository {

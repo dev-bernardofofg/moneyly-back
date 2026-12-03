@@ -2,7 +2,7 @@
  * Helpers para testes
  */
 
-import type { User } from '@infra/db/schema';
+import type { User } from '@infra/db/schema.types';
 import { generateToken } from '@core/helpers/token';
 
 /**

@@ -1,11 +1,7 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { ptBR } from 'date-fns/locale';
 import { spMidnightOf, spParts } from '@core/helpers/dates';
-
-export interface FinancialPeriod {
-  startDate: Date;
-  endDate: Date;
-}
+import type { FinancialPeriod } from '../financial-period.types';
 
 const SAO_PAULO_TIMEZONE = 'America/Sao_Paulo';
 

@@ -1,22 +1,9 @@
-import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
+import type {
+  BuildPeriodInsightsInput,
+  CategoryPeriodAccumulator,
+  PeriodFlow,
+} from '../overview.types';
 import { deltaOf, signalOf } from './comparative-insights';
-
-export interface InsightPeriod {
-  id: string;
-  startDate: Date;
-  endDate: Date;
-  label: string;
-}
-
-interface BuildPeriodInsightsInput {
-  /** Do mais antigo ao mais novo; o selecionado é o último. */
-  periods: InsightPeriod[];
-  selectedId: string;
-  totals: PeriodCategoryTotal[];
-  /** Contas recorrentes ainda previstas no período selecionado. */
-  upcomingExpense: number;
-  isOpen: boolean;
-}
 
 /**
  * Tudo por período financeiro (periodId), não por data: compra no cartão conta no período da
@@ -30,13 +17,18 @@ export function buildPeriodInsights({
   upcomingExpense,
   isOpen,
 }: BuildPeriodInsightsInput) {
-  const flows = new Map<string, { income: number; expense: number }>();
+  const flows = new Map<string, PeriodFlow>();
   for (const row of totals) {
-    const entry = flows.get(row.periodId) ?? { income: 0, expense: 0 };
+    let entry = flows.get(row.periodId);
+    if (!entry) entry = { income: 0, expense: 0 };
     entry[row.type] += row.total;
     flows.set(row.periodId, entry);
   }
-  const flowOf = (id: string) => flows.get(id) ?? { income: 0, expense: 0 };
+  const flowOf = (id: string): PeriodFlow => {
+    const flow = flows.get(id);
+    if (!flow) return { income: 0, expense: 0 };
+    return flow;
+  };
 
   const selected = periods.find((period) => period.id === selectedId)!;
   const own = flowOf(selectedId);
@@ -56,16 +48,13 @@ export function buildPeriodInsights({
   );
   const deltaPct = averageExpense ? deltaOf(projectedExpense, averageExpense) : null;
 
-  const byCategory = new Map<string, { name: string; amount: number; previousTotal: number }>();
+  const byCategory = new Map<string, CategoryPeriodAccumulator>();
   for (const row of totals) {
     if (row.type !== 'expense') continue;
     const isSelected = row.periodId === selectedId;
     if (!isSelected && !previousIds.has(row.periodId)) continue;
-    const entry = byCategory.get(row.categoryId) ?? {
-      name: row.categoryName,
-      amount: 0,
-      previousTotal: 0,
-    };
+    let entry = byCategory.get(row.categoryId);
+    if (!entry) entry = { name: row.categoryName, amount: 0, previousTotal: 0 };
     if (isSelected) entry.amount += row.total;
     else entry.previousTotal += row.total;
     byCategory.set(row.categoryId, entry);

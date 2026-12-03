@@ -1,5 +1,7 @@
 import { spMidnight } from '@core/helpers/dates';
-import { earliestDate, type OfxStatement, type OfxTransaction } from './ofx-parser';
+import type { OfxStatement, OfxTransaction } from '../transaction.types';
+import { nextOccurrenceOrder } from './occurrence-order';
+import { earliestDate } from './ofx-parser';
 
 const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
 const LONG_MONTHS = [
@@ -67,7 +69,8 @@ const readSummaryYield = (summary: string[]) => {
   );
   if (last < 0) return 0;
   const value = summary.slice(last + 1).filter((line) => SUMMARY_VALUE.test(line))[label - first];
-  return value?.startsWith('-') ? 0 : toCents(value ?? '');
+  if (value === undefined) return toCents('');
+  return value.startsWith('-') ? 0 : toCents(value);
 };
 
 /**
@@ -114,8 +117,7 @@ export function parseNubankStatement(text: string): OfxStatement | null {
 
     // Sem id no PDF: o saldo ou a posição mudariam entre extratos sobrepostos.
     const key = `${date.toISOString().slice(0, 10)}:${type}:${amount}:${title.toLowerCase()}`;
-    const order = (occurrences.get(key) ?? 0) + 1;
-    occurrences.set(key, order);
+    const order = nextOccurrenceOrder(occurrences, key);
     transactions.push({
       externalId: `nubank-pdf:${accountKey}:${key}:${order}`.slice(0, 200),
       type,
@@ -192,11 +194,12 @@ export function parseNubankStatement(text: string): OfxStatement | null {
     });
   }
 
-  const through =
-    periodEnd ??
-    (transactions.length > 0
-      ? new Date(Math.max(...transactions.map((row) => row.date.getTime())))
-      : null);
+  let through = periodEnd;
+  if (through === null && transactions.length > 0) {
+    through = new Date(Math.max(...transactions.map((row) => row.date.getTime())));
+  }
   if (!through) return null;
-  return { accountKey, from: periodStart ?? earliestDate(transactions), through, transactions };
+  let from = periodStart;
+  if (from === undefined) from = earliestDate(transactions);
+  return { accountKey, from, through, transactions };
 }

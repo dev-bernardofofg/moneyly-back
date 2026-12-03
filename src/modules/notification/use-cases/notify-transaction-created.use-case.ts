@@ -1,6 +1,6 @@
 import { formatCents } from '@core/helpers/amount';
 import { formatBrazilianDate } from '@core/helpers/dates';
-import type { Transaction } from '@infra/db/schema';
+import type { Transaction } from '@infra/db/schema.types';
 import { dispatchNotification } from './dispatch-notification.use-case';
 
 /**

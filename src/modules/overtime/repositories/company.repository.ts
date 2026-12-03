@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { companies, type Company, type NewCompany } from '@infra/db/schema';
+import { companies } from '@infra/db/schema';
+import type { Company, NewCompany } from '@infra/db/schema.types';
 import type { ICompanyRepository } from './ICompanyRepository';
 
 export const companyRepository = {
@@ -22,7 +23,8 @@ export const companyRepository = {
       .select()
       .from(companies)
       .where(and(eq(companies.id, id), eq(companies.userId, userId)));
-    return company ?? null;
+    if (!company) return null;
+    return company;
   },
 
   async update(
@@ -35,7 +37,8 @@ export const companyRepository = {
       .set({ ...data, updatedAt: new Date() })
       .where(and(eq(companies.id, id), eq(companies.userId, userId)))
       .returning();
-    return company ?? null;
+    if (!company) return null;
+    return company;
   },
 
   async softDelete(id: string, userId: string): Promise<Company | null> {
@@ -44,7 +47,8 @@ export const companyRepository = {
       .set({ isActive: false, updatedAt: new Date() })
       .where(and(eq(companies.id, id), eq(companies.userId, userId)))
       .returning();
-    return company ?? null;
+    if (!company) return null;
+    return company;
   },
 } satisfies ICompanyRepository;
 

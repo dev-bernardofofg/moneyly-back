@@ -1,24 +1,12 @@
-import type { RecurringTransaction } from '@infra/db/schema';
+import type { RecurringTransaction } from '@infra/db/schema.types';
 import { spMidnight, spParts } from '@core/helpers/dates';
 import {
   createRecurringTransactionUseCase,
   recurringTransactionRepository,
 } from '@modules/recurring-transaction';
-import { HttpError } from '@core/errors/http-error';
-import {
-  addCadence,
-  normalizeTitle,
-  type SubscriptionCadence,
-} from '../helpers/subscription-detector';
-
-export interface ConvertSubscriptionInput {
-  title: string;
-  amount: number;
-  categoryId: string;
-  cadence: SubscriptionCadence;
-  nextEstimatedDate: Date;
-  description?: string;
-}
+import { ConflictError } from '@core/errors';
+import { addCadence, normalizeTitle } from '../helpers/subscription-detector';
+import type { ConvertSubscriptionInput } from '../subscription.types';
 
 export const convertSubscriptionToRecurringUseCase = async (
   userId: string,
@@ -28,7 +16,7 @@ export const convertSubscriptionToRecurringUseCase = async (
   const activeRecurring = await recurringTransactionRepository.findByUserId(userId);
   const duplicate = activeRecurring.some((r) => normalizeTitle(r.title) === normalized);
   if (duplicate) {
-    throw new HttpError(409, 'Já existe uma transação recorrente ativa com este título.');
+    throw new ConflictError('Já existe uma transação recorrente ativa com este título.');
   }
 
   // startDate ≤ hoje faria createRecurringTransactionUseCase lançar a despesa

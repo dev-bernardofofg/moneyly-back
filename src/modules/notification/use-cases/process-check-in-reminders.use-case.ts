@@ -2,15 +2,13 @@ import { formatIsoDateSaoPaulo, spMidnight } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
 import { accountFreshness } from '@modules/account/helpers/freshness';
 import { accountRepository } from '@modules/account/repositories/account.repository';
+import { CHECK_IN_REMINDER_INTERVAL_DAYS, DAY_MS } from '../notification.constants';
 import { notificationRepository } from '../repositories/notification.repository';
 import { dispatchNotification } from './dispatch-notification.use-case';
 
-const REMINDER_INTERVAL_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Lembra o check-in quando alguma conta ativa está atrasada ou sem dados e nenhum lembrete
- * saiu nos últimos REMINDER_INTERVAL_DAYS dias. Um lembrete por usuário.
+ * saiu nos últimos CHECK_IN_REMINDER_INTERVAL_DAYS dias. Um lembrete por usuário.
  */
 export const processCheckInReminders = async (): Promise<void> => {
   const now = new Date();
@@ -21,7 +19,10 @@ export const processCheckInReminders = async (): Promise<void> => {
   for (const account of accounts) {
     const closingDay = account.type === 'credit_card' ? account.closingDay : null;
     const behind = accountFreshness(account.dataThrough, today, closingDay) !== 'fresh';
-    behindByUser.set(account.userId, (behindByUser.get(account.userId) ?? 0) + (behind ? 1 : 0));
+    let behindCount = behindByUser.get(account.userId);
+    if (behindCount == null) behindCount = 0;
+    if (behind) behindCount += 1;
+    behindByUser.set(account.userId, behindCount);
   }
 
   for (const [userId, behind] of behindByUser) {
@@ -29,7 +30,10 @@ export const processCheckInReminders = async (): Promise<void> => {
 
     try {
       const last = await notificationRepository.findLatestByType(userId, 'check_in_reminder');
-      if (last && now.getTime() - last.createdAt.getTime() < REMINDER_INTERVAL_DAYS * DAY_MS) {
+      if (
+        last &&
+        now.getTime() - last.createdAt.getTime() < CHECK_IN_REMINDER_INTERVAL_DAYS * DAY_MS
+      ) {
         continue;
       }
 

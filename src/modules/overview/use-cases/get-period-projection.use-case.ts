@@ -1,5 +1,5 @@
 import { sumAmounts } from '@core/helpers/amount';
-import { HttpError } from '@core/errors/http-error';
+import { NotFoundError } from '@core/errors';
 import { billingDateFor } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { financialPeriodService, formatPeriodLabel } from '@modules/financial-period';
@@ -10,18 +10,8 @@ import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { requireUser } from '@modules/user';
 import { buildOpeningBalances } from '../helpers/carry-over';
-
-export interface PeriodOccurrence {
-  recurringTransactionId: string;
-  title: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: string;
-  categoryId: string;
-}
-
-const getOccurrenceKey = (recurringTransactionId: string, date: Date | string) =>
-  `${recurringTransactionId}:${new Date(date).toISOString().slice(0, 10)}`;
+import { getOccurrenceKey } from '../helpers/occurrence-key';
+import type { PeriodOccurrence } from '../overview.types';
 
 export const getPeriodProjectionUseCase = async (userId: string, periodId?: string) => {
   await requireUser(userId);
@@ -30,7 +20,7 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
     ? await financialPeriodService.getPeriodById(periodId, userId)
     : await financialPeriodService.ensureCurrentPeriodExists(userId);
 
-  if (!period) throw new HttpError(404, 'Período não encontrado');
+  if (!period) throw new NotFoundError('Período não encontrado');
 
   const startDate = new Date(period.startDate);
   const endDate = new Date(period.endDate);

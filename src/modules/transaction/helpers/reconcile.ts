@@ -1,30 +1,16 @@
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { DAY_MS } from '../transaction.constants';
+import type {
+  ReconcileBest,
+  ReconcileCandidate,
+  ReconcileMatch,
+  ReconcileOptions,
+  ReconcileRow,
+} from '../transaction.types';
+
 // Lançamento no app e na fatura/extrato raramente batem no dia: compensação, fuso, agendamento.
 const DATE_WINDOW_MS = 3 * DAY_MS;
 // Recorrência é estimativa (assinatura em dólar varia): aceita até 10% de diferença.
 const RECURRING_TOLERANCE = 0.1;
-
-export interface ReconcileRow {
-  externalId: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: Date;
-}
-
-export interface ReconcileCandidate {
-  id: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: Date;
-  externalId: string | null;
-  recurringTransactionId: string | null;
-}
-
-export type ReconcileMatch =
-  // Já veio de outro arquivo (ex.: OFX do cartão antes do PDF da fatura).
-  | { kind: 'imported'; transactionId: string }
-  // Lançado no app (manual ou recorrência): confirmar liga a linha a ele em vez de duplicar.
-  | { kind: 'existing'; transactionId: string };
 
 /**
  * Casa linhas importadas com transações que já existem na conta. `samePeriod` (fatura em PDF):
@@ -34,7 +20,7 @@ export type ReconcileMatch =
 export function reconcile(
   rows: ReconcileRow[],
   candidates: ReconcileCandidate[],
-  { samePeriod = false }: { samePeriod?: boolean } = {}
+  { samePeriod = false }: ReconcileOptions = {}
 ): Map<string, ReconcileMatch> {
   const matches = new Map<string, ReconcileMatch>();
   const used = new Set<string>();
@@ -56,7 +42,7 @@ export function reconcile(
       Number(candidates.some((c) => c.amount === a.amount))
   );
   for (const row of ordered) {
-    let best: { candidate: ReconcileCandidate; score: number } | null = null;
+    let best: ReconcileBest | null = null;
     for (const candidate of candidates) {
       const value = score(row, candidate);
       if (value !== null && (!best || value < best.score)) best = { candidate, score: value };

@@ -1,10 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '@infra/db';
-import {
-  userCategoryPreferences,
-  type NewUserCategoryPreference,
-  type UserCategoryPreference,
-} from '@infra/db/schema';
+import { userCategoryPreferences } from '@infra/db/schema';
+import type { NewUserCategoryPreference, UserCategoryPreference } from '@infra/db/schema.types';
 import type { IUserCategoryPreferencesRepository } from './IUserCategoryPreferencesRepository';
 
 export const userCategoryPreferencesRepository = {
@@ -33,7 +30,8 @@ export const userCategoryPreferencesRepository = {
           eq(userCategoryPreferences.categoryId, categoryId)
         )
       );
-    return preference ?? null;
+    if (preference == null) return null;
+    return preference;
   },
 
   async updateVisibility(

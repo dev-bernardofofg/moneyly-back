@@ -2,12 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { ResponseHandler } from '../helpers/response-handler';
 import { logger } from '../lib/logger';
-interface ErrorWithCode extends Error {
-  code?: string;
-  statusCode?: number;
-  status?: number;
-  details?: unknown;
-}
+import { ErrorWithCode } from './error-handler.types';
 
 export const errorHandler = (
   error: ErrorWithCode,

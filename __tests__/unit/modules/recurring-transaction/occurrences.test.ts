@@ -3,8 +3,8 @@ import {
   findSalary,
   occurrencesBetween,
   overtimeMonthForSalary,
-  type SalaryCandidate,
 } from '@modules/recurring-transaction/helpers/occurrences';
+import type { SalaryCandidate } from '@modules/recurring-transaction/recurring-transaction.types';
 
 const sp = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];

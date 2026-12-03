@@ -1,11 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { ZodSchema } from 'zod';
-
-export interface ValidationConfig {
-  body?: ZodSchema;
-  params?: ZodSchema;
-  query?: ZodSchema;
-}
+import { ValidationConfig } from './validate.types';
 
 export const validate = (config: ValidationConfig) => {
   return (req: Request, _res: Response, next: NextFunction) => {

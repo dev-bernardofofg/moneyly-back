@@ -1,7 +1,6 @@
 import { generateAccessToken, generateRefreshToken, hashRefreshToken } from '@core/helpers/token';
+import { REFRESH_TOKEN_TTL_DAYS } from '../auth.constants';
 import { refreshTokenRepository } from '../repositories/refresh-token.repository';
-
-const REFRESH_TOKEN_TTL_DAYS = 7;
 
 export const issueTokenPair = async (userId: string) => {
   const accessToken = generateAccessToken(userId);

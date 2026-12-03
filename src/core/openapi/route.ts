@@ -4,32 +4,24 @@
  */
 import { registry, z } from './registry';
 import { errorResponse, wrapSuccess } from './envelopes';
+import { RouteOkResponse, RouteOpts, RouteRequest } from './route.types';
 
 export const json = (schema: z.ZodTypeAny) => ({
   content: { 'application/json': { schema } },
 });
 
-export type RouteOpts = {
-  method: 'get' | 'post' | 'put' | 'patch' | 'delete';
-  path: string;
-  tag: string;
-  summary: string;
-  auth?: boolean; // default true
-  body?: z.ZodTypeAny;
-  query?: z.ZodTypeAny;
-  params?: z.AnyZodObject;
-  ok?: { status: 200 | 201; schema: z.ZodTypeAny };
-  csv?: boolean;
-};
-
 export function route(o: RouteOpts) {
   const auth = o.auth !== false;
-  const ok = o.ok ?? { status: 200 as const, schema: wrapSuccess() };
+  let ok: RouteOkResponse = { status: 200, schema: wrapSuccess() };
+  if (o.ok != null) ok = o.ok;
+
+  let okContent: Record<string, unknown> = json(ok.schema);
+  if (o.csv) okContent = { content: { 'text/csv': { schema: z.string() } } };
 
   const responses: Record<string, unknown> = {
     [ok.status]: {
       description: 'Sucesso',
-      ...(o.csv ? { content: { 'text/csv': { schema: z.string() } } } : json(ok.schema)),
+      ...okContent,
     },
     400: { description: 'Requisição inválida', ...json(errorResponse) },
   };
@@ -43,17 +35,18 @@ export function route(o: RouteOpts) {
     };
   }
 
+  const request: RouteRequest = {};
+  if (o.body) request.body = json(o.body);
+  if (o.query) request.query = o.query as z.AnyZodObject;
+  if (o.params) request.params = o.params;
+
   registry.registerPath({
     method: o.method,
     path: o.path,
     tags: [o.tag],
     summary: o.summary,
-    ...(auth ? { security: [{ bearerAuth: [] }] } : { security: [] }),
-    request: {
-      ...(o.body ? { body: json(o.body) } : {}),
-      ...(o.query ? { query: o.query as z.AnyZodObject } : {}),
-      ...(o.params ? { params: o.params } : {}),
-    },
+    security: auth ? [{ bearerAuth: [] }] : [],
+    request,
     responses: responses as never,
   });
 }

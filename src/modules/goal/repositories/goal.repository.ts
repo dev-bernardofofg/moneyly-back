@@ -1,43 +1,19 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@infra/db';
-import {
-  Goal,
-  GoalMilestone,
-  goalMilestones,
-  goals,
-  NewGoal,
-  NewGoalMilestone,
-} from '@infra/db/schema';
+import { goalMilestones, goals } from '@infra/db/schema';
+import type { Goal, GoalMilestone, NewGoal, NewGoalMilestone } from '@infra/db/schema.types';
 import type { GoalWithMilestones, IGoalRepository } from './IGoalRepository';
+import { GOAL_MILESTONE_PERCENTAGES, PERCENT_BASE } from '../goal.constants';
+import { checkMilestones } from '../helpers/check-milestones';
 import { calculateGoalProgress } from '../helpers/goal-progress';
-
-async function checkMilestones(goalId: string, currentAmount: number): Promise<void> {
-  const milestones = await db
-    .select()
-    .from(goalMilestones)
-    .where(eq(goalMilestones.goalId, goalId))
-    .orderBy(goalMilestones.percentage);
-  const [goal] = await db.select().from(goals).where(eq(goals.id, goalId));
-  if (!goal) return;
-
-  for (const milestone of milestones) {
-    if (!milestone.isReached && currentAmount >= Number(milestone.amount)) {
-      await db
-        .update(goalMilestones)
-        .set({ isReached: true, reachedAt: new Date() })
-        .where(eq(goalMilestones.id, milestone.id));
-    }
-  }
-}
 
 export const goalRepository: IGoalRepository = {
   async create(data: NewGoal): Promise<Goal> {
     const [goal] = await db.insert(goals).values(data).returning();
     if (!goal) throw new Error('Falha ao criar objetivo');
 
-    const milestonePercentages = [25, 50, 75, 100];
-    for (const percentage of milestonePercentages) {
-      const amount = Math.floor((Number(data.targetAmount) * percentage) / 100);
+    for (const percentage of GOAL_MILESTONE_PERCENTAGES) {
+      const amount = Math.floor((Number(data.targetAmount) * percentage) / PERCENT_BASE);
       await goalRepository.createMilestone({
         goalId: goal.id,
         percentage,
@@ -50,7 +26,8 @@ export const goalRepository: IGoalRepository = {
 
   async findById(id: string): Promise<Goal | null> {
     const [goal] = await db.select().from(goals).where(eq(goals.id, id));
-    return goal ?? null;
+    if (goal == null) return null;
+    return goal;
   },
 
   async findByIdAndUserId(id: string, userId: string): Promise<Goal | null> {
@@ -58,7 +35,8 @@ export const goalRepository: IGoalRepository = {
       .select()
       .from(goals)
       .where(and(eq(goals.id, id), eq(goals.userId, userId)));
-    return goal ?? null;
+    if (goal == null) return null;
+    return goal;
   },
 
   async findByUserId(userId: string): Promise<Goal[]> {
@@ -79,7 +57,8 @@ export const goalRepository: IGoalRepository = {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(goals.id, id))
       .returning();
-    return goal ?? null;
+    if (goal == null) return null;
+    return goal;
   },
 
   async delete(id: string): Promise<boolean> {
@@ -99,7 +78,8 @@ export const goalRepository: IGoalRepository = {
       .returning();
 
     await checkMilestones(id, newAmount);
-    return updatedGoal ?? null;
+    if (updatedGoal == null) return null;
+    return updatedGoal;
   },
 
   async createMilestone(data: NewGoalMilestone): Promise<GoalMilestone> {
@@ -125,7 +105,8 @@ export const goalRepository: IGoalRepository = {
       .set(data)
       .where(eq(goalMilestones.id, id))
       .returning();
-    return milestone ?? null;
+    if (milestone == null) return null;
+    return milestone;
   },
 
   async getGoalWithMilestones(goalId: string): Promise<GoalWithMilestones | null> {

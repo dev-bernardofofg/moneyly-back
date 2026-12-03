@@ -1,17 +1,16 @@
-import { HttpError } from '@core/errors/http-error';
+import { NotFoundError } from '@core/errors';
 import { financialPeriodService, formatPeriodLabel } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { buildPeriodInsights } from '../helpers/period-insights';
+import { HISTORY_SIZE } from '../overview.constants';
 import { getPeriodProjectionUseCase } from './get-period-projection.use-case';
-
-const HISTORY_SIZE = 6;
 
 export const getFinancialInsightsUseCase = async (userId: string, periodId?: string) => {
   const period = periodId
     ? await financialPeriodService.getPeriodById(periodId, userId)
     : await financialPeriodService.ensureCurrentPeriodExists(userId);
-  if (!period) throw new HttpError(404, 'Período não encontrado');
+  if (!period) throw new NotFoundError('Período não encontrado');
 
   const start = new Date(period.startDate);
   const earlier = (await financialPeriodRepository.findActiveByUser(userId)).filter(
@@ -34,11 +33,14 @@ export const getFinancialInsightsUseCase = async (userId: string, periodId?: str
     isOpen ? getPeriodProjectionUseCase(userId, period.id) : null,
   ]);
 
+  let upcomingExpense = 0;
+  if (projection) upcomingExpense = projection.projected.recurringExpense;
+
   return buildPeriodInsights({
     periods,
     selectedId: period.id,
     totals,
-    upcomingExpense: projection?.projected.recurringExpense ?? 0,
+    upcomingExpense,
     isOpen,
   });
 };

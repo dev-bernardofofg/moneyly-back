@@ -5,10 +5,8 @@ import {
   getCurrentSaoPauloDate,
 } from '@core/helpers/dates';
 import { recurringTransactionRepository } from '@modules/recurring-transaction';
+import { DAY_MS, REMINDER_WINDOW_DAYS } from '../notification.constants';
 import { dispatchNotification } from './dispatch-notification.use-case';
-
-const REMINDER_WINDOW_DAYS = 3;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Gera lembretes de contas a vencer: despesas recorrentes ativas com

@@ -1,12 +1,9 @@
-import { spDayString, spMidnight } from '@core/helpers/dates';
+import { spMidnight } from '@core/helpers/dates';
 import { BadRequestError } from '@core/errors';
-import { financialPeriodService } from '@modules/financial-period';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
-import type { Account } from '@infra/db/schema';
-import { billingDateFor } from '@modules/account/helpers/billing-date';
 import { accountFreshness } from '@modules/account/helpers/freshness';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
@@ -14,7 +11,12 @@ import {
   validateActiveAccount,
   validateUniqueAccountName,
 } from '@modules/account/validations/account.validation';
-import type { CreateAccountInput, UpdateAccountInput } from '../schemas/account.schema';
+import type {
+  AccountCreate,
+  AccountUpdate,
+} from '@modules/account/repositories/IAccountRepository';
+import type { CreateAccountInput, UpdateAccountInput } from '../account-management.types';
+import { reassignBillingPeriods } from '../helpers/reassign-billing-periods';
 
 export const listAccountsUseCase = async (userId: string) => {
   await accountRepository.ensureDefault(userId);
@@ -65,22 +67,24 @@ export const listAccountsUseCase = async (userId: string) => {
 
 export const createAccountUseCase = async (userId: string, data: CreateAccountInput) => {
   await validateUniqueAccountName(userId, data.name);
-  return accountRepository.create({
+  let creditLimit: number | null = null;
+  if (data.type === 'credit_card' && data.creditLimit != null) creditLimit = data.creditLimit;
+
+  const account: AccountCreate = {
     userId,
     name: data.name,
     type: data.type,
     closingDay: data.type === 'credit_card' ? data.closingDay : null,
     dueDay: data.type === 'credit_card' ? data.dueDay : null,
-    creditLimit: data.type === 'credit_card' ? (data.creditLimit ?? null) : null,
-    ...(data.type === 'checking' && data.openingBalanceDate
-      ? {
-          openingBalance: data.openingBalance ?? 0,
-          openingBalanceDate: data.openingBalanceDate,
-        }
-      : {}),
+    creditLimit,
     isDefault: false,
     isActive: true,
-  });
+  };
+  if (data.type === 'checking' && data.openingBalanceDate) {
+    account.openingBalance = data.openingBalance == null ? 0 : data.openingBalance;
+    account.openingBalanceDate = data.openingBalanceDate;
+  }
+  return accountRepository.create(account);
 };
 
 export const updateAccountUseCase = async (
@@ -111,36 +115,18 @@ export const updateAccountUseCase = async (
   if (data.name !== undefined) await validateUniqueAccountName(userId, data.name, id);
 
   const { openingBalance, openingBalanceDate, ...rest } = data;
-  const updated = (await accountRepository.update(id, userId, {
-    ...rest,
-    ...(openingBalance !== undefined && { openingBalance }),
-    ...(openingBalanceDate !== undefined && {
-      openingBalanceDate,
-      ...(openingBalanceDate === null && { openingBalance: 0 }),
-    }),
-  }))!;
+  const changes: AccountUpdate = { ...rest };
+  if (openingBalance !== undefined) changes.openingBalance = openingBalance;
+  if (openingBalanceDate !== undefined) {
+    changes.openingBalanceDate = openingBalanceDate;
+    if (openingBalanceDate === null) changes.openingBalance = 0;
+  }
+  const updated = (await accountRepository.update(id, userId, changes))!;
   const billingChanged =
     (data.closingDay !== undefined && data.closingDay !== account.closingDay) ||
     (data.dueDay !== undefined && data.dueDay !== account.dueDay);
   if (billingChanged) await reassignBillingPeriods(userId, updated);
   return updated;
-};
-
-// Fechamento/vencimento mudou: cada compra pode cair em outra fatura e outro período.
-const reassignBillingPeriods = async (userId: string, account: Account) => {
-  const rows = await transactionRepository.findDatesByAccountId(userId, account.id);
-  const idsByBillingDay = new Map<string, { date: Date; ids: string[] }>();
-  for (const { id, date } of rows) {
-    const billingDate = billingDateFor(account, date);
-    const day = spDayString(billingDate);
-    const group = idsByBillingDay.get(day) ?? { date: billingDate, ids: [] };
-    group.ids.push(id);
-    idsByBillingDay.set(day, group);
-  }
-  for (const { date, ids } of idsByBillingDay.values()) {
-    const periodId = await financialPeriodService.findOrCreatePeriodForDate(userId, date);
-    await transactionRepository.setPeriodId(userId, ids, periodId);
-  }
 };
 
 export const deleteAccountUseCase = async (id: string, userId: string) => {
