@@ -35,8 +35,15 @@ const PAGINATION = /^--\s*\d+\s+\S+\s+\d+\s*--$/;
 const FOOTER_START = /^[^\d,.]*\?(?:\s|$)|^Extrato\b.*\bdia\b/;
 const SUMMARY_VALUE = new RegExp(`^[+-]?${MONEY}$`);
 const MAX_TITLE = 80;
+// Movimento da caixinha: o extrato chama de RDB, o app mostra como o Nubank mostra.
+const SAVINGS_TITLES: Record<string, string> = {
+  'aplicacao rdb': 'Dinheiro guardado',
+  'resgate rdb': 'Dinheiro resgatado',
+};
 // Nome, documento, número da conta e período: se o período não casar, não engole o resto.
 const HEADER_LINES = 4;
+// Nome longo quebra em mais linhas; o cabeçalho acaba na linha do período, que fica à frente.
+const HEADER_SCAN_LINES = 10;
 
 const toCents = (value: string) => Number(value.replace(/\D/g, ''));
 const stripAccents = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -118,16 +125,18 @@ export function parseNubankStatement(text: string): OfxStatement | null {
     // Sem id no PDF: o saldo ou a posição mudariam entre extratos sobrepostos.
     const key = `${date.toISOString().slice(0, 10)}:${type}:${amount}:${title.toLowerCase()}`;
     const order = nextOccurrenceOrder(occurrences, key);
+    // O id continua com o título do PDF: renomear não duplica o que já foi importado.
+    const savings = SAVINGS_TITLES[stripAccents(title).toLowerCase()];
     transactions.push({
       externalId: `nubank-pdf:${accountKey}:${key}:${order}`.slice(0, 200),
       type,
       amount,
       date,
-      title,
+      title: savings === undefined ? title : savings,
     });
   };
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     if (!started) {
       started = line === 'Movimentações';
       if (!started) summary.push(line);
@@ -135,7 +144,10 @@ export function parseNubankStatement(text: string): OfxStatement | null {
     }
     if (PAGINATION.test(line)) {
       inFooter = false;
-      headerLines = HEADER_LINES;
+      const periodAhead = lines
+        .slice(index + 1, index + 1 + HEADER_SCAN_LINES)
+        .findIndex((next) => PERIOD.test(next));
+      headerLines = periodAhead >= 0 ? periodAhead + 1 : HEADER_LINES;
       pending = [];
       continue;
     }
