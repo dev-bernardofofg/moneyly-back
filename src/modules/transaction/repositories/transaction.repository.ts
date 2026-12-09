@@ -204,7 +204,7 @@ export const transactionRepository = {
       .limit(limit);
   },
 
-  async sumExpensesByAccountAndCategory(
+  async sumCardBillByAccountAndCategory(
     userId: string,
     periodId: string,
     accountIds: string[]
@@ -215,7 +215,7 @@ export const transactionRepository = {
         accountId: transactions.accountId,
         categoryId: categories.id,
         categoryName: categories.name,
-        total: sum(transactions.amount),
+        total: sql<string>`sum(case when ${transactions.type} = 'expense' then ${transactions.amount} else -${transactions.amount} end)`,
       })
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
@@ -223,7 +223,6 @@ export const transactionRepository = {
         and(
           eq(transactions.userId, userId),
           eq(transactions.periodId, periodId),
-          eq(transactions.type, 'expense'),
           inArray(transactions.accountId, accountIds)
         )
       )
@@ -318,7 +317,7 @@ export const transactionRepository = {
     return Number(row.total);
   },
 
-  async sumCardExpensesByPeriod(
+  async sumCardBillByPeriod(
     userId: string,
     accountIds: string[],
     periodsEndingFrom: Date
@@ -329,14 +328,13 @@ export const transactionRepository = {
         accountId: transactions.accountId,
         startDate: financialPeriods.startDate,
         endDate: financialPeriods.endDate,
-        total: sum(transactions.amount),
+        total: sql<string>`sum(case when ${transactions.type} = 'expense' then ${transactions.amount} else -${transactions.amount} end)`,
       })
       .from(transactions)
       .innerJoin(financialPeriods, eq(transactions.periodId, financialPeriods.id))
       .where(
         and(
           eq(transactions.userId, userId),
-          eq(transactions.type, 'expense'),
           inArray(transactions.accountId, accountIds),
           gte(financialPeriods.endDate, periodsEndingFrom)
         )

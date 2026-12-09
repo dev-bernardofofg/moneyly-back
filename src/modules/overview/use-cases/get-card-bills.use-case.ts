@@ -23,9 +23,9 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
   const cardIds = cards.map((card) => card.id);
   const today = spMidnight(new Date());
   const [totals, payments, openPeriods] = await Promise.all([
-    transactionRepository.sumExpensesByAccountAndCategory(userId, period.id, cardIds),
+    transactionRepository.sumCardBillByAccountAndCategory(userId, period.id, cardIds),
     cardBillPaymentRepository.findByAccountIds(userId, cardIds),
-    transactionRepository.sumCardExpensesByPeriod(userId, cardIds, today),
+    transactionRepository.sumCardBillByPeriod(userId, cardIds, today),
   ]);
   const isPaid = (accountId: string, dueDate: Date) =>
     payments.some(

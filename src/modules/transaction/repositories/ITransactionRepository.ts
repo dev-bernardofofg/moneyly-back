@@ -55,7 +55,7 @@ export interface ITransactionRepository {
   ): Promise<ReconcileCandidateRow[]>;
   linkImported(id: string, userId: string, data: LinkImportedData): Promise<boolean>;
   findRecentTitleCategories(userId: string, limit: number): Promise<TitleCategory[]>;
-  sumExpensesByAccountAndCategory(
+  sumCardBillByAccountAndCategory(
     userId: string,
     periodId: string,
     accountIds: string[]
@@ -72,7 +72,7 @@ export interface ITransactionRepository {
   ): Promise<TransferCandidateWithAccountType | null>;
   sumByPeriodAndCategory(userId: string, periodIds: string[]): Promise<PeriodCategoryTotal[]>;
   sumSignedSince(userId: string, accountId: string, since: Date): Promise<number>;
-  sumCardExpensesByPeriod(
+  sumCardBillByPeriod(
     userId: string,
     accountIds: string[],
     periodsEndingFrom: Date
