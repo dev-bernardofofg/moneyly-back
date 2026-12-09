@@ -362,12 +362,21 @@ export const TransactionImportPreviewSchema = registry.register(
         amount: z.number(),
         date: isoDate,
         title: z.string(),
-        status: z.enum(['new', 'imported', 'possible_duplicate', 'bill_payment', 'transfer']),
+        status: z.enum([
+          'new',
+          'imported',
+          'possible_duplicate',
+          'bill_payment',
+          'transfer',
+          'savings',
+        ]),
         duplicateOf: z.string().uuid().nullable(),
         // Outra ponta já lançada noutra conta corrente: confirmar com transferOf vira transferência.
         transferOf: z
           .object({ transactionId: z.string().uuid(), accountId: z.string().uuid() })
           .nullable(),
+        // Caixinha que recebe ou devolve o valor: confirmar com savingsAccountId vira transferência.
+        savingsAccountId: z.string().uuid().nullable(),
         suggestedCategoryId: z.string().uuid().nullable(),
         suggestionSource: z.enum(['history', 'rule', 'fallback']),
       })

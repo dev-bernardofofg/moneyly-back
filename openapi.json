@@ -1174,7 +1174,8 @@
                     "imported",
                     "possible_duplicate",
                     "bill_payment",
-                    "transfer"
+                    "transfer",
+                    "savings"
                   ]
                 },
                 "duplicateOf": {
@@ -1200,6 +1201,11 @@
                     "accountId"
                   ]
                 },
+                "savingsAccountId": {
+                  "type": "string",
+                  "nullable": true,
+                  "format": "uuid"
+                },
                 "suggestedCategoryId": {
                   "type": "string",
                   "nullable": true,
@@ -1223,6 +1229,7 @@
                 "status",
                 "duplicateOf",
                 "transferOf",
+                "savingsAccountId",
                 "suggestedCategoryId",
                 "suggestionSource"
               ]
@@ -9326,6 +9333,10 @@
                           "format": "uuid"
                         },
                         "duplicateOf": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "savingsAccountId": {
                           "type": "string",
                           "format": "uuid"
                         }

@@ -7,6 +7,10 @@ export const RECONCILE_MARGIN_MS = 3 * DAY_MS;
 export const TRANSFER_MATCH_WINDOW_MS = DAY_MS;
 export const BILL_PAYMENT_MAX_GAP_DAYS = 20;
 
+// Títulos que o extrato do Nubank ganha para os movimentos da caixinha (ver nubank-statement-parser).
+export const SAVINGS_DEPOSIT_TITLE = 'Dinheiro guardado';
+export const SAVINGS_WITHDRAW_TITLE = 'Dinheiro resgatado';
+
 export const WRONG_ACCOUNT_TYPE = {
   checking: 'Extrato de conta só entra em conta corrente. Escolha uma conta corrente.',
   credit_card: 'Fatura só entra em cartão. Escolha um cartão.',

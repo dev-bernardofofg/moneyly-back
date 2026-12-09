@@ -1,9 +1,16 @@
 import { BadRequestError } from '@core/errors';
 import type { Account } from '@infra/db/schema.types';
+import { validateActiveAccount } from '@modules/account/validations/account.validation';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { transactionRepository } from '../repositories/transaction.repository';
 import { TRANSFER_MATCH_WINDOW_MS } from '../transaction.constants';
-import type { StatementRow, StatementTransferRow, TransferMatch } from '../transaction.types';
+import { savingsDirectionOf } from '../helpers/savings-move';
+import type {
+  StatementRow,
+  StatementSavingsRow,
+  StatementTransferRow,
+  TransferMatch,
+} from '../transaction.types';
 
 /**
  * Linhas do extrato de uma conta corrente que têm a outra ponta já lançada noutra conta corrente:
@@ -75,4 +82,28 @@ export const convertToTransfer = async (
   });
   await transactionRepository.delete(other.id, userId);
   return transfer;
+};
+
+/**
+ * Dinheiro guardado ou resgatado: a caixinha não tem extrato, então só a ponta da conta
+ * corrente leva o id do arquivo. Reimportar o arquivo reconhece a linha por esse id.
+ */
+export const moveToSavings = async (userId: string, account: Account, row: StatementSavingsRow) => {
+  const savings = await validateActiveAccount(row.savingsAccountId, userId);
+  const direction = savingsDirectionOf(row.title, row.type);
+  if (account.type !== 'checking' || savings.type !== 'savings' || direction === null) {
+    throw new BadRequestError('A linha não é um movimento de caixinha');
+  }
+
+  const deposit = direction === 'deposit';
+  return transferRepository.create({
+    userId,
+    fromAccountId: deposit ? account.id : savings.id,
+    toAccountId: deposit ? savings.id : account.id,
+    amount: row.amount,
+    date: row.date,
+    description: null,
+    fromExternalId: deposit ? row.externalId : null,
+    toExternalId: deposit ? null : row.externalId,
+  });
 };
