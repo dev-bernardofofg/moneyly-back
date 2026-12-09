@@ -80,12 +80,12 @@ describe('parseNubankStatement', () => {
 
   it('takes type from the section, across lines, days and page breaks', () => {
     expect(statement.transactions.map((t) => [t.title, t.type, t.amount])).toEqual([
-      ['Resgate RDB', 'income', 10000],
+      ['Dinheiro resgatado', 'income', 10000],
       ['Transferência recebida pelo Pix FULANO CLIENTE - BANCO INTER (0077)', 'income', 120000],
       ['Transferência enviada pelo Pix PADARIA CENTRAL LTDA - BANCO X (0001)', 'expense', 850],
       ['Pagamento de fatura', 'expense', 20000],
-      ['Aplicação RDB', 'expense', 5000],
-      ['Resgate RDB', 'income', 50000],
+      ['Dinheiro guardado', 'expense', 5000],
+      ['Dinheiro resgatado', 'income', 50000],
       ['Pagamento de boleto efetuado', 'expense', 10000],
     ]);
   });

@@ -83,7 +83,13 @@ const RULES: SuggestionRule[] = [
       'cdb',
       'tesouro',
       'resgate',
+      'resgatado',
     ],
+  },
+  {
+    type: 'expense',
+    category: 'Investimentos',
+    keywords: ['dinheiro guardado'],
   },
   {
     type: 'expense',
