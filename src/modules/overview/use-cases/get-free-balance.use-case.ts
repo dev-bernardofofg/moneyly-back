@@ -56,7 +56,7 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const periodsEndingFrom = coverage.getTime() < today.getTime() ? coverage : today;
 
   const [openPeriods, payments] = await Promise.all([
-    transactionRepository.sumCardExpensesByPeriod(userId, cardIds, periodsEndingFrom),
+    transactionRepository.sumCardBillByPeriod(userId, cardIds, periodsEndingFrom),
     cardBillPaymentRepository.findByAccountIds(userId, cardIds),
   ]);
 
