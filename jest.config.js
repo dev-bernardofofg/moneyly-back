@@ -1,8 +1,11 @@
 /** @type {import('ts-jest').JestConfigWithTsJest} */
 
 const base = {
-  preset: 'ts-jest',
   testEnvironment: 'node',
+  transform: {
+    // 151002: aviso do ts-jest para module nodenext fora de isolatedModules (só informativo)
+    '^.+\\.tsx?$': ['ts-jest', { diagnostics: { ignoreCodes: [151002] } }],
+  },
   moduleNameMapper: {
     '^@core/(.*)$': '<rootDir>/src/core/$1',
     '^@modules/(.*)$': '<rootDir>/src/modules/$1',
