@@ -1,4 +1,5 @@
 import { spMidnight } from '@core/helpers/dates';
+import { SAVINGS_DEPOSIT_TITLE, SAVINGS_WITHDRAW_TITLE } from '../transaction.constants';
 import type { OfxStatement, OfxTransaction } from '../transaction.types';
 import { nextOccurrenceOrder } from './occurrence-order';
 import { earliestDate } from './ofx-parser';
@@ -37,8 +38,8 @@ const SUMMARY_VALUE = new RegExp(`^[+-]?${MONEY}$`);
 const MAX_TITLE = 80;
 // Movimento da caixinha: o extrato chama de RDB, o app mostra como o Nubank mostra.
 const SAVINGS_TITLES: Record<string, string> = {
-  'aplicacao rdb': 'Dinheiro guardado',
-  'resgate rdb': 'Dinheiro resgatado',
+  'aplicacao rdb': SAVINGS_DEPOSIT_TITLE,
+  'resgate rdb': SAVINGS_WITHDRAW_TITLE,
 };
 // Nome, documento, número da conta e período: se o período não casar, não engole o resto.
 const HEADER_LINES = 4;

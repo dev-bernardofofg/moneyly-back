@@ -11,7 +11,7 @@ import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
-import { convertToTransfer, findTransferMatches } from './import-transfers.use-case';
+import { convertToTransfer, findTransferMatches, moveToSavings } from './import-transfers.use-case';
 import { buildImportCategorySuggester, isBillPayment } from '../helpers/import-category-suggester';
 import { parseInterBill } from '../helpers/inter-bill-parser';
 import { parseInterStatement } from '../helpers/inter-statement-parser';
@@ -19,6 +19,7 @@ import { parseNubankBill } from '../helpers/nubank-bill-parser';
 import { parseNubankStatement } from '../helpers/nubank-statement-parser';
 import { decodeOfxFile, parseOfx } from '../helpers/ofx-parser';
 import { reconcile } from '../helpers/reconcile';
+import { savingsDirectionOf } from '../helpers/savings-move';
 import { extractPdfText, isPdf } from '../helpers/pdf-text';
 import type { ReconcileScope } from '../repositories/ITransactionRepository';
 import { transactionRepository } from '../repositories/transaction.repository';
@@ -127,6 +128,17 @@ export const previewTransactionImportUseCase = async (
       categoryRepository.findByUserId(userId),
     ]);
 
+  // Só extrato de conta corrente guarda dinheiro; com duas caixinhas não há como saber qual.
+  let savingsAccountId: string | null = null;
+  if (account.type === 'checking') {
+    const savingsAccounts = (await accountRepository.findActiveByUserId(userId)).filter(
+      (candidate) => candidate.type === 'savings'
+    );
+    if (savingsAccounts.length === 1) savingsAccountId = savingsAccounts[0]!.id;
+  }
+  const isSavingsMove = (transaction: { title: string; type: 'income' | 'expense' }) =>
+    savingsAccountId !== null && savingsDirectionOf(transaction.title, transaction.type) !== null;
+
   const importedIds = new Set([...imported, ...importedAsTransfer, ...importedAsOutflow]);
   const pendingRows = statement.transactions.filter(
     (transaction) =>
@@ -145,7 +157,9 @@ export const previewTransactionImportUseCase = async (
   const transferMatches = await findTransferMatches(
     userId,
     account,
-    pendingRows.filter((transaction) => !matches.has(transaction.externalId))
+    pendingRows.filter(
+      (transaction) => !matches.has(transaction.externalId) && !isSavingsMove(transaction)
+    )
   );
   const suggester = buildImportCategorySuggester(history, categories);
 
@@ -168,11 +182,13 @@ export const previewTransactionImportUseCase = async (
           ? 'imported'
           : isBillPayment(transaction.title, transaction.type, account.type)
             ? 'bill_payment'
-            : transferOf
-              ? 'transfer'
-              : duplicateOf
-                ? 'possible_duplicate'
-                : 'new';
+            : isSavingsMove(transaction)
+              ? 'savings'
+              : transferOf
+                ? 'transfer'
+                : duplicateOf
+                  ? 'possible_duplicate'
+                  : 'new';
 
       const suggestion = suggester.suggest(transaction.title, transaction.type);
       return {
@@ -180,6 +196,7 @@ export const previewTransactionImportUseCase = async (
         status,
         duplicateOf: status === 'possible_duplicate' ? duplicateOf : null,
         transferOf: status === 'transfer' ? transferOf : null,
+        savingsAccountId: status === 'savings' ? savingsAccountId : null,
         suggestedCategoryId: suggestion.categoryId,
         suggestionSource: suggestion.source,
       };
@@ -203,7 +220,12 @@ export const confirmTransactionImportUseCase = async (
   assertAccountType(account, requiredAccountType(accountKey, Boolean(billDueDate)));
   const transferItems = items.filter((item) => item.transferOf);
   const linkItems = items.filter((item) => !item.transferOf && item.duplicateOf);
-  const transactionItems = items.filter((item) => !item.transferOf && !item.duplicateOf);
+  const savingsItems = items.filter(
+    (item) => !item.transferOf && !item.duplicateOf && item.savingsAccountId
+  );
+  const transactionItems = items.filter(
+    (item) => !item.transferOf && !item.duplicateOf && !item.savingsAccountId
+  );
   const categoryIds = [...new Set(transactionItems.map((item) => item.categoryId!))];
   for (const categoryId of categoryIds) await validateCategoryExistsForUser(categoryId, userId);
 
@@ -261,6 +283,10 @@ export const confirmTransactionImportUseCase = async (
     await convertToTransfer(userId, account, { ...item, transferOf: item.transferOf! });
   }
 
+  for (const item of savingsItems) {
+    await moveToSavings(userId, account, { ...item, savingsAccountId: item.savingsAccountId! });
+  }
+
   // Já lançada no app: a linha confirma o lançamento (id do arquivo + valor real), sem duplicar.
   let linked = 0;
   for (const item of linkItems) {
@@ -292,7 +318,7 @@ export const confirmTransactionImportUseCase = async (
     created: created.length,
     skipped: transactionItems.length - created.length,
     billsPaid,
-    transfers: transferItems.length,
+    transfers: transferItems.length + savingsItems.length,
     linked,
   };
 };

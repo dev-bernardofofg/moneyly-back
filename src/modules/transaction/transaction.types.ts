@@ -147,7 +147,10 @@ export type ImportItemStatus =
   | 'imported'
   | 'possible_duplicate'
   | 'bill_payment'
-  | 'transfer';
+  | 'transfer'
+  | 'savings';
+
+export type SavingsDirection = 'deposit' | 'withdraw';
 
 export interface ImportedBillPayment {
   type: TransactionType;
@@ -164,6 +167,11 @@ export interface StatementRow {
 
 export interface StatementTransferRow extends StatementRow {
   transferOf: string;
+}
+
+export interface StatementSavingsRow extends StatementRow {
+  title: string;
+  savingsAccountId: string;
 }
 
 export interface TransferMatch {

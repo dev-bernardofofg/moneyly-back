@@ -43,11 +43,20 @@ export const confirmImportSchema = z
             transferOf: z.string().uuid('O ID da transação deve ser um UUID válido.').optional(),
             // Lançamento já existente nesta conta: confirmar liga a linha a ele em vez de criar.
             duplicateOf: z.string().uuid('O ID da transação deve ser um UUID válido.').optional(),
+            // Caixinha que recebe ou devolve o valor: a linha vira transferência, não transação.
+            savingsAccountId: z
+              .string()
+              .uuid('O ID da caixinha deve ser um UUID válido.')
+              .optional(),
           })
-          .refine((item) => item.transferOf || item.duplicateOf || item.categoryId, {
-            message: 'Escolha a categoria da transação.',
-            path: ['categoryId'],
-          })
+          .refine(
+            (item) =>
+              item.transferOf || item.duplicateOf || item.savingsAccountId || item.categoryId,
+            {
+              message: 'Escolha a categoria da transação.',
+              path: ['categoryId'],
+            }
+          )
       )
       .max(MAX_IMPORT_ITEMS, `Importe no máximo ${MAX_IMPORT_ITEMS} transações por vez.`),
     // Devolvidos pela prévia: a chave liga o arquivo à conta e through marca até onde ele cobre.
