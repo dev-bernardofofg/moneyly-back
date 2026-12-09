@@ -539,7 +539,7 @@ export const AccountSchema = registry.register(
     id: z.string().uuid(),
     userId: z.string().uuid(),
     name: z.string(),
-    type: z.enum(['checking', 'credit_card']),
+    type: z.enum(['checking', 'credit_card', 'savings']),
     closingDay: z.number().int().nullable(),
     dueDay: z.number().int().nullable(),
     creditLimit: money.nullable(),

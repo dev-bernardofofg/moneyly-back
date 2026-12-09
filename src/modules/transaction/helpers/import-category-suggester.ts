@@ -299,7 +299,7 @@ const ACCOUNT_SIDE = /\b(pagamento|pagto|pgto|pag)\b.*\bfatura\b|\bfatura\b.*\bc
 export const isBillPayment = (
   title: string,
   type: TransactionType,
-  accountType: 'checking' | 'credit_card'
+  accountType: 'checking' | 'credit_card' | 'savings'
 ): boolean => {
   const text = normalize(title);
   return accountType === 'credit_card'

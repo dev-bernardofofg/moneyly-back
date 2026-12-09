@@ -73,7 +73,7 @@ export const accounts = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    type: text('type', { enum: ['checking', 'credit_card'] }).notNull(),
+    type: text('type', { enum: ['checking', 'credit_card', 'savings'] }).notNull(),
     closingDay: integer('closing_day'),
     dueDay: integer('due_day'),
     creditLimit: integer('credit_limit'), // Centavos; só cartão. Null = não informado.

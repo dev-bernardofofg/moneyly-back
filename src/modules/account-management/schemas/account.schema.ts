@@ -43,6 +43,12 @@ export const createAccountSchema = z.discriminatedUnion('type', [
     openingBalanceDate: openingBalanceDate.optional(),
   }),
   z.object({
+    type: z.literal('savings'),
+    name,
+    openingBalance: openingBalance.optional(),
+    openingBalanceDate: openingBalanceDate.optional(),
+  }),
+  z.object({
     type: z.literal('credit_card'),
     name,
     closingDay: dayOfMonth('fechamento'),
