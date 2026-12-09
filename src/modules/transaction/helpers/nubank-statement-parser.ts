@@ -37,6 +37,8 @@ const SUMMARY_VALUE = new RegExp(`^[+-]?${MONEY}$`);
 const MAX_TITLE = 80;
 // Nome, documento, número da conta e período: se o período não casar, não engole o resto.
 const HEADER_LINES = 4;
+// Nome longo quebra em mais linhas; o cabeçalho acaba na linha do período, que fica à frente.
+const HEADER_SCAN_LINES = 10;
 
 const toCents = (value: string) => Number(value.replace(/\D/g, ''));
 const stripAccents = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -127,7 +129,7 @@ export function parseNubankStatement(text: string): OfxStatement | null {
     });
   };
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     if (!started) {
       started = line === 'Movimentações';
       if (!started) summary.push(line);
@@ -135,7 +137,10 @@ export function parseNubankStatement(text: string): OfxStatement | null {
     }
     if (PAGINATION.test(line)) {
       inFooter = false;
-      headerLines = HEADER_LINES;
+      const periodAhead = lines
+        .slice(index + 1, index + 1 + HEADER_SCAN_LINES)
+        .findIndex((next) => PERIOD.test(next));
+      headerLines = periodAhead >= 0 ? periodAhead + 1 : HEADER_LINES;
       pending = [];
       continue;
     }
