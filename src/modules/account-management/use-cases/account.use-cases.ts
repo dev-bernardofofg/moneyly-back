@@ -23,7 +23,7 @@ export const listAccountsUseCase = async (userId: string) => {
   const accounts = await accountRepository.findActiveByUserId(userId);
 
   const cutoffs = accounts.flatMap((account) =>
-    account.type === 'checking' && account.openingBalanceDate ? [account.openingBalanceDate] : []
+    account.type !== 'credit_card' && account.openingBalanceDate ? [account.openingBalanceDate] : []
   );
   const legs =
     cutoffs.length > 0
@@ -48,7 +48,7 @@ export const listAccountsUseCase = async (userId: string) => {
           stored.type === 'credit_card' ? stored.closingDay : null
         ),
       };
-      const since = account.type === 'checking' ? account.openingBalanceDate : null;
+      const since = account.type === 'credit_card' ? null : account.openingBalanceDate;
       if (!since) return { ...account, currentBalance: null };
       const [transactionsNet, billPayments] = await Promise.all([
         transactionRepository.sumSignedSince(userId, account.id, since),
@@ -80,7 +80,7 @@ export const createAccountUseCase = async (userId: string, data: CreateAccountIn
     isDefault: false,
     isActive: true,
   };
-  if (data.type === 'checking' && data.openingBalanceDate) {
+  if (data.type !== 'credit_card' && data.openingBalanceDate) {
     account.openingBalance = data.openingBalance == null ? 0 : data.openingBalance;
     account.openingBalanceDate = data.openingBalanceDate;
   }
@@ -93,11 +93,14 @@ export const updateAccountUseCase = async (
   data: UpdateAccountInput
 ) => {
   const account = await validateActiveAccount(id, userId);
-  if (account.type === 'checking' && (data.closingDay !== undefined || data.dueDay !== undefined)) {
-    throw new BadRequestError('Conta corrente não tem fechamento nem vencimento');
+  if (
+    account.type !== 'credit_card' &&
+    (data.closingDay !== undefined || data.dueDay !== undefined)
+  ) {
+    throw new BadRequestError('Só cartão tem fechamento e vencimento');
   }
-  if (account.type === 'checking' && data.creditLimit !== undefined) {
-    throw new BadRequestError('Conta corrente não tem limite');
+  if (account.type !== 'credit_card' && data.creditLimit !== undefined) {
+    throw new BadRequestError('Só cartão tem limite');
   }
   if (
     account.type === 'credit_card' &&

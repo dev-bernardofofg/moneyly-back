@@ -17,6 +17,8 @@ export const processCheckInReminders = async (): Promise<void> => {
 
   const behindByUser = new Map<string, number>();
   for (const account of accounts) {
+    // Caixinha não tem extrato: nunca ficaria em dia e o lembrete sairia para sempre.
+    if (account.type === 'savings') continue;
     const closingDay = account.type === 'credit_card' ? account.closingDay : null;
     const behind = accountFreshness(account.dataThrough, today, closingDay) !== 'fresh';
     let behindCount = behindByUser.get(account.userId);

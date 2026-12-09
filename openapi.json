@@ -1809,7 +1809,8 @@
             "type": "string",
             "enum": [
               "checking",
-              "credit_card"
+              "credit_card",
+              "savings"
             ]
           },
           "closingDay": {
@@ -10355,6 +10356,35 @@
                         "type": "string",
                         "enum": [
                           "checking"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "openingBalance": {
+                        "type": "integer",
+                        "minimum": -999999999,
+                        "maximum": 999999999
+                      },
+                      "openingBalanceDate": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "savings"
                         ]
                       },
                       "name": {

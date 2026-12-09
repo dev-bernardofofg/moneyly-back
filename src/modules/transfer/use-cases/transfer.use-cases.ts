@@ -6,11 +6,11 @@ import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '../repositories/transfer.repository';
 import type { CreateTransferInput } from '../transfer.types';
 
-// Só entre contas correntes: pagar fatura não é transferência (as compras já contaram).
+// Só entre contas correntes e caixinhas: pagar fatura não é transferência (as compras já contaram).
 export const validateTransferAccount = async (accountId: string, userId: string) => {
   const account: Account = await validateActiveAccount(accountId, userId);
-  if (account.type !== 'checking') {
-    throw new BadRequestError('Transferência é só entre contas correntes');
+  if (account.type === 'credit_card') {
+    throw new BadRequestError('Transferência é só entre contas correntes e caixinhas');
   }
   return account;
 };

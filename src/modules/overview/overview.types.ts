@@ -73,7 +73,7 @@ export interface FinancialDays {
 
 export interface BalanceAccount {
   id: string;
-  type: 'checking' | 'credit_card';
+  type: 'checking' | 'credit_card' | 'savings';
   openingBalance: number;
   openingBalanceDate: Date | null;
 }
