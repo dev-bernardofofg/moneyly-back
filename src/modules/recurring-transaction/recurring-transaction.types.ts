@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type {
   fromSubscriptionSchema,
   recurringTransactionSchema,
+  recurringTransactionQuerySchema,
   recurringTransactionUpdateSchema,
 } from './schemas/recurring-transaction.schema';
 
@@ -78,3 +79,5 @@ export interface AdvancedSchedule {
   nextExecution: Date;
   advanced: number;
 }
+
+export type RecurringTransactionQuery = z.infer<typeof recurringTransactionQuerySchema>;

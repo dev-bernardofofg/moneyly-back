@@ -1,8 +1,8 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { PaginationParams } from '@core/helpers/pagination.types';
 import type { AuthRequest } from '@modules/auth/auth.types';
 import { BadRequestError, NotFoundError } from '@core/errors';
+import type { RecurringTransactionQuery } from './recurring-transaction.types';
 import { createRecurringTransactionUseCase } from './use-cases/create-recurring-transaction.use-case';
 import { deactivateRecurringTransactionUseCase } from './use-cases/deactivate-recurring-transaction.use-case';
 import { deleteRecurringTransactionUseCase } from './use-cases/delete-recurring-transaction.use-case';
@@ -42,12 +42,12 @@ export const createRecurringTransaction = asyncHandler<AuthRequest>(async (req, 
 });
 
 export const getRecurringTransactions = asyncHandler<AuthRequest>(async (req, res) => {
-  const includeInactive = req.query.includeInactive === 'true';
-  const { page, limit } = req.query as PaginationParams;
+  // O validate já transformou a query: includeInactive chega como boolean, não como 'true'.
+  const { includeInactive, page, limit } = req.query as unknown as RecurringTransactionQuery;
   const result = await listRecurringTransactionsUseCase(
     req.user.id,
     { page, limit },
-    includeInactive
+    includeInactive === true
   );
   return ResponseHandler.paginated(
     res,
