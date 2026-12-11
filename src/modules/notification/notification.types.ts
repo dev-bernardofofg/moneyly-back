@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { NewNotification } from '@infra/db/schema.types';
 import type { registerDeviceSchema } from './schemas/device-registration.schema';
+import type { notificationQuerySchema } from './schemas/notification.schema';
 
 export interface PushVisual {
   url: string;
@@ -56,3 +57,5 @@ export interface AlertStatusInfo {
 }
 
 export type ErrorWithCause = Error & { cause?: unknown };
+
+export type NotificationQuery = z.infer<typeof notificationQuerySchema>;
