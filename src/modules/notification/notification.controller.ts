@@ -2,8 +2,7 @@ import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import type { AuthRequest } from '@modules/auth/auth.types';
 import { BadRequestError } from '@core/errors';
-import type { PaginationParams } from '@core/helpers/pagination.types';
-import type { RegisterDeviceInput } from './notification.types';
+import type { NotificationQuery, RegisterDeviceInput } from './notification.types';
 import { listNotificationsUseCase } from './use-cases/list-notifications.use-case';
 import { markAllNotificationsReadUseCase } from './use-cases/mark-all-notifications-read.use-case';
 import { markNotificationReadUseCase } from './use-cases/mark-notification-read.use-case';
@@ -11,9 +10,9 @@ import { registerDeviceUseCase } from './use-cases/register-device.use-case';
 import { unregisterDeviceUseCase } from './use-cases/unregister-device.use-case';
 
 export const getNotifications = asyncHandler<AuthRequest>(async (req, res) => {
-  const { page, limit } = req.query as PaginationParams;
-  const unreadOnly = req.query.unreadOnly === 'true';
-  const result = await listNotificationsUseCase(req.user.id, { page, limit }, unreadOnly);
+  // O validate já transformou a query: unreadOnly chega como boolean, não como 'true'.
+  const { unreadOnly, page, limit } = req.query as unknown as NotificationQuery;
+  const result = await listNotificationsUseCase(req.user.id, { page, limit }, unreadOnly === true);
   return ResponseHandler.paginated(
     res,
     result.data,
