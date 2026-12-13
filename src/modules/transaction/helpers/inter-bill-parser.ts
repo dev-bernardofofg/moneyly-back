@@ -1,5 +1,6 @@
 import { spMidnight, spMidnightOf } from '@core/helpers/dates';
 import type { BillStatement, OfxTransaction, PendingBillLine } from '../transaction.types';
+import { INTER_PDF_PREFIX } from '../transaction.constants';
 import { nextOccurrenceOrder } from './occurrence-order';
 
 const MONTHS: Record<string, number> = {
@@ -64,7 +65,7 @@ export function parseInterBill(text: string): BillStatement | null {
     const key = `${entry.date.toISOString().slice(0, 10)}:${amount}:${title}`;
     const order = nextOccurrenceOrder(occurrences, key);
     transactions.push({
-      externalId: `inter-pdf:${key}:${order}`.slice(0, 200),
+      externalId: `${INTER_PDF_PREFIX}${key}:${order}`.slice(0, 200),
       type: amountMatch[1] ? 'income' : 'expense',
       amount,
       date: entry.date,

@@ -1,5 +1,9 @@
 import { spMidnight } from '@core/helpers/dates';
-import { SAVINGS_DEPOSIT_TITLE, SAVINGS_WITHDRAW_TITLE } from '../transaction.constants';
+import {
+  NUBANK_PDF_PREFIX,
+  SAVINGS_DEPOSIT_TITLE,
+  SAVINGS_WITHDRAW_TITLE,
+} from '../transaction.constants';
 import type { OfxStatement, OfxTransaction } from '../transaction.types';
 import { nextOccurrenceOrder } from './occurrence-order';
 import { earliestDate } from './ofx-parser';
@@ -129,7 +133,7 @@ export function parseNubankStatement(text: string): OfxStatement | null {
     // O id continua com o título do PDF: renomear não duplica o que já foi importado.
     const savings = SAVINGS_TITLES[stripAccents(title).toLowerCase()];
     transactions.push({
-      externalId: `nubank-pdf:${accountKey}:${key}:${order}`.slice(0, 200),
+      externalId: `${NUBANK_PDF_PREFIX}${accountKey}:${key}:${order}`.slice(0, 200),
       type,
       amount,
       date,

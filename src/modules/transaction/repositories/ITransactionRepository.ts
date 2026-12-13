@@ -1,6 +1,6 @@
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
-import type { LinkImportedData, TransactionWithCategory } from '../transaction.types';
+import type { BillLine, LinkImportedData, TransactionWithCategory } from '../transaction.types';
 
 export interface TransactionQueryFilters {
   category?: string;
@@ -77,6 +77,7 @@ export interface ITransactionRepository {
     accountIds: string[],
     periodsEndingFrom: Date
   ): Promise<CardPeriodTotal[]>;
+  findBillLines(userId: string, accountIds: string[]): Promise<BillLineRow[]>;
   findDatesByAccountId(
     userId: string,
     accountId: string
@@ -104,6 +105,10 @@ export type PeriodCategoryTotal = {
   total: number;
 };
 export type CardPeriodTotal = { accountId: string; startDate: Date; endDate: Date; total: number };
+export type BillLineRow = Pick<
+  BillLine,
+  'accountId' | 'title' | 'amount' | 'categoryId' | 'categoryName'
+> & { startDate: Date; endDate: Date };
 export type AccountCategoryTotal = {
   accountId: string;
   categoryId: string;

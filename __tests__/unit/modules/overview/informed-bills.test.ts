@@ -51,6 +51,15 @@ describe('applyInformedBills', () => {
 
     expect(total(applyInformedBills(imported, [], informed))).toBe(80500);
   });
+
+  it('does not add a projected installment on top of the informed amount', () => {
+    const known = [
+      { accountId: 'c', due, amount: 30000 },
+      { accountId: 'c', due, amount: 20000 },
+    ];
+
+    expect(total(applyInformedBills(known, [], informed))).toBe(80000);
+  });
 });
 
 describe('summarizeInformedBills', () => {

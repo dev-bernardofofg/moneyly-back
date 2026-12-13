@@ -4,7 +4,7 @@
 
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
-import { spDayString, spMidnight, spParts } from '@core/helpers/dates';
+import { spDayString, spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
 import { db } from '@infra/db';
 import {
   cardOpenBills,
@@ -185,6 +185,48 @@ describe('Card open bill', () => {
       await db.delete(cardOpenBills).where(eq(cardOpenBills.userId, userId));
       await db.delete(recurringTransactions).where(eq(recurringTransactions.userId, userId));
       await db.delete(transactions).where(eq(transactions.userId, userId));
+    });
+
+    it('deducts the remaining installments without adding them on top of the informed amount', async () => {
+      await addSalary(nextDay(dueDate));
+      const accountId = await createCard('Cartão Parcelas');
+      const { year, month } = spParts(dueDate);
+      const previousDue = spMidnightOf(year, month - 1, DUE_DAY);
+      const row = (externalId: string, type: 'income' | 'expense', title: string) => ({
+        externalId,
+        type,
+        title,
+        amount: 10000,
+        date: previousDue.toISOString(),
+        categoryId,
+      });
+      await request(app)
+        .post('/transactions/import')
+        .set(auth())
+        .send({
+          accountId,
+          accountKey: 'nubank:fatura',
+          through: today.toISOString(),
+          billDueDate: previousDue.toISOString(),
+          items: [
+            row('nubank-pdf:installment', 'expense', 'Loja - Parcela 2/4'),
+            row('nubank-pdf:refund', 'income', 'Estorno Outra - Parcela 1/6'),
+            row('manual:installment', 'expense', 'Curso - Parcela 1/6'),
+          ],
+        })
+        .expect(201);
+      // Paga a fatura importada: sobram só as parcelas 3 e 4, em qualquer dia que o teste rode.
+      await request(app)
+        .post(`/accounts/${accountId}/bill-payment`)
+        .set(auth())
+        .send({ dueDate: spDayString(previousDue) })
+        .expect(200);
+
+      expect(await openBillsTotal()).toBe(20000);
+
+      await informOpenBill(accountId, 80000).expect(200);
+
+      expect(await openBillsTotal()).toBe(90000);
     });
 
     it('commits without reporting an informed bill due after the salary', async () => {

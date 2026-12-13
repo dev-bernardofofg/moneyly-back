@@ -7,6 +7,7 @@ import { listAccountsUseCase } from '@modules/account-management/use-cases/accou
 import { findSalary, occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
 import { requireUser } from '@modules/user';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
 import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
@@ -57,16 +58,19 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   // Fatura vencida depois da cobertura pode ser de período já encerrado.
   const periodsEndingFrom = coverage.getTime() < today.getTime() ? coverage : today;
 
-  const [openPeriods, payments, openBillRows] = await Promise.all([
+  const [openPeriods, payments, openBillRows, installments] = await Promise.all([
     transactionRepository.sumCardBillByPeriod(userId, cardIds, periodsEndingFrom),
     cardBillPaymentRepository.findByAccountIds(userId, cardIds),
     cardOpenBillRepository.findByUserId(userId),
+    projectedInstallments(userId, cards),
   ]);
 
-  const imported = openPeriods.flatMap(({ accountId, startDate, endDate, total }) => {
+  const billed = openPeriods.flatMap(({ accountId, startDate, endDate, total }) => {
     const due = dueDateInPeriod(accountById.get(accountId)!.dueDay!, startDate, endDate);
     return due ? [{ accountId, due, amount: total }] : [];
   });
+  // Parcela prevista é valor conhecido: entra antes do informado, para não somar por cima.
+  const imported = [...billed, ...installments];
   // Cartão removido continua com linhas na tabela: só os ativos contam.
   const informed = openBillRows.flatMap(({ accountId, dueDate, amount, informedAt }) =>
     cardIds.includes(accountId) ? [{ accountId, due: dueDate, amount, informedAt }] : []

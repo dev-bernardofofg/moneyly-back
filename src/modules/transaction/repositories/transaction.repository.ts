@@ -1,14 +1,30 @@
-import { and, count, desc, eq, gt, gte, inArray, isNull, lte, ne, sql, sum } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  like,
+  lte,
+  ne,
+  or,
+  sql,
+  sum,
+} from 'drizzle-orm';
 import { db } from '@infra/db';
 import { accounts, categories, financialPeriods, transactions } from '@infra/db/schema';
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
-import { TRANSACTION_BASE_SELECT } from '../transaction.constants';
+import { BILL_LINE_PREFIXES, TRANSACTION_BASE_SELECT } from '../transaction.constants';
 import type { LinkImportedData, TransactionWithCategory } from '../transaction.types';
 import { buildTransactionConditions } from '../helpers/transaction-conditions';
 import type {
   AccountCategoryTotal,
+  BillLineRow,
   CardPeriodTotal,
   ITransactionRepository,
   PeriodCategoryTotal,
@@ -341,6 +357,32 @@ export const transactionRepository = {
       )
       .groupBy(transactions.accountId, financialPeriods.startDate, financialPeriods.endDate);
     return rows.map((row) => ({ ...row, total: Number(row.total) }));
+  },
+
+  async findBillLines(userId: string, accountIds: string[]): Promise<BillLineRow[]> {
+    if (accountIds.length === 0) return [];
+    return db
+      .select({
+        accountId: transactions.accountId,
+        title: transactions.title,
+        amount: transactions.amount,
+        categoryId: categories.id,
+        categoryName: categories.name,
+        startDate: financialPeriods.startDate,
+        endDate: financialPeriods.endDate,
+      })
+      .from(transactions)
+      .innerJoin(categories, eq(transactions.categoryId, categories.id))
+      .innerJoin(financialPeriods, eq(transactions.periodId, financialPeriods.id))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.accountId, accountIds),
+          // Estorno com marca de parcela não é compra a projetar.
+          eq(transactions.type, 'expense'),
+          or(...BILL_LINE_PREFIXES.map((prefix) => like(transactions.externalId, `${prefix}%`)))
+        )
+      );
   },
 
   async findDatesByAccountId(

@@ -5,6 +5,7 @@ import type {
   OfxTransaction,
   PendingNubankEntry,
 } from '../transaction.types';
+import { NUBANK_PDF_PREFIX } from '../transaction.constants';
 import { nextOccurrenceOrder } from './occurrence-order';
 
 const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
@@ -100,7 +101,7 @@ export function parseNubankBill(text: string): BillStatement | null {
     const key = `${entry.date.toISOString().slice(0, 10)}:${entry.amount}:${entry.title}`;
     const order = nextOccurrenceOrder(occurrences, key);
     transactions.push({
-      externalId: `nubank-pdf:${accountKey}:${key}:${order}`.slice(0, 200),
+      externalId: `${NUBANK_PDF_PREFIX}${accountKey}:${key}:${order}`.slice(0, 200),
       type: entry.negative ? 'income' : 'expense',
       amount: entry.amount,
       date: entry.date,
