@@ -3,6 +3,8 @@
  */
 
 import request from 'supertest';
+import { spMidnight } from '@core/helpers/dates';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { app } from '../../src/server';
 
 // pdfjs carrega o worker como ESM, o que o Jest (CJS) não executa; o parser tem teste próprio.
@@ -187,6 +189,62 @@ describe('Card bill PDF import', () => {
       .send({ file, accountId: cardId })
       .expect(200);
     expect(again.body.data.items[0].status).toBe('imported');
+  });
+
+  it('drops the informed open bill of the imported due date only', async () => {
+    const { extractPdfText } = jest.requireMock('../../src/modules/transaction/helpers/pdf-text');
+    // O arquivo traz o vencimento empurrado para o dia 9; o informado está no dia 7 do cadastro.
+    (extractPdfText as jest.Mock).mockResolvedValueOnce(
+      [
+        'Total da sua fatura',
+        'R$ 50,00',
+        'Data de Vencimento',
+        '09/12/2026',
+        'CARTÃO 5555****1111',
+        '10 de nov. 2026 MERCADO CENTRAL \t- \tR$ 50,00',
+      ].join('\n')
+    );
+    const accounts = (await request(app).get('/accounts').set(auth()).expect(200)).body.data;
+    const { userId } = accounts[0] as { userId: string };
+    const informedAt = spMidnight('2026-11-20');
+    for (const dueDate of [spMidnight('2026-12-07'), spMidnight('2027-01-07')]) {
+      await cardOpenBillRepository.upsert({
+        userId,
+        accountId: cardId,
+        dueDate,
+        amount: 20000,
+        informedAt,
+      });
+    }
+
+    const preview = await request(app)
+      .post('/transactions/import/preview')
+      .set(auth())
+      .send({ file, accountId: cardId })
+      .expect(200);
+    const { bill, items, accountKey, through } = preview.body.data;
+    await request(app)
+      .post('/transactions/import')
+      .set(auth())
+      .send({
+        accountId: cardId,
+        accountKey,
+        through,
+        billDueDate: bill.dueDate,
+        items: (items as PreviewItem[]).map(({ externalId, type, amount, date, title }) => ({
+          externalId,
+          type,
+          amount,
+          date,
+          title,
+          categoryId,
+        })),
+      })
+      .expect(201);
+
+    expect(await cardOpenBillRepository.findByUserId(userId)).toEqual([
+      expect.objectContaining({ dueDate: spMidnight('2027-01-07') }),
+    ]);
   });
 
   it('refuses a bill on a checking account', async () => {

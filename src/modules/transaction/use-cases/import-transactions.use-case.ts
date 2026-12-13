@@ -1,12 +1,13 @@
 import { spDayString, spEndOfDay, spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { isBill, isWeakStatementKey, requiredAccountType } from '../helpers/statement-key';
 import { assertAccountType, findStatementAccount } from '../helpers/statement-account';
 import { BadRequestError } from '@core/errors';
 import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
-import { billingDateFor } from '@modules/account/helpers/billing-date';
+import { billingDateFor, nearestDueDate } from '@modules/account/helpers/billing-date';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
@@ -261,6 +262,16 @@ export const confirmTransactionImportUseCase = async (
 
   // Sem notificação por linha: importar 80 lançamentos não pode virar 80 pushes.
   const created = await transactionRepository.createManyImported(rows);
+
+  // A fatura em PDF substitui o valor informado. O arquivo pode trazer o vencimento empurrado
+  // (fim de semana), e o informado está no dia do cadastro do cartão.
+  if (billDueDate && account.type === 'credit_card') {
+    await cardOpenBillRepository.remove({
+      userId,
+      accountId: account.id,
+      dueDate: nearestDueDate(account.dueDay!, billDueDate),
+    });
+  }
 
   const billsPaid = await registerImportedBillPayments(userId, account, billPayments);
 

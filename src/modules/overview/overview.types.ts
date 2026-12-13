@@ -201,6 +201,19 @@ export interface InformedBillsSummary {
   informedAt: string;
 }
 
+export interface CardBillCategory {
+  categoryId: string;
+  name: string;
+  amount: number;
+}
+
+export interface CardBillAmounts {
+  total: number;
+  projected: number;
+  informed: InformedBillsSummary | null;
+  categories: CardBillCategory[];
+}
+
 export interface FreeBalance {
   total: number;
   until: string;

@@ -1647,6 +1647,30 @@
                 "total": {
                   "type": "number"
                 },
+                "projected": {
+                  "type": "integer",
+                  "description": "Valor em centavos",
+                  "example": 123450
+                },
+                "informed": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "amount": {
+                      "type": "integer",
+                      "description": "Valor em centavos",
+                      "example": 123450
+                    },
+                    "informedAt": {
+                      "type": "string",
+                      "example": "2026-05-17T00:00:00.000Z"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "informedAt"
+                  ]
+                },
                 "categories": {
                   "type": "array",
                   "items": {
@@ -1680,6 +1704,8 @@
                 "payment",
                 "limit",
                 "total",
+                "projected",
+                "informed",
                 "categories"
               ]
             }

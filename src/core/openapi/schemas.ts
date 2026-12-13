@@ -502,6 +502,10 @@ export const CardBillsSchema = registry.register(
         // Faturas a vencer e não pagas; null sem limite cadastrado.
         limit: z.object({ total: z.number(), used: z.number(), available: z.number() }).nullable(),
         total: z.number(),
+        // Parcelas previstas, já dentro de total e das categorias.
+        projected: money,
+        // Valor informado para este vencimento; total é o maior entre ele e as categorias.
+        informed: z.object({ amount: money, informedAt: isoDate }).nullable(),
         categories: z.array(
           z.object({ categoryId: z.string().uuid(), name: z.string(), amount: z.number() })
         ),

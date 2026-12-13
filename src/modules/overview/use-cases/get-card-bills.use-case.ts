@@ -1,15 +1,22 @@
+import { sumAmounts } from '@core/helpers/amount';
 import { spMidnight } from '@core/helpers/dates';
 import { NotFoundError } from '@core/errors';
 import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
+import { toCardBillAmounts, toPeriodBills } from '../helpers/card-bills';
 import { toMoney } from '../helpers/free-balance';
+import { applyInformedBills, toInformedBills } from '../helpers/informed-bills';
+import type { BillAmount } from '../overview.types';
 
 /**
- * Faturas que vencem no período, por cartão e categoria. Compra no cartão já é gravada
- * no período do vencimento, então a soma das despesas do período É a fatura.
+ * Faturas que vencem no período, por cartão e categoria. Compra no cartão já é gravada no período
+ * do vencimento, então a soma das despesas do período mais as parcelas previstas é o que se
+ * conhece da fatura; o valor informado pelo usuário vale quando for maior.
  */
 export const getCardBillsUseCase = async (userId: string, periodId?: string) => {
   const period = periodId
@@ -22,11 +29,16 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
   );
   const cardIds = cards.map((card) => card.id);
   const today = spMidnight(new Date());
-  const [totals, payments, openPeriods] = await Promise.all([
+  const [totals, payments, openPeriods, openBillRows, installments] = await Promise.all([
     transactionRepository.sumCardBillByAccountAndCategory(userId, period.id, cardIds),
     cardBillPaymentRepository.findByAccountIds(userId, cardIds),
     transactionRepository.sumCardBillByPeriod(userId, cardIds, today),
+    cardOpenBillRepository.findByUserId(userId),
+    projectedInstallments(userId, cards),
   ]);
+  const informed = toInformedBills(openBillRows, cardIds);
+  const known = [...toPeriodBills(openPeriods, cards), ...installments];
+  const { bills: allBills } = applyInformedBills(known, [], informed);
   const isPaid = (accountId: string, dueDate: Date) =>
     payments.some(
       (row) => row.accountId === accountId && row.dueDate.getTime() === dueDate.getTime()
@@ -34,15 +46,13 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
 
   // Limite usado = faturas que ainda vão vencer (hoje ou depois) e não estão pagas, incluindo
   // parcelas futuras. Fatura vencida fica de fora: sem marcação, o histórico contaria tudo.
-  const limitUsed = (card: (typeof cards)[number]) =>
-    openPeriods
-      .filter((row) => row.accountId === card.id)
-      .reduce((used, row) => {
-        const due = dueDateInPeriod(card.dueDay!, row.startDate, row.endDate);
-        return due && due.getTime() >= today.getTime() && !isPaid(card.id, due)
-          ? used + row.total
-          : used;
-      }, 0);
+  const limitUsed = (cardId: string) =>
+    sumAmounts(
+      allBills.filter(
+        ({ accountId, due }) =>
+          accountId === cardId && due.getTime() >= today.getTime() && !isPaid(cardId, due)
+      )
+    );
   const start = new Date(period.startDate);
   const end = new Date(period.endDate);
 
@@ -50,15 +60,14 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
 
   const bills = cards
     .map((card) => {
-      const categories = totals
-        .filter((row) => row.accountId === card.id)
-        .map((row) => ({
-          categoryId: row.categoryId,
-          name: row.categoryName,
-          amount: toMoney(row.total),
-        }))
-        .sort((a, b) => b.amount - a.amount);
       const dueDate = dueDateInPeriod(card.dueDay!, start, end);
+      const isThisBill = ({ accountId, due }: BillAmount) =>
+        accountId === card.id && due.getTime() === dueDate?.getTime();
+      const amounts = toCardBillAmounts(
+        totals.filter((row) => row.accountId === card.id),
+        installments.filter(isThisBill),
+        informed.find(isThisBill)
+      );
       const payment = dueDate
         ? payments.find(
             (row) => row.accountId === card.id && row.dueDate.getTime() === dueDate.getTime()
@@ -71,9 +80,8 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
         dueDay: card.dueDay!,
         dueDate,
         payment: payment ? { paidAt: payment.paidAt, source: payment.source } : null,
-        limit: card.creditLimit ? limitOf(card.creditLimit, limitUsed(card)) : null,
-        total: toMoney(categories.reduce((sum, category) => sum + category.amount, 0)),
-        categories,
+        limit: card.creditLimit ? limitOf(card.creditLimit, limitUsed(card.id)) : null,
+        ...amounts,
       };
     })
     .sort((a, b) => b.total - a.total);

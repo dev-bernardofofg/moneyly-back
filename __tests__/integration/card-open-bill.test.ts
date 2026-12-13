@@ -20,6 +20,7 @@ const CLOSING_DAY = 25;
 const DUE_DAY = 5;
 
 type ListedAccount = { id: string; openBill: unknown };
+type ListedBill = { accountId: string };
 
 describe('Card open bill', () => {
   let token: string;
@@ -32,12 +33,12 @@ describe('Card open bill', () => {
   const today = spMidnight(new Date());
   const dueDate = invoiceDueDate(today, CLOSING_DAY, DUE_DAY);
 
-  const createCard = async (name: string, dueDay = DUE_DAY) =>
+  const createCard = async (name: string, dueDay = DUE_DAY, creditLimit?: number) =>
     (
       await request(app)
         .post('/accounts')
         .set(auth())
-        .send({ type: 'credit_card', name, closingDay: CLOSING_DAY, dueDay })
+        .send({ type: 'credit_card', name, closingDay: CLOSING_DAY, dueDay, creditLimit })
         .expect(201)
     ).body.data.id as string;
 
@@ -66,6 +67,23 @@ describe('Card open bill', () => {
   const openBillsTotal = async () => {
     const freeBalance = await getFreeBalance();
     return freeBalance.components.cardBills + freeBalance.committedAfter;
+  };
+
+  // Fatura do cartão no período em que cai o vencimento da fatura aberta.
+  const getCardBill = async (accountId: string) => {
+    const periods = await db
+      .select()
+      .from(financialPeriods)
+      .where(eq(financialPeriods.userId, userId));
+    const period = periods.find(
+      ({ startDate, endDate }) => startDate <= dueDate && dueDate <= endDate
+    );
+    const res = await request(app)
+      .get('/overview/card-bills')
+      .set(auth())
+      .query({ periodId: period!.id })
+      .expect(200);
+    return (res.body.data.bills as ListedBill[]).find((bill) => bill.accountId === accountId);
   };
 
   beforeAll(async () => {
@@ -189,7 +207,7 @@ describe('Card open bill', () => {
 
     it('deducts the remaining installments without adding them on top of the informed amount', async () => {
       await addSalary(nextDay(dueDate));
-      const accountId = await createCard('Cartão Parcelas');
+      const accountId = await createCard('Cartão Parcelas', DUE_DAY, 500000);
       const { year, month } = spParts(dueDate);
       const previousDue = spMidnightOf(year, month - 1, DUE_DAY);
       const row = (externalId: string, type: 'income' | 'expense', title: string) => ({
@@ -227,6 +245,58 @@ describe('Card open bill', () => {
       await informOpenBill(accountId, 80000).expect(200);
 
       expect(await openBillsTotal()).toBe(90000);
+      // Parcela 3 na fatura aberta (dentro do informado) e parcela 4 na seguinte.
+      expect(await getCardBill(accountId)).toMatchObject({
+        total: 80000,
+        projected: 10000,
+        informed: { amount: 80000, informedAt: today.toISOString() },
+        categories: [{ categoryId, amount: 10000 }],
+        limit: { used: 90000 },
+      });
+    });
+
+    it('shows the informed amount on the card bills of the due period', async () => {
+      const accountId = await createCard('Cartão Limite', DUE_DAY, 500000);
+      await informOpenBill(accountId, 80000).expect(200);
+
+      expect(await getCardBill(accountId)).toMatchObject({
+        total: 80000,
+        projected: 0,
+        informed: { amount: 80000, informedAt: today.toISOString() },
+        categories: [],
+        limit: { total: 500000, used: 80000, available: 420000 },
+      });
+    });
+
+    it('does not mark the informed bill paid with a partial early payment', async () => {
+      const accountId = await createCard('Cartão Antecipado');
+      await informOpenBill(accountId, 80000).expect(200);
+      const { year, month } = spParts(dueDate);
+      const importPayment = async (externalId: string, amount: number) =>
+        (
+          await request(app)
+            .post('/transactions/import')
+            .set(auth())
+            .send({
+              accountId,
+              accountKey: 'ofx:unknown',
+              through: today.toISOString(),
+              items: [],
+              billPayments: [
+                {
+                  externalId,
+                  type: 'income',
+                  amount,
+                  date: spMidnightOf(year, month, DUE_DAY - 2).toISOString(),
+                },
+              ],
+            })
+            .expect(201)
+        ).body.data.billsPaid as number;
+
+      expect(await importPayment('partial', 30000)).toBe(0);
+      expect(await openBillsTotal()).toBe(80000);
+      expect(await importPayment('full', 80000)).toBe(1);
     });
 
     it('commits without reporting an informed bill due after the salary', async () => {

@@ -1,6 +1,6 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { spMidnight } from '@core/helpers/dates';
-import { billingDateFor, dueDateInPeriod } from '@modules/account/helpers/billing-date';
+import { billingDateFor } from '@modules/account/helpers/billing-date';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { listAccountsUseCase } from '@modules/account-management/use-cases/account.use-cases';
@@ -9,10 +9,15 @@ import { recurringTransactionRepository } from '@modules/recurring-transaction/r
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
 import { requireUser } from '@modules/user';
+import { toPeriodBills } from '../helpers/card-bills';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
 import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
-import { applyInformedBills, summarizeInformedBills } from '../helpers/informed-bills';
+import {
+  applyInformedBills,
+  summarizeInformedBills,
+  toInformedBills,
+} from '../helpers/informed-bills';
 import type { BillAmount, FreeBalance } from '../overview.types';
 
 export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance> => {
@@ -65,16 +70,9 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     projectedInstallments(userId, cards),
   ]);
 
-  const billed = openPeriods.flatMap(({ accountId, startDate, endDate, total }) => {
-    const due = dueDateInPeriod(accountById.get(accountId)!.dueDay!, startDate, endDate);
-    return due ? [{ accountId, due, amount: total }] : [];
-  });
   // Parcela prevista é valor conhecido: entra antes do informado, para não somar por cima.
-  const imported = [...billed, ...installments];
-  // Cartão removido continua com linhas na tabela: só os ativos contam.
-  const informed = openBillRows.flatMap(({ accountId, dueDate, amount, informedAt }) =>
-    cardIds.includes(accountId) ? [{ accountId, due: dueDate, amount, informedAt }] : []
-  );
+  const imported = [...toPeriodBills(openPeriods, cards), ...installments];
+  const informed = toInformedBills(openBillRows, cardIds);
 
   const isPaid = (accountId: string, due: Date) =>
     payments.some((row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime());

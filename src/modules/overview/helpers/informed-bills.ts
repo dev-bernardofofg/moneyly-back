@@ -1,4 +1,5 @@
 import { sumAmounts } from '@core/helpers/amount';
+import type { CardOpenBill } from '@infra/db/schema.types';
 import type {
   AppliedInformedBills,
   BillAmount,
@@ -8,6 +9,12 @@ import type {
 } from '../overview.types';
 
 const billKey = ({ accountId, due }: BillAmount) => `${accountId}:${due.getTime()}`;
+
+// Cartão removido continua com linhas na tabela: só os ativos contam.
+export const toInformedBills = (rows: CardOpenBill[], cardIds: string[]): InformedBill[] =>
+  rows.flatMap(({ accountId, dueDate, amount, informedAt }) =>
+    cardIds.includes(accountId) ? [{ accountId, due: dueDate, amount, informedAt }] : []
+  );
 
 export const applyInformedBills = (
   imported: BillAmount[],
