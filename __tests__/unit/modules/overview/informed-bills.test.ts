@@ -63,16 +63,17 @@ describe('applyInformedBills', () => {
 });
 
 describe('summarizeInformedBills', () => {
-  it('sums the informed amounts and keeps the most recent inform day', () => {
+  // A data mais antiga é a que mostra que ainda há valor velho na soma.
+  it('sums the informed amounts and keeps the oldest inform day', () => {
     const rows = [
-      { accountId: 'a', due, amount: 1000, informedAt: day('2026-12-10') },
-      { accountId: 'b', due, amount: 2000, informedAt: day('2026-12-13') },
-      { accountId: 'c', due, amount: 3000, informedAt: day('2026-12-11') },
+      { accountId: 'a', due, amount: 1000, informedAt: day('2026-12-11') },
+      { accountId: 'b', due, amount: 2000, informedAt: day('2026-12-10') },
+      { accountId: 'c', due, amount: 3000, informedAt: day('2026-12-13') },
     ];
 
     expect(summarizeInformedBills(rows)).toEqual({
       amount: 6000,
-      informedAt: day('2026-12-13').toISOString(),
+      informedAt: day('2026-12-10').toISOString(),
     });
   });
 

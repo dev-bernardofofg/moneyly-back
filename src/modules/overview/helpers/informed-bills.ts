@@ -42,6 +42,7 @@ export const applyInformedBills = (
 
 export const summarizeInformedBills = (informed: InformedBill[]): InformedBillsSummary | null => {
   if (informed.length === 0) return null;
-  const latest = informed.reduce((best, row) => (row.informedAt > best.informedAt ? row : best));
-  return { amount: sumAmounts(informed), informedAt: latest.informedAt.toISOString() };
+  // Data mais antiga: a mais recente esconderia um valor velho dentro da soma.
+  const oldest = informed.reduce((best, row) => (row.informedAt < best.informedAt ? row : best));
+  return { amount: sumAmounts(informed), informedAt: oldest.informedAt.toISOString() };
 };

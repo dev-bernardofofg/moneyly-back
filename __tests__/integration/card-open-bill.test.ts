@@ -13,6 +13,7 @@ import {
   transactions,
 } from '@infra/db/schema';
 import { invoiceDueDate } from '@modules/account/helpers/billing-date';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { nextDay } from '@modules/overview/helpers/free-balance-dates';
 import { app } from '../../src/server';
 
@@ -150,6 +151,20 @@ describe('Card open bill', () => {
     await informOpenBill(cardId, 50000).expect(200);
 
     expect(await openBillsTotal()).toBe(50000);
+  });
+
+  it('refuses a negative amount in the database', async () => {
+    const negative = cardOpenBillRepository.upsert({
+      userId,
+      accountId: cardId,
+      dueDate: spMidnight('2031-01-05'),
+      amount: -1,
+      informedAt: today,
+    });
+
+    await expect(negative).rejects.toMatchObject({
+      cause: { code: '23514', constraint_name: 'card_open_bills_amount_check' },
+    });
   });
 
   it('rejects an open bill on a checking account', async () => {

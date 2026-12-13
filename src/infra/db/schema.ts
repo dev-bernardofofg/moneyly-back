@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   decimal,
   index,
   integer,
@@ -200,7 +201,10 @@ export const cardOpenBills = pgTable(
     informedAt: timestamp('informed_at').notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
-  (table) => [uniqueIndex('card_open_bills_account_due_unique').on(table.accountId, table.dueDate)]
+  (table) => [
+    uniqueIndex('card_open_bills_account_due_unique').on(table.accountId, table.dueDate),
+    check('card_open_bills_amount_check', sql`${table.amount} >= 0`),
+  ]
 );
 
 export const categories = pgTable('categories', {

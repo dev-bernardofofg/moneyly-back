@@ -25,12 +25,12 @@ export const settledDueDate = async (
   const exact = dueDates.find((_, index) => totals[index] === payment.amount);
   if (exact) return exact;
 
-  const nearest = nearestDueDate(card.dueDay!, payment.date);
-  const nearestTotal = totals[dueDates.findIndex((due) => due.getTime() === nearest.getTime())];
-  // Sem total: a fatura do vencimento mais próximo ainda está aberta.
-  if (nearestTotal === undefined) return null;
-  if (Math.abs(nearest.getTime() - payment.date.getTime()) > BILL_PAYMENT_MAX_GAP_DAYS * DAY_MS) {
-    return null;
-  }
+  const gap = (due: Date) => Math.abs(due.getTime() - payment.date.getTime());
+  const [nearest] = [...dueDates].sort((a, b) => gap(a) - gap(b));
+  if (!nearest || gap(nearest) > BILL_PAYMENT_MAX_GAP_DAYS * DAY_MS) return null;
+  const nearestTotal = totals[dueDates.indexOf(nearest)]!;
+  // Vencimento aberto mais perto e fechada sem nada a cobrar: é antecipação, não atraso.
+  const openIsNearer = nearestDueDate(card.dueDay!, payment.date).getTime() !== nearest.getTime();
+  if (openIsNearer && nearestTotal === 0) return null;
   return payment.amount >= nearestTotal ? nearest : null;
 };
