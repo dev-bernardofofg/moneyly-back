@@ -104,6 +104,42 @@ describe('projectInstallments', () => {
     expect(dues([...firstBill, store(3, '2027-02'), store(6, '2027-02')])).toHaveLength(11);
   });
 
+  it('does not take an old finished purchase for the previous installment of a repurchase', () => {
+    const finished = [
+      ...['2027-01', '2027-02', '2027-03', '2027-04', '2027-05'],
+      ...['2027-06', '2027-07', '2027-08', '2027-09', '2027-10'],
+    ].map((month, index) => store(index + 1, month));
+    const repurchase = [
+      store(2, '2027-11'),
+      store(3, '2027-12'),
+      store(8, '2027-12'),
+      store(9, '2027-12'),
+      store(10, '2027-12'),
+    ];
+
+    expect(dues([...finished, ...repurchase])).toHaveLength(4);
+  });
+
+  it('finds the previous bill of a card due at the end of the month', () => {
+    const endOfMonth = (n: number, day: string) => ({
+      ...store(n, '2027-01'),
+      due: spMidnight(day),
+      dueDay: 31,
+    });
+    const lines = [
+      endOfMonth(2, '2027-01-31'),
+      endOfMonth(3, '2027-02-28'),
+      endOfMonth(1, '2027-02-28'),
+    ];
+
+    expect(dues(lines)).toHaveLength(16);
+  });
+
+  it('ignores a mark with more than three digits', () => {
+    expect(dues([line('Loja - Parcela 1/100000', '2027-01')]).length).toBe(0);
+    expect(dues([line('Loja (Parcela 1000 de 1001)', '2027-01')]).length).toBe(0);
+  });
+
   it('reads the Inter mark in the middle of the title', () => {
     const inter = line('PIX CRED PARCELADO (Parcela 01 de 03) FULANO DE TAL', '2027-01');
 

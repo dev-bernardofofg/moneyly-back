@@ -11,7 +11,8 @@ import type {
 } from '../transaction.types';
 
 // Nubank: "Parcela 2/3". Inter: "(Parcela 03 de 04)", às vezes no meio do título.
-const INSTALLMENT = /\(?Parcela (\d+)(?:\/| de )(\d+)\)?/i;
+// Três dígitos no máximo: o título vem de arquivo, e cada número vira uma parcela projetada.
+const INSTALLMENT = /\(?Parcela (\d{1,3})(?!\d)(?:\/| de )(\d{1,3})(?!\d)\)?/i;
 
 export const toBillLines = (
   rows: BillLineRow[],
@@ -51,15 +52,23 @@ const groupSeries = (lines: InstallmentLine[]) => {
   return [...groups.values()].flat();
 };
 
+// Vencimento do mesmo cartão a `months` faturas da linha.
+const shiftDue = ({ due, dueDay }: InstallmentLine, months: number) => {
+  const { year, month } = spParts(due);
+  return spMidnightOf(year, month + months, dueDay);
+};
+
 // Número que aparece sem continuar a compra é antecipação.
 const continuesPurchase = (line: InstallmentLine, series: InstallmentLine[], firstDue: number) => {
   const due = line.due.getTime();
   // Sem fatura anterior não há como separar antecipação de outra compra igual.
   if (line.number === 1 || due === firstDue) return true;
-  const followsEarlierBill = series.some(
-    (other) => other.number === line.number - 1 && other.due.getTime() < due
+  // Só a fatura do mês anterior: uma compra igual já encerrada também tem a N-1.
+  const previousDue = shiftDue(line, -1).getTime();
+  const followsPreviousBill = series.some(
+    (other) => other.number === line.number - 1 && other.due.getTime() === previousDue
   );
-  if (followsEarlierBill) return true;
+  if (followsPreviousBill) return true;
   return series.every((other) => other.due.getTime() !== due || other.number >= line.number);
 };
 
@@ -77,10 +86,9 @@ const projectSeries = (
   current.sort((a, b) => a.number - b.number);
 
   return current.flatMap((line) => {
-    const { accountId, amount, categoryId, categoryName, dueDay } = line;
-    const { year, month } = spParts(line.due);
+    const { accountId, amount, categoryId, categoryName } = line;
     // Antecipação anterior à 1ª fatura da compra é de uma compra antiga.
-    const purchaseStart = spMidnightOf(year, month - (line.number - 1), dueDay).getTime();
+    const purchaseStart = shiftDue(line, 1 - line.number).getTime();
     const projected: ProjectedInstallment[] = [];
     for (let number = line.number + 1; number <= line.total; number++) {
       const index = anticipated.findIndex(
@@ -91,7 +99,7 @@ const projectSeries = (
         anticipated.splice(index, 1);
         continue;
       }
-      const due = spMidnightOf(year, month + projected.length + 1, dueDay);
+      const due = shiftDue(line, projected.length + 1);
       projected.push({ accountId, due, amount, categoryId, categoryName });
     }
     return projected;
