@@ -82,10 +82,9 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const isPending = ({ accountId, due }: BillAmount) => isOpen(due) && !isPaid(accountId, due);
   const { bills, informedUsed } = applyInformedBills(imported, onCard, informed);
   const openBills = bills.filter(isPending);
-  const cardBills = sumAmounts(openBills.filter(({ due }) => due.getTime() < windowEnd.getTime()));
-  const committedAfter = sumAmounts(
-    openBills.filter(({ due }) => due.getTime() >= windowEnd.getTime())
-  );
+  const isInWindow = ({ due }: BillAmount) => due.getTime() < windowEnd.getTime();
+  const cardBills = sumAmounts(openBills.filter(isInWindow));
+  const committedAfter = sumAmounts(openBills.filter((bill) => !isInWindow(bill)));
 
   const accountsBalance = checking.reduce((total, account) => {
     if (account.currentBalance == null) return total;
@@ -108,6 +107,6 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     components: { accountsBalance, otherIncome, recurringExpense, cardBills },
     nextPayment: salary ? await getNextPayment(userId, salary) : null,
     committedAfter,
-    informedBills: summarizeInformedBills(informedUsed.filter(isPending)),
+    informedBills: summarizeInformedBills(informedUsed.filter(isPending).filter(isInWindow)),
   };
 };

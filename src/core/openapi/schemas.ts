@@ -533,7 +533,7 @@ export const ForecastResponseSchema = registry.register(
         })
         .nullable(),
       committedAfter: money,
-      // Soma dos valores informados que superaram as compras conhecidas; null se nenhum entrou.
+      // Soma dos informados que superaram as compras e entraram em cardBills; null se nenhum.
       informedBills: z.object({ amount: money, informedAt: isoDate }).nullable(),
     }),
   })

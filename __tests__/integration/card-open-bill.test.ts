@@ -4,10 +4,16 @@
 
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
-import { spDayString, spMidnight } from '@core/helpers/dates';
+import { spDayString, spMidnight, spParts } from '@core/helpers/dates';
 import { db } from '@infra/db';
-import { financialPeriods } from '@infra/db/schema';
+import {
+  cardOpenBills,
+  financialPeriods,
+  recurringTransactions,
+  transactions,
+} from '@infra/db/schema';
 import { invoiceDueDate } from '@modules/account/helpers/billing-date';
+import { nextDay } from '@modules/overview/helpers/free-balance-dates';
 import { app } from '../../src/server';
 
 const CLOSING_DAY = 25;
@@ -20,17 +26,18 @@ describe('Card open bill', () => {
   let userId: string;
   let checkingId: string;
   let cardId: string;
+  let categoryId: string;
   const auth = () => ({ Authorization: `Bearer ${token}` });
 
   const today = spMidnight(new Date());
   const dueDate = invoiceDueDate(today, CLOSING_DAY, DUE_DAY);
 
-  const createCard = async (name: string) =>
+  const createCard = async (name: string, dueDay = DUE_DAY) =>
     (
       await request(app)
         .post('/accounts')
         .set(auth())
-        .send({ type: 'credit_card', name, closingDay: CLOSING_DAY, dueDay: DUE_DAY })
+        .send({ type: 'credit_card', name, closingDay: CLOSING_DAY, dueDay })
         .expect(201)
     ).body.data.id as string;
 
@@ -43,7 +50,19 @@ describe('Card open bill', () => {
   const getFreeBalance = async () =>
     (await request(app).get('/overview/forecast').set(auth()).expect(200)).body.data.freeBalance;
 
-  // Antes ou depois da janela do Saldo Livre, conforme o dia em que o teste roda.
+  // O próximo salário fecha a janela do Saldo Livre.
+  const addSalary = (date: Date) =>
+    db.insert(recurringTransactions).values({
+      userId,
+      categoryId,
+      title: 'Salário',
+      type: 'income',
+      amount: 500000,
+      frequency: 'monthly',
+      dayOfMonth: spParts(date).day,
+      nextExecution: date,
+    });
+
   const openBillsTotal = async () => {
     const freeBalance = await getFreeBalance();
     return freeBalance.components.cardBills + freeBalance.committedAfter;
@@ -62,6 +81,12 @@ describe('Card open bill', () => {
     checkingId = checking.id;
     userId = checking.userId;
     cardId = await createCard('Cartão Aberto');
+    const category = await request(app)
+      .post('/categories/create')
+      .set(auth())
+      .send({ name: `Open bill ${Date.now()}` });
+    categoryId = category.body.data.id;
+    await addSalary(nextDay(dueDate));
   });
 
   it('stores the informed amount and answers with the open bill due date', async () => {
@@ -81,9 +106,12 @@ describe('Card open bill', () => {
     ).toBe(true);
   });
 
-  it('deducts the informed amount from the free balance', async () => {
-    expect(await openBillsTotal()).toBe(80000);
-    expect((await getFreeBalance()).informedBills).toEqual({
+  it('reports the informed amount when the bill is due before the salary', async () => {
+    const freeBalance = await getFreeBalance();
+
+    expect(freeBalance.components.cardBills).toBe(80000);
+    expect(freeBalance.committedAfter).toBe(0);
+    expect(freeBalance.informedBills).toEqual({
       amount: 80000,
       informedAt: today.toISOString(),
     });
@@ -130,5 +158,105 @@ describe('Card open bill', () => {
 
     expect(await openBillsTotal()).toBe(0);
     expect((await getFreeBalance()).informedBills).toBeNull();
+  });
+
+  describe('salary window and billing day changes', () => {
+    const purchase = (accountId: string, amount: number) =>
+      request(app)
+        .post('/transactions/create')
+        .set(auth())
+        .send({
+          type: 'expense',
+          title: 'Compra',
+          amount,
+          category: categoryId,
+          date: spDayString(today),
+          accountId,
+        })
+        .expect(201);
+
+    const updateCard = (accountId: string, changes: object) =>
+      request(app).put(`/accounts/${accountId}`).set(auth()).send(changes).expect(200);
+
+    const storedOpenBills = () =>
+      db.select().from(cardOpenBills).where(eq(cardOpenBills.userId, userId));
+
+    beforeEach(async () => {
+      await db.delete(cardOpenBills).where(eq(cardOpenBills.userId, userId));
+      await db.delete(recurringTransactions).where(eq(recurringTransactions.userId, userId));
+      await db.delete(transactions).where(eq(transactions.userId, userId));
+    });
+
+    it('commits without reporting an informed bill due after the salary', async () => {
+      await addSalary(nextDay(today));
+      await informOpenBill(await createCard('Cartão Depois'), 80000).expect(200);
+
+      const freeBalance = await getFreeBalance();
+
+      expect(freeBalance.components.cardBills).toBe(0);
+      expect(freeBalance.committedAfter).toBe(80000);
+      expect(freeBalance.informedBills).toBeNull();
+    });
+
+    it('moves the informed bill with the due day instead of counting it twice', async () => {
+      const movedId = await createCard('Cartão Vencimento');
+      await purchase(movedId, 30000);
+      await informOpenBill(movedId, 80000).expect(200);
+
+      await updateCard(movedId, { dueDay: 10 });
+
+      expect(await openBillsTotal()).toBe(80000);
+      expect(await storedOpenBills()).toEqual([
+        expect.objectContaining({
+          dueDate: invoiceDueDate(today, CLOSING_DAY, 10),
+          amount: 80000,
+          informedAt: today,
+        }),
+      ]);
+    });
+
+    it('keeps the informed due date when only the closing day changes', async () => {
+      const keptId = await createCard('Cartão Fechamento');
+      await informOpenBill(keptId, 80000).expect(200);
+
+      await updateCard(keptId, { closingDay: 20 });
+
+      expect(await storedOpenBills()).toEqual([expect.objectContaining({ dueDate })]);
+    });
+
+    it('keeps the latest inform when two bills move to the same due date', async () => {
+      const accountId = await createCard('Cartão Fim do Mês', 31);
+      const movedDue = spMidnight('2030-02-15');
+      // A mais recente entra primeiro: sem ordenar pelo informe, a antiga venceria.
+      await db.insert(cardOpenBills).values([
+        {
+          userId,
+          accountId,
+          dueDate: spMidnight('2030-02-28'),
+          amount: 20000,
+          informedAt: spMidnight('2030-02-10'),
+        },
+        {
+          userId,
+          accountId,
+          dueDate: spMidnight('2030-01-31'),
+          amount: 10000,
+          informedAt: spMidnight('2030-01-10'),
+        },
+      ]);
+
+      await updateCard(accountId, { dueDay: 15 });
+
+      expect(await storedOpenBills()).toEqual([
+        expect.objectContaining({ dueDate: movedDue, amount: 20000 }),
+      ]);
+      const periods = await db
+        .select()
+        .from(financialPeriods)
+        .where(eq(financialPeriods.userId, userId));
+      expect(
+        periods.some(({ startDate, endDate }) => startDate <= movedDue && movedDue <= endDate)
+      ).toBe(true);
+    });
   });
 });
