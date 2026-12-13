@@ -88,6 +88,11 @@ export interface BillLine {
   categoryName: string;
 }
 
+export interface BillRange {
+  first: number;
+  last: number;
+}
+
 // title sem a marca de parcela.
 export interface InstallmentLine extends BillLine {
   number: number;

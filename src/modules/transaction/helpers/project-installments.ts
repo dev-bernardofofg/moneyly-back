@@ -3,7 +3,12 @@ import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import type { Account } from '@infra/db/schema.types';
 import type { BillLineRow } from '../repositories/ITransactionRepository';
 import { INSTALLMENT_TOLERANCE_CENTS } from '../transaction.constants';
-import type { BillLine, InstallmentLine, ProjectedInstallment } from '../transaction.types';
+import type {
+  BillLine,
+  BillRange,
+  InstallmentLine,
+  ProjectedInstallment,
+} from '../transaction.types';
 
 // Nubank: "Parcela 2/3". Inter: "(Parcela 03 de 04)", às vezes no meio do título.
 const INSTALLMENT = /\(?Parcela (\d+)(?:\/| de )(\d+)\)?/i;
@@ -47,9 +52,10 @@ const groupSeries = (lines: InstallmentLine[]) => {
 };
 
 // Número que aparece sem continuar a compra é antecipação.
-const continuesPurchase = (line: InstallmentLine, series: InstallmentLine[]) => {
-  if (line.number === 1) return true;
+const continuesPurchase = (line: InstallmentLine, series: InstallmentLine[], firstDue: number) => {
   const due = line.due.getTime();
+  // Sem fatura anterior não há como separar antecipação de outra compra igual.
+  if (line.number === 1 || due === firstDue) return true;
   const followsEarlierBill = series.some(
     (other) => other.number === line.number - 1 && other.due.getTime() < due
   );
@@ -57,20 +63,29 @@ const continuesPurchase = (line: InstallmentLine, series: InstallmentLine[]) => 
   return series.every((other) => other.due.getTime() !== due || other.number >= line.number);
 };
 
-const projectSeries = (series: InstallmentLine[], lastDue: number): ProjectedInstallment[] => {
-  const anticipated: number[] = [];
+const projectSeries = (
+  series: InstallmentLine[],
+  { first, last }: BillRange
+): ProjectedInstallment[] => {
+  const anticipated: InstallmentLine[] = [];
   const current: InstallmentLine[] = [];
   for (const line of series) {
-    if (!continuesPurchase(line, series)) anticipated.push(line.number);
-    else if (line.due.getTime() === lastDue) current.push(line);
+    if (!continuesPurchase(line, series, first)) anticipated.push(line);
+    else if (line.due.getTime() === last) current.push(line);
   }
+  // Número menor é compra mais nova, que aceita menos antecipações: escolhe primeiro.
+  current.sort((a, b) => a.number - b.number);
 
   return current.flatMap((line) => {
     const { accountId, amount, categoryId, categoryName, dueDay } = line;
     const { year, month } = spParts(line.due);
+    // Antecipação anterior à 1ª fatura da compra é de uma compra antiga.
+    const purchaseStart = spMidnightOf(year, month - (line.number - 1), dueDay).getTime();
     const projected: ProjectedInstallment[] = [];
     for (let number = line.number + 1; number <= line.total; number++) {
-      const index = anticipated.indexOf(number);
+      const index = anticipated.findIndex(
+        (early) => early.number === number && early.due.getTime() >= purchaseStart
+      );
       // Cada antecipada desconta uma vez só: compras iguais projetam em dobro.
       if (index >= 0) {
         anticipated.splice(index, 1);
@@ -83,15 +98,26 @@ const projectSeries = (series: InstallmentLine[], lastDue: number): ProjectedIns
   });
 };
 
-export const projectInstallments = (lines: BillLine[]): ProjectedInstallment[] => {
-  // Só a última fatura de cada cartão projeta: compra cancelada ou quitada já saiu dela.
-  const lastDues = new Map<string, number>();
+// Primeira e última fatura importada de cada cartão.
+const toBillRanges = (lines: BillLine[]) => {
+  const ranges = new Map<string, BillRange>();
   for (const { accountId, due } of lines) {
-    const known = lastDues.get(accountId);
-    if (!known || due.getTime() > known) lastDues.set(accountId, due.getTime());
+    const time = due.getTime();
+    let range = ranges.get(accountId);
+    if (!range) {
+      range = { first: time, last: time };
+      ranges.set(accountId, range);
+    }
+    if (time < range.first) range.first = time;
+    if (time > range.last) range.last = time;
   }
+  return ranges;
+};
 
+export const projectInstallments = (lines: BillLine[]): ProjectedInstallment[] => {
+  // Só a última fatura projeta: compra cancelada ou quitada já saiu dela.
+  const ranges = toBillRanges(lines);
   return groupSeries(lines.flatMap(toInstallment)).flatMap((series) =>
-    projectSeries(series, lastDues.get(series[0]!.accountId)!)
+    projectSeries(series, ranges.get(series[0]!.accountId)!)
   );
 };

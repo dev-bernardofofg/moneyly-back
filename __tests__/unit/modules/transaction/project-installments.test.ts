@@ -62,7 +62,46 @@ describe('projectInstallments', () => {
 
     expect(dues(lines)).toHaveLength(6);
     // Na mesma fatura, só a tolerância faz a 9 ser antecipação da compra da 1.
-    expect(dues([first, store(9, '2027-01')])).toHaveLength(8);
+    const earlier = line('Padaria Central', '2026-12');
+    expect(dues([earlier, first, store(9, '2027-01')])).toHaveLength(8);
+  });
+
+  it('does not discount a repurchase with the anticipations of the old purchase', () => {
+    const lines = [
+      ...march,
+      store(5, '2027-04'),
+      store(6, '2027-05'),
+      store(7, '2027-06'),
+      store(1, '2027-07'),
+    ];
+
+    expect(dues(lines)).toHaveLength(9);
+  });
+
+  it('leaves to each purchase an anticipation it can use', () => {
+    // A compra de janeiro aceita as duas antecipações; a de junho, só a de julho.
+    const lines = [
+      store(1, '2027-01'),
+      store(2, '2027-02'),
+      store(10, '2027-07'),
+      store(10, '2027-02'),
+      store(3, '2027-03'),
+      store(4, '2027-04'),
+      store(5, '2027-05'),
+      store(6, '2027-06'),
+      store(1, '2027-06'),
+      store(7, '2027-07'),
+      store(2, '2027-07'),
+    ];
+
+    expect(dues(lines)).toHaveLength(9);
+  });
+
+  it('treats no line of the first imported bill as anticipated', () => {
+    const firstBill = [store(2, '2027-01'), store(5, '2027-01')];
+
+    expect(dues(firstBill)).toHaveLength(13);
+    expect(dues([...firstBill, store(3, '2027-02'), store(6, '2027-02')])).toHaveLength(11);
   });
 
   it('reads the Inter mark in the middle of the title', () => {
