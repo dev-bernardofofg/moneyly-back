@@ -3,13 +3,14 @@
  */
 import { z } from '@core/openapi/registry';
 import { wrapSuccess } from '@core/openapi/envelopes';
-import { AccountSchema, CardBillPaymentSchema } from '@core/openapi/schemas';
+import { AccountSchema, CardBillPaymentSchema, CardOpenBillSchema } from '@core/openapi/schemas';
 import { created, nullData, ok, route } from '@core/openapi/route';
 import { idParamSchema } from '@core/schemas/id-param.schema';
 import {
   billPaymentParamsSchema,
   createAccountSchema,
   markBillPaidSchema,
+  openBillSchema,
   updateAccountSchema,
 } from './schemas/account.schema';
 
@@ -44,6 +45,15 @@ route({
   summary: 'Remover conta ou cartão (soft delete; a padrão não pode)',
   params: idParamSchema,
   ok: ok(nullData),
+});
+route({
+  method: 'put',
+  path: '/accounts/{id}/open-bill',
+  tag: 'Accounts',
+  summary: 'Informar quanto falta pagar da fatura aberta do cartão',
+  params: idParamSchema,
+  body: openBillSchema,
+  ok: ok(wrapSuccess(CardOpenBillSchema)),
 });
 route({
   method: 'post',

@@ -12,6 +12,7 @@ import {
   billPaymentOutflows,
   budgets,
   cardBillPayments,
+  cardOpenBills,
   categories,
   overtimeRecords,
   recurringTransactions,
@@ -63,6 +64,12 @@ export async function resetUserFinancialData(
         .from(cardBillPayments)
         .where(eq(cardBillPayments.userId, userId))
     );
+    const openBillsCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(cardOpenBills)
+        .where(eq(cardOpenBills.userId, userId))
+    );
     const billPaymentOutflowsCount = await count(
       tx
         .select({ n: sql<number>`count(*)::int` })
@@ -104,6 +111,7 @@ export async function resetUserFinancialData(
       transactions: transactionsCount,
       transfers: transfersCount,
       billPayments: billPaymentsCount,
+      openBills: openBillsCount,
       billPaymentOutflows: billPaymentOutflowsCount,
       recurringTransactions: recurringTransactionsCount,
       categories: categoriesCount,
@@ -122,6 +130,7 @@ export async function resetUserFinancialData(
     await tx.delete(transactions).where(eq(transactions.userId, userId));
     await tx.delete(transfers).where(eq(transfers.userId, userId));
     await tx.delete(cardBillPayments).where(eq(cardBillPayments.userId, userId));
+    await tx.delete(cardOpenBills).where(eq(cardOpenBills.userId, userId));
     await tx.delete(billPaymentOutflows).where(eq(billPaymentOutflows.userId, userId));
     await tx.delete(recurringTransactions).where(eq(recurringTransactions.userId, userId));
     // Orçamento de categoria própria cai junto (cascade).
@@ -161,6 +170,7 @@ async function main() {
   console.log(`Transações: ${counts.transactions}`);
   console.log(`Transferências: ${counts.transfers}`);
   console.log(`Pagamentos de fatura: ${counts.billPayments}`);
+  console.log(`Faturas abertas informadas: ${counts.openBills}`);
   console.log(`Saídas de pagamento de fatura: ${counts.billPaymentOutflows}`);
   console.log(`Recorrentes: ${counts.recurringTransactions}`);
   console.log(`Categorias próprias: ${counts.categories}`);

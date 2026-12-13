@@ -3,6 +3,7 @@ import type {
   billPaymentOutflows,
   budgets,
   cardBillPayments,
+  cardOpenBills,
   categories,
   cdiRates,
   companies,
@@ -47,6 +48,7 @@ export type NewDeviceRegistration = typeof deviceRegistrations.$inferInsert;
 export type Transfer = typeof transfers.$inferSelect;
 export type NewTransfer = typeof transfers.$inferInsert;
 export type CardBillPayment = typeof cardBillPayments.$inferSelect;
+export type CardOpenBill = typeof cardOpenBills.$inferSelect;
 export type NewBillPaymentOutflow = typeof billPaymentOutflows.$inferInsert;
 export type Account = typeof accounts.$inferSelect;
 export type NewAccount = typeof accounts.$inferInsert;

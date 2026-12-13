@@ -8,6 +8,7 @@ import { transferRepository } from '@modules/transfer/repositories/transfer.repo
 import { accountFreshness } from '@modules/account/helpers/freshness';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import {
   validateActiveAccount,
   validateUniqueAccountName,
@@ -21,12 +22,16 @@ import type {
   SavingsYield,
   UpdateAccountInput,
 } from '../account-management.types';
+import { openBillOf } from '../helpers/open-bill';
 import { reassignBillingPeriods } from '../helpers/reassign-billing-periods';
 import { estimateSavingsYield } from '../helpers/savings-yield';
 
 export const listAccountsUseCase = async (userId: string) => {
   await accountRepository.ensureDefault(userId);
-  const accounts = await accountRepository.findActiveByUserId(userId);
+  const [accounts, openBillRows] = await Promise.all([
+    accountRepository.findActiveByUserId(userId),
+    cardOpenBillRepository.findByUserId(userId),
+  ]);
 
   const cutoffs = accounts.flatMap((account) =>
     account.type !== 'credit_card' && account.openingBalanceDate ? [account.openingBalanceDate] : []
@@ -64,6 +69,7 @@ export const listAccountsUseCase = async (userId: string) => {
           today,
           stored.type === 'credit_card' ? stored.closingDay : null
         ),
+        openBill: openBillOf(stored, today, openBillRows),
       };
       const since = account.type === 'credit_card' ? null : account.openingBalanceDate;
       if (!since) {

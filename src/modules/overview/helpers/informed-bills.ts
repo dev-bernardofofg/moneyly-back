@@ -1,0 +1,40 @@
+import { sumAmounts } from '@core/helpers/amount';
+import type {
+  AppliedInformedBills,
+  BillAmount,
+  InformedBill,
+  InformedBillsSummary,
+  PredictedBillAmount,
+} from '../overview.types';
+
+const billKey = ({ accountId, due }: BillAmount) => `${accountId}:${due.getTime()}`;
+
+export const applyInformedBills = (
+  imported: BillAmount[],
+  predicted: PredictedBillAmount[],
+  informed: InformedBill[]
+): AppliedInformedBills => {
+  const informedByKey = new Map(informed.map((row) => [billKey(row), row]));
+  const informedUsed: InformedBill[] = [];
+
+  const replaced = informed.map((row) => {
+    const known = sumAmounts(imported.filter((bill) => billKey(bill) === billKey(row)));
+    if (row.amount > known) informedUsed.push(row);
+    return { accountId: row.accountId, due: row.due, amount: Math.max(row.amount, known) };
+  });
+  const untouched = imported.filter((bill) => !informedByKey.has(billKey(bill)));
+  // Cobrança até o dia do informe já está no número do banco.
+  const added = predicted.filter((bill) => {
+    const row = informedByKey.get(billKey(bill));
+    if (!row) return true;
+    return bill.date.getTime() > row.informedAt.getTime();
+  });
+
+  return { bills: [...replaced, ...untouched, ...added], informedUsed };
+};
+
+export const summarizeInformedBills = (informed: InformedBill[]): InformedBillsSummary | null => {
+  if (informed.length === 0) return null;
+  const latest = informed.reduce((best, row) => (row.informedAt > best.informedAt ? row : best));
+  return { amount: sumAmounts(informed), informedAt: latest.informedAt.toISOString() };
+};

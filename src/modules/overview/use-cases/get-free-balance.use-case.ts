@@ -2,6 +2,7 @@ import { sumAmounts } from '@core/helpers/amount';
 import { spMidnight } from '@core/helpers/dates';
 import { billingDateFor, dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { listAccountsUseCase } from '@modules/account-management/use-cases/account.use-cases';
 import { findSalary, occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
@@ -10,7 +11,8 @@ import { requireUser } from '@modules/user';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
 import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
-import type { FreeBalance } from '../overview.types';
+import { applyInformedBills, summarizeInformedBills } from '../helpers/informed-bills';
+import type { BillAmount, FreeBalance } from '../overview.types';
 
 export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance> => {
   await requireUser(userId);
@@ -43,7 +45,7 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
 
   const onCard = predicted.flatMap(({ type, amount, date, account }) =>
     type === 'expense' && account?.type === 'credit_card'
-      ? [{ accountId: account.id, due: billingDateFor(account, date), amount }]
+      ? [{ accountId: account.id, due: billingDateFor(account, date), amount, date }]
       : []
   );
   const otherIncome = sumAmounts(predicted.filter(({ type }) => type === 'income'));
@@ -55,15 +57,20 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   // Fatura vencida depois da cobertura pode ser de período já encerrado.
   const periodsEndingFrom = coverage.getTime() < today.getTime() ? coverage : today;
 
-  const [openPeriods, payments] = await Promise.all([
+  const [openPeriods, payments, openBillRows] = await Promise.all([
     transactionRepository.sumCardBillByPeriod(userId, cardIds, periodsEndingFrom),
     cardBillPaymentRepository.findByAccountIds(userId, cardIds),
+    cardOpenBillRepository.findByUserId(userId),
   ]);
 
   const imported = openPeriods.flatMap(({ accountId, startDate, endDate, total }) => {
     const due = dueDateInPeriod(accountById.get(accountId)!.dueDay!, startDate, endDate);
     return due ? [{ accountId, due, amount: total }] : [];
   });
+  // Cartão removido continua com linhas na tabela: só os ativos contam.
+  const informed = openBillRows.flatMap(({ accountId, dueDate, amount, informedAt }) =>
+    cardIds.includes(accountId) ? [{ accountId, due: dueDate, amount, informedAt }] : []
+  );
 
   const isPaid = (accountId: string, due: Date) =>
     payments.some((row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime());
@@ -72,9 +79,9 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   // Depois fica fora, porque o histórico pode não ter marcação de pagamento.
   const isOpen = (due: Date) =>
     due.getTime() >= today.getTime() || due.getTime() > coverage.getTime();
-  const openBills = [...imported, ...onCard].filter(
-    ({ accountId, due }) => isOpen(due) && !isPaid(accountId, due)
-  );
+  const isPending = ({ accountId, due }: BillAmount) => isOpen(due) && !isPaid(accountId, due);
+  const { bills, informedUsed } = applyInformedBills(imported, onCard, informed);
+  const openBills = bills.filter(isPending);
   const cardBills = sumAmounts(openBills.filter(({ due }) => due.getTime() < windowEnd.getTime()));
   const committedAfter = sumAmounts(
     openBills.filter(({ due }) => due.getTime() >= windowEnd.getTime())
@@ -101,5 +108,6 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     components: { accountsBalance, otherIncome, recurringExpense, cardBills },
     nextPayment: salary ? await getNextPayment(userId, salary) : null,
     committedAfter,
+    informedBills: summarizeInformedBills(informedUsed.filter(isPending)),
   };
 };

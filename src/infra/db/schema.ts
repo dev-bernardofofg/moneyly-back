@@ -184,6 +184,25 @@ export const cardBillPayments = pgTable(
   ]
 );
 
+// Quanto o usuário disse faltar pagar da fatura: uma linha por cartão e vencimento.
+export const cardOpenBills = pgTable(
+  'card_open_bills',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    dueDate: timestamp('due_date').notNull(),
+    amount: integer('amount').notNull(), // centavos
+    informedAt: timestamp('informed_at').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('card_open_bills_account_due_unique').on(table.accountId, table.dueDate)]
+);
+
 export const categories = pgTable('categories', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // Tornando opcional para categorias globais

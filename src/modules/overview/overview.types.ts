@@ -177,6 +177,30 @@ export interface NextPayment {
   total: number;
 }
 
+export interface BillAmount {
+  accountId: string;
+  due: Date;
+  amount: number;
+}
+
+export interface PredictedBillAmount extends BillAmount {
+  date: Date;
+}
+
+export interface InformedBill extends BillAmount {
+  informedAt: Date;
+}
+
+export interface AppliedInformedBills {
+  bills: BillAmount[];
+  informedUsed: InformedBill[];
+}
+
+export interface InformedBillsSummary {
+  amount: number;
+  informedAt: string;
+}
+
 export interface FreeBalance {
   total: number;
   until: string;
@@ -184,6 +208,7 @@ export interface FreeBalance {
   components: FreeBalanceInput;
   nextPayment: NextPayment | null;
   committedAfter: number;
+  informedBills: InformedBillsSummary | null;
 }
 
 export interface SalaryPayment {

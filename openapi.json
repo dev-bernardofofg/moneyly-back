@@ -1547,6 +1547,29 @@
           "createdAt"
         ]
       },
+      "CardOpenBill": {
+        "type": "object",
+        "properties": {
+          "dueDate": {
+            "type": "string",
+            "example": "2026-05-17T00:00:00.000Z"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
+          },
+          "informedAt": {
+            "type": "string",
+            "example": "2026-05-17T00:00:00.000Z"
+          }
+        },
+        "required": [
+          "dueDate",
+          "amount",
+          "informedAt"
+        ]
+      },
       "CardBills": {
         "type": "object",
         "properties": {
@@ -1757,6 +1780,25 @@
                 "type": "integer",
                 "description": "Valor em centavos",
                 "example": 123450
+              },
+              "informedBills": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "description": "Valor em centavos",
+                    "example": 123450
+                  },
+                  "informedAt": {
+                    "type": "string",
+                    "example": "2026-05-17T00:00:00.000Z"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "informedAt"
+                ]
               }
             },
             "required": [
@@ -1765,7 +1807,8 @@
               "confidence",
               "components",
               "nextPayment",
-              "committedAfter"
+              "committedAfter",
+              "informedBills"
             ]
           }
         },
@@ -1895,6 +1938,32 @@
               "fresh",
               "stale",
               "empty"
+            ]
+          },
+          "openBill": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "dueDate": {
+                "type": "string",
+                "example": "2026-05-17T00:00:00.000Z"
+              },
+              "amount": {
+                "type": "integer",
+                "nullable": true,
+                "description": "Valor em centavos",
+                "example": 123450
+              },
+              "informedAt": {
+                "type": "string",
+                "nullable": true,
+                "example": "2026-05-17T00:00:00.000Z"
+              }
+            },
+            "required": [
+              "dueDate",
+              "amount",
+              "informedAt"
             ]
           },
           "isDefault": {
@@ -10773,6 +10842,156 @@
                   "properties": {
                     "data": {
                       "nullable": true
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{id}/open-bill": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Informar quanto falta pagar da fatura aberta do cartão",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999999999
+                  }
+                },
+                "required": [
+                  "amount"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CardOpenBill"
                     },
                     "message": {
                       "type": "string"
