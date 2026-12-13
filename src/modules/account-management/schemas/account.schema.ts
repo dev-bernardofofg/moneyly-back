@@ -29,6 +29,13 @@ const openingBalanceDate = z
   )
   .transform((value) => spMidnight(value));
 
+// Pontos do CDI (100 = 100% do CDI). Só caixinha.
+const cdiPercent = z
+  .number({ invalid_type_error: 'O percentual do CDI deve ser um número.' })
+  .int('O percentual do CDI deve ser inteiro.')
+  .min(1, 'O percentual do CDI deve ser entre 1 e 300.')
+  .max(300, 'O percentual do CDI deve ser entre 1 e 300.');
+
 const creditLimit = z
   .number({ invalid_type_error: 'O limite deve ser um número.' })
   .int('O limite deve ser em centavos (inteiro).')
@@ -47,6 +54,7 @@ export const createAccountSchema = z.discriminatedUnion('type', [
     name,
     openingBalance: openingBalance.optional(),
     openingBalanceDate: openingBalanceDate.optional(),
+    cdiPercent: cdiPercent.optional(),
   }),
   z.object({
     type: z.literal('credit_card'),
@@ -68,6 +76,8 @@ export const updateAccountSchema = z
     openingBalance: openingBalance.optional(),
     // null remove o saldo inicial.
     openingBalanceDate: openingBalanceDate.nullable().optional(),
+    // null remove a estimativa de rendimento.
+    cdiPercent: cdiPercent.nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, 'Informe ao menos um campo para atualizar.');
 

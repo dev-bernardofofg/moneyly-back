@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { CdiRate } from '@modules/market-rate';
+import type { TransferLeg } from '@modules/transfer/transfer.types';
 import { createAccountSchema, updateAccountSchema } from './schemas/account.schema';
 
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
@@ -7,4 +9,18 @@ export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 export interface BillingDayGroup {
   date: Date;
   ids: string[];
+}
+
+export interface SavingsYieldInput {
+  openingBalance: number;
+  since: Date;
+  cdiPercent: number;
+  rates: CdiRate[];
+  // Pernas da caixinha com data depois de since.
+  legs: TransferLeg[];
+}
+
+export interface SavingsYield {
+  estimatedYield: number | null;
+  yieldThrough: Date | null;
 }

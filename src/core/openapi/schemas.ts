@@ -562,6 +562,12 @@ export const AccountSchema = registry.register(
     lastImportThrough: isoDate.nullable(),
     lastImportDueDate: isoDate.nullable(),
     statementKey: z.string().nullable(),
+    // Só caixinha: quanto do CDI rende (100 = 100% do CDI); null = sem estimativa.
+    cdiPercent: z.number().int().nullable(),
+    // Só em GET /accounts e só caixinha com cdiPercent e saldo inicial: rendimento bruto estimado
+    // desde a data do saldo inicial, e o último dia de CDI usado. null nos demais casos.
+    estimatedYield: money.nullable().optional(),
+    yieldThrough: isoDate.nullable().optional(),
     // Só em GET /accounts: fresh até 7 dias após dataThrough; empty = nunca importou.
     freshness: z.enum(['fresh', 'stale', 'empty']).optional(),
     isDefault: z.boolean(),
