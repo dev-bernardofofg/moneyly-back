@@ -89,6 +89,8 @@ export const accounts = pgTable(
     lastImportDueDate: timestamp('last_import_due_date'),
     // Identificador da conta no arquivo bancário (ex.: ACCTID do OFX).
     statementKey: text('statement_key'),
+    // Só caixinha: quanto do CDI rende, em pontos (100 = 100% do CDI). Null = sem estimativa.
+    cdiPercent: integer('cdi_percent'),
     isDefault: boolean('is_default').default(false).notNull(),
     isActive: boolean('is_active').default(true).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -153,6 +155,13 @@ export const billPaymentOutflows = pgTable(
     uniqueIndex('bill_payment_outflows_user_external_unique').on(table.userId, table.externalId),
   ]
 );
+
+// CDI diário da série 12 do SGS (% ao dia). Só tem dia útil; global, não é por usuário.
+export const cdiRates = pgTable('cdi_rates', {
+  date: timestamp('date').primaryKey(),
+  rate: decimal('rate', { precision: 12, scale: 8 }).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
 
 // Fatura paga: uma linha por cartão e vencimento. Ausente = pendente.
 export const cardBillPayments = pgTable(

@@ -5,8 +5,12 @@ import {
   processCheckInReminders,
   processSpendingAlerts,
 } from '@modules/notification';
+import { syncCdiRates } from '@modules/market-rate';
 import { processRecurringTransactions } from '@modules/recurring-transaction';
 
+jest.mock('@modules/market-rate', () => ({
+  syncCdiRates: jest.fn(),
+}));
 jest.mock('@modules/notification', () => ({
   processBillReminders: jest.fn(),
   processCardBillReminders: jest.fn(),
@@ -27,6 +31,7 @@ describe('runScheduledJobs', () => {
     expect(processBillReminders).toHaveBeenCalledTimes(1);
     expect(processCardBillReminders).toHaveBeenCalledTimes(1);
     expect(processCheckInReminders).toHaveBeenCalledTimes(1);
+    expect(syncCdiRates).toHaveBeenCalledTimes(1);
   });
 
   it('does not run spending alerts', async () => {

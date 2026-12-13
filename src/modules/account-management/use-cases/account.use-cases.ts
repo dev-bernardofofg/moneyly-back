@@ -1,5 +1,6 @@
 import { spMidnight } from '@core/helpers/dates';
 import { BadRequestError } from '@core/errors';
+import { cdiRateRepository, type CdiRate } from '@modules/market-rate';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
@@ -15,8 +16,13 @@ import type {
   AccountCreate,
   AccountUpdate,
 } from '@modules/account/repositories/IAccountRepository';
-import type { CreateAccountInput, UpdateAccountInput } from '../account-management.types';
+import type {
+  CreateAccountInput,
+  SavingsYield,
+  UpdateAccountInput,
+} from '../account-management.types';
 import { reassignBillingPeriods } from '../helpers/reassign-billing-periods';
+import { estimateSavingsYield } from '../helpers/savings-yield';
 
 export const listAccountsUseCase = async (userId: string) => {
   await accountRepository.ensureDefault(userId);
@@ -35,6 +41,17 @@ export const listAccountsUseCase = async (userId: string) => {
         ).flatMap(transferLegs)
       : [];
 
+  const yieldAnchors = accounts.flatMap((account) =>
+    account.type === 'savings' && account.cdiPercent && account.openingBalanceDate
+      ? [account.openingBalanceDate]
+      : []
+  );
+  let rates: CdiRate[] = [];
+  if (yieldAnchors.length > 0) {
+    const earliest = new Date(Math.min(...yieldAnchors.map((date) => date.getTime())));
+    rates = await cdiRateRepository.findSince(earliest);
+  }
+
   const today = spMidnight(new Date());
 
   // Saldo atual só com saldo inicial: sem ele não há de onde partir.
@@ -49,17 +66,36 @@ export const listAccountsUseCase = async (userId: string) => {
         ),
       };
       const since = account.type === 'credit_card' ? null : account.openingBalanceDate;
-      if (!since) return { ...account, currentBalance: null };
+      if (!since) {
+        return { ...account, currentBalance: null, estimatedYield: null, yieldThrough: null };
+      }
       const [transactionsNet, billPayments] = await Promise.all([
         transactionRepository.sumSignedSince(userId, account.id, since),
         billPaymentOutflowRepository.sumAfter(userId, account.id, since),
       ]);
-      const transfersNet = legs
-        .filter((leg) => leg.accountId === account.id && leg.date.getTime() > since.getTime())
-        .reduce((total, leg) => total + (leg.type === 'income' ? leg.amount : -leg.amount), 0);
+      const accountLegs = legs.filter(
+        (leg) => leg.accountId === account.id && leg.date.getTime() > since.getTime()
+      );
+      const transfersNet = accountLegs.reduce(
+        (total, leg) => total + (leg.type === 'income' ? leg.amount : -leg.amount),
+        0
+      );
+
+      let savingsYield: SavingsYield = { estimatedYield: null, yieldThrough: null };
+      if (account.type === 'savings' && account.cdiPercent) {
+        savingsYield = estimateSavingsYield({
+          openingBalance: account.openingBalance,
+          since,
+          cdiPercent: account.cdiPercent,
+          rates,
+          legs: accountLegs,
+        });
+      }
+
       return {
         ...account,
         currentBalance: account.openingBalance + transactionsNet + transfersNet - billPayments,
+        ...savingsYield,
       };
     })
   );
@@ -84,6 +120,7 @@ export const createAccountUseCase = async (userId: string, data: CreateAccountIn
     account.openingBalance = data.openingBalance == null ? 0 : data.openingBalance;
     account.openingBalanceDate = data.openingBalanceDate;
   }
+  if (data.type === 'savings' && data.cdiPercent) account.cdiPercent = data.cdiPercent;
   return accountRepository.create(account);
 };
 
@@ -107,6 +144,9 @@ export const updateAccountUseCase = async (
     (data.openingBalance !== undefined || data.openingBalanceDate !== undefined)
   ) {
     throw new BadRequestError('Cartão não tem saldo inicial');
+  }
+  if (account.type !== 'savings' && data.cdiPercent !== undefined) {
+    throw new BadRequestError('Só caixinha tem rendimento');
   }
   if (
     data.openingBalance !== undefined &&

@@ -4,6 +4,7 @@ import type {
   budgets,
   cardBillPayments,
   categories,
+  cdiRates,
   companies,
   deviceRegistrations,
   financialPeriods,
@@ -51,5 +52,6 @@ export type Account = typeof accounts.$inferSelect;
 export type NewAccount = typeof accounts.$inferInsert;
 export type Company = typeof companies.$inferSelect;
 export type NewCompany = typeof companies.$inferInsert;
+export type NewCdiRate = typeof cdiRates.$inferInsert;
 export type OvertimeRecord = typeof overtimeRecords.$inferSelect;
 export type NewOvertimeRecord = typeof overtimeRecords.$inferInsert;

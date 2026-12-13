@@ -10,6 +10,7 @@ export type AccountUpdate = Partial<
     | 'isActive'
     | 'openingBalance'
     | 'openingBalanceDate'
+    | 'cdiPercent'
   >
 >;
 
