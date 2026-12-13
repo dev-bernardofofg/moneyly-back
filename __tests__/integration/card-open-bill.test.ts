@@ -198,36 +198,48 @@ describe('Card open bill', () => {
       expect(freeBalance.informedBills).toBeNull();
     });
 
-    it('moves the informed bill with the due day instead of counting it twice', async () => {
-      const movedId = await createCard('Cartão Vencimento');
-      await purchase(movedId, 30000);
-      await informOpenBill(movedId, 80000).expect(200);
+    it.each([10, 22])(
+      'moves the informed bill to due day %i instead of counting it twice',
+      async (newDueDay) => {
+        const movedId = await createCard(`Cartão Vencimento ${newDueDay}`);
+        await purchase(movedId, 30000);
+        await informOpenBill(movedId, 80000).expect(200);
 
-      await updateCard(movedId, { dueDay: 10 });
+        await updateCard(movedId, { dueDay: newDueDay });
 
-      expect(await openBillsTotal()).toBe(80000);
-      expect(await storedOpenBills()).toEqual([
-        expect.objectContaining({
-          dueDate: invoiceDueDate(today, CLOSING_DAY, 10),
-          amount: 80000,
-          informedAt: today,
-        }),
-      ]);
-    });
+        expect(await openBillsTotal()).toBe(80000);
+        expect(await storedOpenBills()).toEqual([
+          expect.objectContaining({
+            dueDate: invoiceDueDate(today, CLOSING_DAY, newDueDay),
+            amount: 80000,
+            informedAt: today,
+          }),
+        ]);
+      }
+    );
 
     it('keeps the informed due date when only the closing day changes', async () => {
-      const keptId = await createCard('Cartão Fechamento');
-      await informOpenBill(keptId, 80000).expect(200);
+      const accountId = await createCard('Cartão Fechamento');
+      const storedDue = spMidnight('2030-02-05');
+      await db.insert(cardOpenBills).values({
+        userId,
+        accountId,
+        dueDate: storedDue,
+        amount: 80000,
+        informedAt: spMidnight('2030-01-10'),
+      });
 
-      await updateCard(keptId, { closingDay: 20 });
+      // Com fechamento 5, o informe de 10/01 cai no ciclo seguinte: mover aqui mudaria a data.
+      await updateCard(accountId, { closingDay: 5 });
 
-      expect(await storedOpenBills()).toEqual([expect.objectContaining({ dueDate })]);
+      expect(await storedOpenBills()).toEqual([expect.objectContaining({ dueDate: storedDue })]);
     });
 
     it('keeps the latest inform when two bills move to the same due date', async () => {
       const accountId = await createCard('Cartão Fim do Mês', 31);
-      const movedDue = spMidnight('2030-02-15');
-      // A mais recente entra primeiro: sem ordenar pelo informe, a antiga venceria.
+      const movedDue = spMidnight('2030-03-15');
+      // Os dois informes caem no mesmo ciclo do fechamento 25. A mais recente entra primeiro:
+      // sem ordenar pelo informe, a antiga venceria.
       await db.insert(cardOpenBills).values([
         {
           userId,
@@ -241,7 +253,7 @@ describe('Card open bill', () => {
           accountId,
           dueDate: spMidnight('2030-01-31'),
           amount: 10000,
-          informedAt: spMidnight('2030-01-10'),
+          informedAt: spMidnight('2030-01-27'),
         },
       ]);
 
