@@ -268,7 +268,7 @@ describe('Card open bill', () => {
       });
     });
 
-    it('does not mark the informed bill paid with a partial early payment', async () => {
+    it('does not mark the informed bill paid with a partial payment', async () => {
       const accountId = await createCard('Cartão Antecipado');
       await informOpenBill(accountId, 80000).expect(200);
       const { year, month } = spParts(dueDate);

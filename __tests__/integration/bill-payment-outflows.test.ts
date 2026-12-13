@@ -106,14 +106,19 @@ describe('Bill payment outflows', () => {
   const outflows = () =>
     db.select().from(billPaymentOutflows).where(eq(billPaymentOutflows.userId, userId));
 
-  const createCard = async (name: string) =>
+  const createCard = async (name: string, closingDay = 25, dueDay = 5) =>
     (
       await request(app)
         .post('/accounts')
         .set(auth())
-        .send({ type: 'credit_card', name, closingDay: 25, dueDay: 5 })
+        .send({ type: 'credit_card', name, closingDay, dueDay })
         .expect(201)
     ).body.data.id as string;
+
+  // Fatura que vence no dia do pagamento e fechou uma semana antes: o extrato não marca fatura
+  // aberta, e com dias fixos o resultado dependeria do dia do mês em que o teste roda.
+  const createClosedBillCard = (name: string) =>
+    createCard(name, spParts(dayAt(-9)).day, spParts(dayAt(-2)).day);
 
   beforeAll(async () => {
     const res = await request(app)
@@ -183,7 +188,7 @@ describe('Bill payment outflows', () => {
   });
 
   it('takes the money out when the single card is identified too', async () => {
-    await createCard('Cartão Único');
+    await createClosedBillCard('Cartão Único');
 
     const { billsPaid } = await importFile(statement('o4'));
 
@@ -202,7 +207,7 @@ describe('Bill payment outflows', () => {
   });
 
   it('only marks the bill on a card statement', async () => {
-    const cardId = await createCard('Cartão Extrato');
+    const cardId = await createClosedBillCard('Cartão Extrato');
     const file = ofx(
       [{ fitId: 'o6', date: ymd(-2), amount: '1500.00', memo: 'PAGAMENTO ON LINE' }],
       'cartao-o6'

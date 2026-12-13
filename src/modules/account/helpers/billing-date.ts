@@ -13,6 +13,11 @@ export function invoiceDueDate(purchase: Date, closingDay: number, dueDay: numbe
   return spMidnightOf(year, dueMonth, dueDay);
 }
 
+/** Fatura já fechada na data: uma compra nesse dia cairia num vencimento posterior. */
+export function isBillClosed(due: Date, date: Date, closingDay: number, dueDay: number): boolean {
+  return invoiceDueDate(date, closingDay, dueDay).getTime() > due.getTime();
+}
+
 /** Data que define o período financeiro: vencimento da fatura no cartão, a própria data na conta. */
 export function billingDateFor(
   account: Pick<Account, 'type' | 'closingDay' | 'dueDay'>,

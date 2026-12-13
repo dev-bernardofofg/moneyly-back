@@ -3,6 +3,7 @@ import {
   billingDateFor,
   dueDateInPeriod,
   invoiceDueDate,
+  isBillClosed,
   nearestDueDate,
   nextDueDate,
 } from '@modules/account/helpers/billing-date';
@@ -59,5 +60,21 @@ describe('bill due dates', () => {
     expect(nextDueDate(21, spMidnight('2026-10-21'))).toEqual(spMidnight('2026-10-21'));
     expect(nextDueDate(5, spMidnight('2026-10-21'))).toEqual(spMidnight('2026-11-05'));
     expect(nextDueDate(31, spMidnight('2027-02-10'))).toEqual(spMidnight('2027-02-28'));
+  });
+});
+
+describe('isBillClosed', () => {
+  const due = spMidnight('2026-11-05');
+
+  it.each(['2026-10-23', '2026-10-24'])('keeps the bill open before closing, on %s', (date) => {
+    expect(isBillClosed(due, spMidnight(date), 25, 5)).toBe(false);
+  });
+
+  it.each(['2026-10-25', '2026-10-26'])('has the bill closed from closing day, on %s', (date) => {
+    expect(isBillClosed(due, spMidnight(date), 25, 5)).toBe(true);
+  });
+
+  it('has a previous bill closed before its due date', () => {
+    expect(isBillClosed(spMidnight('2026-10-05'), spMidnight('2026-10-04'), 25, 5)).toBe(true);
   });
 });
