@@ -5,6 +5,11 @@
 import request from 'supertest';
 import { app } from '../../src/server';
 
+// O job do CDI chama a API do Banco Central: o teste não depende de rede, só do upsert no banco.
+jest.mock('../../src/modules/market-rate/services/sgs.service', () => ({
+  fetchCdiRates: jest.fn().mockResolvedValue([{ data: '10/12/2026', valor: '0.050788' }]),
+}));
+
 describe('GET /internal/cron/daily', () => {
   it('rejects a request without the cron secret', async () => {
     await request(app).get('/internal/cron/daily').expect(401);
