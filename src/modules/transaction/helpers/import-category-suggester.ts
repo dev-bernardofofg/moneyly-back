@@ -307,6 +307,18 @@ export const isBillPayment = (
     : type === 'expense' && ACCOUNT_SIDE.test(text);
 };
 
+// Saldo da fatura anterior relançado na fatura aberta ("Valor pendente do mês anterior
+// (rotativo)"). As compras dele já estão na fatura anterior, e o crédito do pagamento que o
+// anula fica fora como pagamento de fatura: como despesa, contaria a fatura anterior de novo.
+const CARRIED_BALANCE = /^\s*(valor pendente|saldo restante)\b.*\banterior\b/;
+
+export const isCarriedBalance = (
+  title: string,
+  type: TransactionType,
+  accountType: 'checking' | 'credit_card' | 'savings'
+): boolean =>
+  accountType === 'credit_card' && type === 'expense' && CARRIED_BALANCE.test(normalize(title));
+
 /**
  * Ordem: (1) mesma descrição no histórico do usuário, (2) regra por palavra-chave,
  * (3) histórico com palavra em comum, (4) "Outros". A descrição idêntica vem antes porque

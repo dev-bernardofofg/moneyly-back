@@ -248,6 +248,34 @@ describe('Transaction import', () => {
     expect(list.body.data).toHaveLength(1);
     expect(list.body.data[0].periodId).toBe(reference.body.data.periodId);
   });
+
+  it('keeps the previous bill balance of a card statement out of the purchases', async () => {
+    const card = await request(app)
+      .post('/accounts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ type: 'credit_card', name: 'Cartão Rotativo', closingDay: 25, dueDay: 5 })
+      .expect(201);
+    const content = ofx(
+      [
+        {
+          fitId: 'r1',
+          date: '20260904',
+          amount: '-206.87',
+          memo: 'Valor pendente do mês anterior (rotativo)',
+        },
+        { fitId: 'r2', date: '20260904', amount: '-27.99', memo: 'Pizzaria' },
+      ],
+      { acctId: 'rotativo' }
+    );
+    const res = await request(app)
+      .post('/transactions/import/preview')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ file: toFile(content), accountId: card.body.data.id })
+      .expect(200);
+
+    const statuses = (res.body.data.items as { status: string }[]).map(({ status }) => status);
+    expect(statuses).toEqual(['bill_payment', 'new']);
+  });
 });
 
 describe('Transaction import: statement account and coverage', () => {
