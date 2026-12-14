@@ -185,6 +185,18 @@ describe('Card bill payments', () => {
     expect((await billOf(cardId, periodId)).payment).toMatchObject({ source: 'import' });
   });
 
+  // Em 22/10 o vencimento mais perto é 05/11, ainda aberto: a de 05/10 continua sendo a do pagamento.
+  it('marks a late payment on the checking statement with two cards', async () => {
+    const cardId = await createCard('Cartão Atraso Um');
+    await createCard('Cartão Atraso Dois');
+    const { periodId } = (await purchase(cardId, 77777)).body.data;
+
+    const billsPaid = await checkingPayment('late-1', '20261022', '777.77');
+
+    expect(billsPaid).toBe(1);
+    expect((await billOf(cardId, periodId)).payment).toMatchObject({ source: 'import' });
+  });
+
   // Fatura de 05/11 num cartão que fecha 25: aberta até 24/10.
   it('does not mark an open bill with nothing known about it', async () => {
     const cardId = await createCard('Cartão Sem Informado');

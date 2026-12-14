@@ -51,6 +51,21 @@ export function nearestDueDate(dueDay: number, date: Date): Date {
     );
 }
 
+/** Vencimento mais próximo da data entre as faturas já fechadas nela: a que um pagamento quita. */
+export function nearestClosedDueDate(
+  { closingDay, dueDay }: Pick<Account, 'closingDay' | 'dueDay'>,
+  date: Date
+): Date | null {
+  const { year, month } = spParts(date);
+  const closed = [-1, 0, 1]
+    .map((offset) => spMidnightOf(year, month + offset, dueDay!))
+    .filter((due) => isBillClosed(due, date, closingDay!, dueDay!));
+  const gap = (due: Date) => Math.abs(due.getTime() - date.getTime());
+  let nearest: Date | null = null;
+  for (const due of closed) if (!nearest || gap(due) < gap(nearest)) nearest = due;
+  return nearest;
+}
+
 /** Próximo vencimento a partir do dia (inclusive). */
 export function nextDueDate(dueDay: number, from: Date): Date {
   const { year, month } = spParts(from);

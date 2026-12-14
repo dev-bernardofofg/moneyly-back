@@ -1,5 +1,5 @@
 import type { Account } from '@infra/db/schema.types';
-import { isBillClosed, nearestDueDate } from '@modules/account/helpers/billing-date';
+import { nearestClosedDueDate } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import type { ImportedBillPayment } from '../transaction.types';
@@ -40,8 +40,8 @@ export const registerImportedBillPayments = async (
       dueDate = await settledDueDate(userId, card!, payment, installments);
     } else {
       for (const candidate of cards) {
-        const due = nearestDueDate(candidate.dueDay!, payment.date);
-        if (!isBillClosed(due, payment.date, candidate.closingDay!, candidate.dueDay!)) continue;
+        const due = nearestClosedDueDate(candidate, payment.date);
+        if (!due) continue;
         if ((await billTotal(userId, candidate, due, installments)) === payment.amount) {
           card = candidate;
           dueDate = due;
