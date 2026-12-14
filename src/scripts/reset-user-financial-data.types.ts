@@ -2,6 +2,7 @@ export interface ResetCounts {
   transactions: number;
   transfers: number;
   billPayments: number;
+  openBills: number;
   billPaymentOutflows: number;
   recurringTransactions: number;
   categories: number;

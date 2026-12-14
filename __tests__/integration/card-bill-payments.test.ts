@@ -3,6 +3,8 @@
  */
 
 import request from 'supertest';
+import { spMidnight } from '@core/helpers/dates';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { app } from '../../src/server';
 
 const ofx = (rows: Array<{ fitId: string; date: string; amount: string; memo: string }>) => `
@@ -31,6 +33,7 @@ describe('Card bill payments', () => {
   let token: string;
   let categoryId: string;
   let checkingId: string;
+  let userId: string;
   const auth = () => ({ Authorization: `Bearer ${token}` });
 
   const createCard = async (name: string) =>
@@ -56,6 +59,15 @@ describe('Card bill payments', () => {
         accountId,
       })
       .expect(201);
+
+  // Pagamento no extrato do cartão e no da conta corrente.
+  const cardPayment = (accountId: string, fitId: string, date: string, amount: string) =>
+    importBillPayments(accountId, ofx([{ fitId, date, amount, memo: 'PAGAMENTO ON LINE' }]));
+  const checkingPayment = (fitId: string, date: string, amount: string) =>
+    importBillPayments(
+      checkingId,
+      ofx([{ fitId, date, amount: `-${amount}`, memo: 'PAGAMENTO FATURA CARTAO' }])
+    );
 
   const billOf = async (accountId: string, periodId: string) => {
     const res = await request(app)
@@ -99,7 +111,9 @@ describe('Card bill payments', () => {
       .set(auth())
       .send({ name: `Bills ${Date.now()}` });
     categoryId = category.body.data.id;
-    checkingId = (await request(app).get('/accounts').set(auth())).body.data[0].id;
+    const [checking] = (await request(app).get('/accounts').set(auth())).body.data;
+    checkingId = checking.id;
+    userId = checking.userId;
   });
 
   it('marks a bill as paid and back to pending by hand', async () => {
@@ -169,6 +183,94 @@ describe('Card bill payments', () => {
 
     expect(billsPaid).toBe(1);
     expect((await billOf(cardId, periodId)).payment).toMatchObject({ source: 'import' });
+  });
+
+  // Em 22/10 o vencimento mais perto é 05/11, ainda aberto: a de 05/10 continua sendo a do pagamento.
+  it('marks a late payment on the checking statement with two cards', async () => {
+    const cardId = await createCard('Cartão Atraso Um');
+    await createCard('Cartão Atraso Dois');
+    const { periodId } = (await purchase(cardId, 77777)).body.data;
+
+    const billsPaid = await checkingPayment('late-1', '20261022', '777.77');
+
+    expect(billsPaid).toBe(1);
+    expect((await billOf(cardId, periodId)).payment).toMatchObject({ source: 'import' });
+  });
+
+  // Parcelas 2 e 3 da compra caem em 05/11 e 05/12: o total de 05/11 é só previsão.
+  it('does not mark a closed bill whose total is only projected installments', async () => {
+    const cardId = await createCard('Cartão Só Parcelas');
+    const line = (externalId: string, title: string, amount: number) => ({
+      externalId,
+      type: 'expense',
+      title,
+      amount,
+      date: spMidnight('2026-09-10').toISOString(),
+      categoryId,
+    });
+    await request(app)
+      .post('/transactions/import')
+      .set(auth())
+      .send({
+        accountId: cardId,
+        accountKey: 'nubank:fatura',
+        through: spMidnight('2026-10-05').toISOString(),
+        billDueDate: spMidnight('2026-10-05').toISOString(),
+        items: [
+          line('nubank-pdf:parcelada', 'Loja - Parcela 1/3', 10000),
+          line('nubank-pdf:mercado', 'Mercado', 5000),
+        ],
+      })
+      .expect(201);
+
+    // Em 28/10 a fatura de 05/11 já fechou, mas só se conhece a parcela prevista dela.
+    expect(await cardPayment(cardId, 'projected-1', '20261028', '100.00')).toBe(0);
+    // Valor da fatura de 05/10, que veio das linhas importadas.
+    expect(await cardPayment(cardId, 'imported-1', '20261028', '150.00')).toBe(1);
+  });
+
+  // Fatura de 05/11 num cartão que fecha 25: aberta até 24/10.
+  it('does not mark an open bill with nothing known about it', async () => {
+    const cardId = await createCard('Cartão Sem Informado');
+
+    expect(await cardPayment(cardId, 'open-1', '20261023', '30.00')).toBe(0);
+    expect(await cardPayment(cardId, 'closed-1', '20261026', '30.00')).toBe(1);
+  });
+
+  it('does not mark an open bill when the payment covers the informed amount', async () => {
+    const cardId = await createCard('Cartão Informado');
+    await cardOpenBillRepository.upsert({
+      userId,
+      accountId: cardId,
+      dueDate: spMidnight('2026-11-05'),
+      amount: 4000,
+      informedAt: spMidnight('2026-10-10'),
+    });
+
+    expect(await cardPayment(cardId, 'open-2', '20261023', '10.00')).toBe(0);
+    expect(await cardPayment(cardId, 'open-3', '20261023', '50.00')).toBe(0);
+    expect(await cardPayment(cardId, 'open-4', '20261023', '40.00')).toBe(0);
+    expect(await cardPayment(cardId, 'closed-4', '20261026', '40.00')).toBe(1);
+  });
+
+  it('does not mark an open bill by its amount on the checking statement', async () => {
+    const cardId = await createCard('Cartão Aberto Um');
+    await createCard('Cartão Aberto Dois');
+    await request(app)
+      .post('/transactions/create')
+      .set(auth())
+      .send({
+        type: 'expense',
+        title: 'Compra',
+        amount: 54321,
+        category: categoryId,
+        date: '2026-10-10',
+        accountId: cardId,
+      })
+      .expect(201);
+
+    expect(await checkingPayment('open-5', '20261023', '543.21')).toBe(0);
+    expect(await checkingPayment('closed-5', '20261026', '543.21')).toBe(1);
   });
 });
 

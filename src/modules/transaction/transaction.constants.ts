@@ -7,6 +7,18 @@ export const RECONCILE_MARGIN_MS = 3 * DAY_MS;
 export const TRANSFER_MATCH_WINDOW_MS = DAY_MS;
 export const BILL_PAYMENT_MAX_GAP_DAYS = 20;
 
+// Começo do externalId das linhas lidas de PDF. Extrato usa o mesmo: filtrar também pela conta.
+export const NUBANK_PDF_PREFIX = 'nubank-pdf:';
+export const INTER_PDF_PREFIX = 'inter-pdf:';
+export const BILL_LINE_PREFIXES = [NUBANK_PDF_PREFIX, INTER_PDF_PREFIX];
+
+// A 1ª parcela leva o resto da divisão: até 1 centavo por parcela ainda é a mesma compra.
+export const INSTALLMENT_TOLERANCE_CENTS = 1;
+
+// Marca de parcela no título: Nubank "Parcela 2/3"; Inter "(Parcela 03 de 04)", às vezes no meio do
+// título. Três dígitos no máximo: o título vem de arquivo, e cada número vira uma parcela projetada.
+export const INSTALLMENT_MARK = /\(?Parcela (\d{1,3})(?!\d)(?:\/| de )(\d{1,3})(?!\d)\)?/i;
+
 // Títulos que o extrato do Nubank ganha para os movimentos da caixinha (ver nubank-statement-parser).
 export const SAVINGS_DEPOSIT_TITLE = 'Dinheiro guardado';
 export const SAVINGS_WITHDRAW_TITLE = 'Dinheiro resgatado';

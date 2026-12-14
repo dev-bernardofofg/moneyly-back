@@ -78,6 +78,32 @@ export interface PendingBillLine {
   parts: string[];
 }
 
+export interface BillLine {
+  accountId: string;
+  title: string;
+  amount: number;
+  due: Date;
+  dueDay: number;
+  categoryId: string;
+  categoryName: string;
+}
+
+export interface BillRange {
+  first: number;
+  last: number;
+}
+
+// title sem a marca de parcela.
+export interface InstallmentLine extends BillLine {
+  number: number;
+  total: number;
+}
+
+export type ProjectedInstallment = Pick<
+  BillLine,
+  'accountId' | 'due' | 'amount' | 'categoryId' | 'categoryName'
+>;
+
 export interface NubankBillEntry {
   date: Date;
   title: string;

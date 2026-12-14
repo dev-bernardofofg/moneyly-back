@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   decimal,
   index,
   integer,
@@ -181,6 +182,28 @@ export const cardBillPayments = pgTable(
   },
   (table) => [
     uniqueIndex('card_bill_payments_account_due_unique').on(table.accountId, table.dueDate),
+  ]
+);
+
+// Quanto o usuário disse faltar pagar da fatura: uma linha por cartão e vencimento.
+export const cardOpenBills = pgTable(
+  'card_open_bills',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    dueDate: timestamp('due_date').notNull(),
+    amount: integer('amount').notNull(), // centavos
+    informedAt: timestamp('informed_at').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('card_open_bills_account_due_unique').on(table.accountId, table.dueDate),
+    check('card_open_bills_amount_check', sql`${table.amount} >= 0`),
   ]
 );
 

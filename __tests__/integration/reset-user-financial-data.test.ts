@@ -5,6 +5,7 @@ import {
   billPaymentOutflows,
   budgets,
   cardBillPayments,
+  cardOpenBills,
   categories,
   companies,
   financialPeriods,
@@ -146,6 +147,13 @@ async function seedUser(label: string) {
     dueDate: DATA_THROUGH,
     source: 'manual',
   });
+  await db.insert(cardOpenBills).values({
+    userId: user.id,
+    accountId: card.id,
+    dueDate: DATA_THROUGH,
+    amount: 80000,
+    informedAt: DATA_THROUGH,
+  });
   await db.insert(billPaymentOutflows).values({
     userId: user.id,
     accountId: checking.id,
@@ -186,22 +194,50 @@ async function seedUser(label: string) {
 }
 
 async function snapshot(userId: string) {
-  const [txs, trs, bills, outflows, overtime, accs, cats, cos, recurring, periods, buds, metas] =
-    await Promise.all([
-      db.select().from(transactions).where(eq(transactions.userId, userId)),
-      db.select().from(transfers).where(eq(transfers.userId, userId)),
-      db.select().from(cardBillPayments).where(eq(cardBillPayments.userId, userId)),
-      db.select().from(billPaymentOutflows).where(eq(billPaymentOutflows.userId, userId)),
-      db.select().from(overtimeRecords).where(eq(overtimeRecords.userId, userId)),
-      db.select().from(accounts).where(eq(accounts.userId, userId)),
-      db.select().from(categories).where(eq(categories.userId, userId)),
-      db.select().from(companies).where(eq(companies.userId, userId)),
-      db.select().from(recurringTransactions).where(eq(recurringTransactions.userId, userId)),
-      db.select().from(financialPeriods).where(eq(financialPeriods.userId, userId)),
-      db.select().from(budgets).where(eq(budgets.userId, userId)),
-      db.select().from(goals).where(eq(goals.userId, userId)),
-    ]);
-  return { txs, trs, bills, outflows, overtime, accs, cats, cos, recurring, periods, buds, metas };
+  const [
+    txs,
+    trs,
+    bills,
+    informed,
+    outflows,
+    overtime,
+    accs,
+    cats,
+    cos,
+    recurring,
+    periods,
+    buds,
+    metas,
+  ] = await Promise.all([
+    db.select().from(transactions).where(eq(transactions.userId, userId)),
+    db.select().from(transfers).where(eq(transfers.userId, userId)),
+    db.select().from(cardBillPayments).where(eq(cardBillPayments.userId, userId)),
+    db.select().from(cardOpenBills).where(eq(cardOpenBills.userId, userId)),
+    db.select().from(billPaymentOutflows).where(eq(billPaymentOutflows.userId, userId)),
+    db.select().from(overtimeRecords).where(eq(overtimeRecords.userId, userId)),
+    db.select().from(accounts).where(eq(accounts.userId, userId)),
+    db.select().from(categories).where(eq(categories.userId, userId)),
+    db.select().from(companies).where(eq(companies.userId, userId)),
+    db.select().from(recurringTransactions).where(eq(recurringTransactions.userId, userId)),
+    db.select().from(financialPeriods).where(eq(financialPeriods.userId, userId)),
+    db.select().from(budgets).where(eq(budgets.userId, userId)),
+    db.select().from(goals).where(eq(goals.userId, userId)),
+  ]);
+  return {
+    txs,
+    trs,
+    bills,
+    informed,
+    outflows,
+    overtime,
+    accs,
+    cats,
+    cos,
+    recurring,
+    periods,
+    buds,
+    metas,
+  };
 }
 
 describe('resetUserFinancialData', () => {
@@ -222,6 +258,7 @@ describe('resetUserFinancialData', () => {
       transactions: 2,
       transfers: 1,
       billPayments: 1,
+      openBills: 1,
       billPaymentOutflows: 1,
       recurringTransactions: 1,
       categories: 1,
@@ -241,6 +278,7 @@ describe('resetUserFinancialData', () => {
       transactions: 2,
       transfers: 1,
       billPayments: 1,
+      openBills: 1,
       billPaymentOutflows: 1,
       recurringTransactions: 1,
       categories: 1,
@@ -252,6 +290,7 @@ describe('resetUserFinancialData', () => {
     expect(after.txs).toHaveLength(0);
     expect(after.trs).toHaveLength(0);
     expect(after.bills).toHaveLength(0);
+    expect(after.informed).toHaveLength(0);
     expect(after.outflows).toHaveLength(0);
     expect(after.recurring).toHaveLength(0);
     expect(after.cats).toHaveLength(0);

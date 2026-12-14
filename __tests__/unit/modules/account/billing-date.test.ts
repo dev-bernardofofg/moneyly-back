@@ -3,6 +3,8 @@ import {
   billingDateFor,
   dueDateInPeriod,
   invoiceDueDate,
+  isBillClosed,
+  nearestClosedDueDate,
   nearestDueDate,
   nextDueDate,
 } from '@modules/account/helpers/billing-date';
@@ -59,5 +61,34 @@ describe('bill due dates', () => {
     expect(nextDueDate(21, spMidnight('2026-10-21'))).toEqual(spMidnight('2026-10-21'));
     expect(nextDueDate(5, spMidnight('2026-10-21'))).toEqual(spMidnight('2026-11-05'));
     expect(nextDueDate(31, spMidnight('2027-02-10'))).toEqual(spMidnight('2027-02-28'));
+  });
+});
+
+describe('isBillClosed', () => {
+  const due = spMidnight('2026-11-05');
+
+  it.each(['2026-10-23', '2026-10-24'])('keeps the bill open before closing, on %s', (date) => {
+    expect(isBillClosed(due, spMidnight(date), 25, 5)).toBe(false);
+  });
+
+  it.each(['2026-10-25', '2026-10-26'])('has the bill closed from closing day, on %s', (date) => {
+    expect(isBillClosed(due, spMidnight(date), 25, 5)).toBe(true);
+  });
+
+  it('has a previous bill closed before its due date', () => {
+    expect(isBillClosed(spMidnight('2026-10-05'), spMidnight('2026-10-04'), 25, 5)).toBe(true);
+  });
+});
+
+describe('nearestClosedDueDate', () => {
+  const card = { closingDay: 25, dueDay: 5 };
+
+  it('skips the nearer due date when its bill is still open', () => {
+    // Em 22/10 o vencimento de 05/11 está mais perto, mas só fecha em 25/10.
+    expect(nearestClosedDueDate(card, spMidnight('2026-10-22'))).toEqual(spMidnight('2026-10-05'));
+  });
+
+  it('takes the nearest among the closed bills', () => {
+    expect(nearestClosedDueDate(card, spMidnight('2026-10-28'))).toEqual(spMidnight('2026-11-05'));
   });
 });

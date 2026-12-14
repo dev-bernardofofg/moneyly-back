@@ -38,6 +38,7 @@ const zeroFreeBalance = {
   total: 0,
   components: { accountsBalance: 0, otherIncome: 0, recurringExpense: 0, cardBills: 0 },
   committedAfter: 0,
+  informedBills: null,
 };
 
 describe('GET /overview/forecast', () => {
@@ -240,6 +241,7 @@ describe('GET /overview/forecast', () => {
         total: 500000 + lastMonthHours,
       },
       committedAfter: 25000,
+      informedBills: null,
     });
   });
 

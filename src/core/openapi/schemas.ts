@@ -480,6 +480,11 @@ export const CardBillPaymentSchema = registry.register(
   })
 );
 
+export const CardOpenBillSchema = registry.register(
+  'CardOpenBill',
+  z.object({ dueDate: isoDate, amount: money, informedAt: isoDate })
+);
+
 export const CardBillsSchema = registry.register(
   'CardBills',
   z.object({
@@ -497,6 +502,10 @@ export const CardBillsSchema = registry.register(
         // Faturas a vencer e não pagas; null sem limite cadastrado.
         limit: z.object({ total: z.number(), used: z.number(), available: z.number() }).nullable(),
         total: z.number(),
+        // Parcelas previstas, já dentro de total e das categorias.
+        projected: money,
+        // Valor informado para este vencimento; total é o maior entre ele e as categorias.
+        informed: z.object({ amount: money, informedAt: isoDate }).nullable(),
         categories: z.array(
           z.object({ categoryId: z.string().uuid(), name: z.string(), amount: z.number() })
         ),
@@ -528,6 +537,8 @@ export const ForecastResponseSchema = registry.register(
         })
         .nullable(),
       committedAfter: money,
+      // Soma dos informados que superaram as compras e entraram em cardBills; null se nenhum.
+      informedBills: z.object({ amount: money, informedAt: isoDate }).nullable(),
     }),
   })
 );
@@ -570,6 +581,11 @@ export const AccountSchema = registry.register(
     yieldThrough: isoDate.nullable().optional(),
     // Só em GET /accounts: fresh até 7 dias após dataThrough; empty = nunca importou.
     freshness: z.enum(['fresh', 'stale', 'empty']).optional(),
+    // Só em GET /accounts: fatura aberta hoje; null quando não é cartão.
+    openBill: z
+      .object({ dueDate: isoDate, amount: money.nullable(), informedAt: isoDate.nullable() })
+      .nullable()
+      .optional(),
     isDefault: z.boolean(),
     isActive: z.boolean(),
     createdAt: isoDate,

@@ -155,6 +155,13 @@
       "when": 1797100000000,
       "tag": "0021_savings_cdi",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0022_card_open_bills",
+      "breakpoints": true
     }
   ]
 }

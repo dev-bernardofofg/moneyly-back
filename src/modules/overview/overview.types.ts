@@ -177,6 +177,45 @@ export interface NextPayment {
   total: number;
 }
 
+export interface BillAmount {
+  accountId: string;
+  due: Date;
+  amount: number;
+}
+
+export interface PredictedBillAmount extends BillAmount {
+  date: Date;
+  // Até onde o cartão já tem dinheiro real: cobrança de antes disso está no extrato.
+  covered: Date;
+}
+
+export interface InformedBill extends BillAmount {
+  informedAt: Date;
+}
+
+export interface AppliedInformedBills {
+  bills: BillAmount[];
+  informedUsed: InformedBill[];
+}
+
+export interface InformedBillsSummary {
+  amount: number;
+  informedAt: string;
+}
+
+export interface CardBillCategory {
+  categoryId: string;
+  name: string;
+  amount: number;
+}
+
+export interface CardBillAmounts {
+  total: number;
+  projected: number;
+  informed: InformedBillsSummary | null;
+  categories: CardBillCategory[];
+}
+
 export interface FreeBalance {
   total: number;
   until: string;
@@ -184,6 +223,7 @@ export interface FreeBalance {
   components: FreeBalanceInput;
   nextPayment: NextPayment | null;
   committedAfter: number;
+  informedBills: InformedBillsSummary | null;
 }
 
 export interface SalaryPayment {

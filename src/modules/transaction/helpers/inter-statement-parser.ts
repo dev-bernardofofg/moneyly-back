@@ -1,5 +1,6 @@
 import { spMidnight } from '@core/helpers/dates';
 import type { OfxStatement, OfxTransaction } from '../transaction.types';
+import { INTER_PDF_PREFIX } from '../transaction.constants';
 import { nextOccurrenceOrder } from './occurrence-order';
 import { earliestDate } from './ofx-parser';
 
@@ -73,7 +74,7 @@ export function parseInterStatement(text: string): OfxStatement | null {
     const key = `${date.toISOString().slice(0, 10)}:${type}:${amount}:${title.toLowerCase()}`;
     const order = nextOccurrenceOrder(occurrences, key);
     transactions.push({
-      externalId: `inter-pdf:${accountKey}:${key}:${order}`.slice(0, 200),
+      externalId: `${INTER_PDF_PREFIX}${accountKey}:${key}:${order}`.slice(0, 200),
       type,
       amount,
       date,

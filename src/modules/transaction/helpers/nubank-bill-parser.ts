@@ -5,6 +5,7 @@ import type {
   OfxTransaction,
   PendingNubankEntry,
 } from '../transaction.types';
+import { INSTALLMENT_MARK, NUBANK_PDF_PREFIX } from '../transaction.constants';
 import { nextOccurrenceOrder } from './occurrence-order';
 
 const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
@@ -19,7 +20,6 @@ const INLINE_AMOUNT = /^(.*?)\s*(?:^|\s)([−-])?R\$\s*([\d.]+,\d{2})$/;
 // Lançamento de várias linhas: o valor vem sozinho numa linha, depois das notas.
 const STANDALONE_AMOUNT = /^([−-])?R\$\s*([\d.]+,\d{2})$/;
 const CARD_MARK = /^•+ \d{4}\s*/;
-const INSTALLMENT = /Parcela \d+\/\d+/i;
 const PAYMENT = /^Pagamento em\b/i;
 
 const toCents = (value: string) => Number(value.replace(/\D/g, ''));
@@ -91,7 +91,7 @@ export function parseNubankBill(text: string): BillStatement | null {
   let purchases = 0;
   for (const entry of entries) {
     if (entry.amount === 0 || !entry.title) continue;
-    const isPurchase = entry.card || INSTALLMENT.test(entry.title);
+    const isPurchase = entry.card || INSTALLMENT_MARK.test(entry.title);
     const isPayment = !isPurchase && entry.negative && PAYMENT.test(entry.title);
     if (!isPurchase && !isPayment) continue;
     if (isPurchase) purchases += entry.negative ? -entry.amount : entry.amount;
@@ -100,7 +100,7 @@ export function parseNubankBill(text: string): BillStatement | null {
     const key = `${entry.date.toISOString().slice(0, 10)}:${entry.amount}:${entry.title}`;
     const order = nextOccurrenceOrder(occurrences, key);
     transactions.push({
-      externalId: `nubank-pdf:${accountKey}:${key}:${order}`.slice(0, 200),
+      externalId: `${NUBANK_PDF_PREFIX}${accountKey}:${key}:${order}`.slice(0, 200),
       type: entry.negative ? 'income' : 'expense',
       amount: entry.amount,
       date: entry.date,

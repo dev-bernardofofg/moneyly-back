@@ -9,12 +9,14 @@ import {
   billPaymentParamsSchema,
   createAccountSchema,
   markBillPaidSchema,
+  openBillSchema,
   updateAccountSchema,
 } from './schemas/account.schema';
 import {
   markBillPaidUseCase,
   unmarkBillPaidUseCase,
 } from './use-cases/card-bill-payment.use-cases';
+import { saveOpenBillUseCase } from './use-cases/card-open-bill.use-cases';
 import {
   createAccountUseCase,
   deleteAccountUseCase,
@@ -61,6 +63,19 @@ AccountRouter.delete(
     await deleteAccountUseCase(req.params.id!, req.user.id);
     return ResponseHandler.success(res, null, 'Conta removida');
   })
+);
+
+AccountRouter.put(
+  '/:id/open-bill',
+  validateParams(idParamSchema),
+  validateBody(openBillSchema),
+  asyncHandler<AuthRequest>(async (req, res) =>
+    ResponseHandler.success(
+      res,
+      await saveOpenBillUseCase(req.user.id, req.params.id!, req.body.amount),
+      'Fatura aberta informada'
+    )
+  )
 );
 
 AccountRouter.post(

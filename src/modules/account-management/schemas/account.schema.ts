@@ -87,6 +87,17 @@ const billDueDate = z
 
 export const markBillPaidSchema = z.object({ dueDate: billDueDate });
 
+export const openBillSchema = z.object({
+  amount: z
+    .number({
+      required_error: 'Informe o valor da fatura.',
+      invalid_type_error: 'O valor deve ser um número.',
+    })
+    .int('O valor deve ser em centavos (inteiro).')
+    .min(0, 'O valor não pode ser negativo.')
+    .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.'),
+});
+
 export const billPaymentParamsSchema = z.object({
   id: z.string().uuid('O ID deve ser um UUID válido.'),
   dueDate: billDueDate,
