@@ -183,7 +183,6 @@ export interface BillAmount {
   amount: number;
 }
 
-// Vencimento candidato a fatura aberta de um cartão.
 export interface OpenBillCandidate {
   due: Date;
   paid: boolean;
@@ -195,7 +194,6 @@ export interface PaidBillKey {
   dueDate: Date;
 }
 
-// `open`: a fatura que falta pagar em cada cartão. `period`: as que vencem no período pedido.
 export type CardBillsMode = 'open' | 'period';
 
 export interface LastPaidBill {

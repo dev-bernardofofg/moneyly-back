@@ -13,7 +13,7 @@ import { projectedInstallments } from '@modules/transaction/use-cases/projected-
 import { toCardBillAmounts, toPeriodBills } from '../helpers/card-bills';
 import { toMoney } from '../helpers/free-balance';
 import { applyInformedBills, toInformedBills } from '../helpers/informed-bills';
-import { openBillCandidates, pickOpenBill } from '../helpers/open-bill';
+import { openBillCandidates, pickOpenBill, previousDueOf } from '../helpers/open-bill';
 import type { BillAmount, CardBillsMode, LastPaidBill } from '../overview.types';
 
 /**
@@ -34,10 +34,13 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
   );
   const cardIds = cards.map((card) => card.id);
   const today = spMidnight(new Date());
+  // Um mês antes do período atual: a fatura anterior ainda pode estar sem pagar.
+  const currentStart = spParts(current.startDate);
+  const knownFrom = spMidnightOf(currentStart.year, currentStart.month - 1, currentStart.day);
   const [totals, payments, openPeriods, openBillRows, installments] = await Promise.all([
     transactionRepository.sumCardBillByAccountAndCategory(userId, period.id, cardIds),
     cardBillPaymentRepository.findByAccountIds(userId, cardIds),
-    transactionRepository.sumCardBillByPeriod(userId, cardIds, today),
+    transactionRepository.sumCardBillByPeriod(userId, cardIds, knownFrom),
     cardOpenBillRepository.findByUserId(userId),
     projectedInstallments(userId, cards),
   ]);
@@ -68,8 +71,7 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
 
   // Fatura anterior à mostrada, quando paga: é a que o usuário pode querer desmarcar.
   const lastPaidOf = async (card: Account, shownDue: Date): Promise<LastPaidBill | null> => {
-    const { year, month } = spParts(shownDue);
-    const previousDue = spMidnightOf(year, month - 1, card.dueDay!);
+    const previousDue = previousDueOf(card, shownDue);
     const payment = paymentOf(card.id, previousDue);
     if (!payment) return null;
     const total = await billTotal(userId, card, previousDue);
@@ -84,7 +86,9 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
     const periodDue = dueDateInPeriod(card.dueDay!, start, end);
     let dueDate = periodDue;
     if (mode === 'open' && periodDue) {
-      dueDate = pickOpenBill(openBillCandidates(card, periodDue, allBills, payments), today).due;
+      // Começa na fatura anterior à do período: sem pagamento e com valor, ainda é a devida.
+      const firstDue = previousDueOf(card, periodDue);
+      dueDate = pickOpenBill(openBillCandidates(card, firstDue, allBills, payments), today).due;
     }
     const isThisBill = ({ accountId, due }: BillAmount) =>
       accountId === card.id && due.getTime() === dueDate?.getTime();

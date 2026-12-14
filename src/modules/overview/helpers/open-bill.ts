@@ -4,7 +4,11 @@ import type { Account } from '@infra/db/schema.types';
 import { OPEN_BILL_LOOKAHEAD } from '../overview.constants';
 import type { BillAmount, OpenBillCandidate, PaidBillKey } from '../overview.types';
 
-// Vencimentos mensais do cartão a partir de `firstDue`, com o que se sabe de cada fatura.
+export const previousDueOf = (card: Pick<Account, 'dueDay'>, due: Date): Date => {
+  const { year, month } = spParts(due);
+  return spMidnightOf(year, month - 1, card.dueDay!);
+};
+
 export const openBillCandidates = (
   card: Pick<Account, 'id' | 'dueDay'>,
   firstDue: Date,

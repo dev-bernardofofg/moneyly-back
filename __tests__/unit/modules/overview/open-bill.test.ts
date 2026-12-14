@@ -1,5 +1,9 @@
 import { spMidnight } from '@core/helpers/dates';
-import { openBillCandidates, pickOpenBill } from '@modules/overview/helpers/open-bill';
+import {
+  openBillCandidates,
+  pickOpenBill,
+  previousDueOf,
+} from '@modules/overview/helpers/open-bill';
 
 const day = (value: string) => spMidnight(value);
 const candidate = (due: string, paid = false, total = 10000) => ({ due: day(due), paid, total });
@@ -80,5 +84,21 @@ describe('openBillCandidates', () => {
 
     expect(first).toEqual({ due: day('2027-01-31'), paid: false, total: 10000 });
     expect(second).toEqual({ due: day('2027-02-28'), paid: true, total: 0 });
+  });
+
+  it('goes back to the due day of the card after a month that cut it short', () => {
+    const list = openBillCandidates(card, day('2027-02-28'), [], []);
+
+    expect(list[1]!.due).toEqual(day('2027-03-31'));
+  });
+});
+
+describe('previousDueOf', () => {
+  it('returns the due date of the month before', () => {
+    expect(previousDueOf({ dueDay: 4 }, day('2027-01-04'))).toEqual(day('2026-12-04'));
+  });
+
+  it('uses the last day when the month before is too short for the due day', () => {
+    expect(previousDueOf({ dueDay: 31 }, day('2027-03-31'))).toEqual(day('2027-02-28'));
   });
 });

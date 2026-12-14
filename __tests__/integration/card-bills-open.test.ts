@@ -217,4 +217,54 @@ describe('Open card bills', () => {
     });
     expect(data.total).toBe(11000);
   });
+
+  describe('bill of the previous period', () => {
+    let auth: Auth;
+    let cardId: string;
+    let due: { current: Date; next: Date; previous: Date };
+
+    const unmarkPaid = (date: Date) =>
+      request(app)
+        .delete(`/accounts/${cardId}/bill-payment/${spDayString(date)}`)
+        .set(auth)
+        .expect(200);
+
+    beforeAll(async () => {
+      let userId: string;
+      ({ auth, userId } = await signUp('open-bills-previous'));
+      const categoryId = await createCategory(auth, 'Anterior');
+      cardId = await createCard(auth, 'Cartão Anterior');
+      due = await dueDates(auth, userId);
+      await addToBill(auth, cardId, due.previous, 5000, categoryId);
+      await markPaid(auth, cardId, due.previous);
+      await addToBill(auth, cardId, due.current, 10000, categoryId);
+    });
+
+    it('offers to undo the paid bill right before the one shown', async () => {
+      expect(await billOf(auth, cardId)).toMatchObject({
+        dueDate: due.current.toISOString(),
+        total: 10000,
+        lastPaid: { dueDate: due.previous.toISOString(), total: 5000 },
+      });
+    });
+
+    it('brings that bill back when its payment is undone', async () => {
+      await unmarkPaid(due.previous);
+
+      expect(await billOf(auth, cardId)).toMatchObject({
+        dueDate: due.previous.toISOString(),
+        total: 5000,
+        payment: null,
+      });
+    });
+
+    it('returns to the bill of the period once it is paid again', async () => {
+      await markPaid(auth, cardId, due.previous);
+
+      expect(await billOf(auth, cardId)).toMatchObject({
+        dueDate: due.current.toISOString(),
+        lastPaid: { dueDate: due.previous.toISOString() },
+      });
+    });
+  });
 });
