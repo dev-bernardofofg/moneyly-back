@@ -4,7 +4,7 @@ import { accountRepository } from '@modules/account/repositories/account.reposit
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import type { ImportedBillPayment } from '../transaction.types';
 import { settledDueDate } from '../helpers/settled-due-date';
-import { billTotal } from './bill-total.use-case';
+import { settleableBillTotal } from './bill-total.use-case';
 import { projectedInstallments } from './projected-installments.use-case';
 
 /**
@@ -42,7 +42,7 @@ export const registerImportedBillPayments = async (
       for (const candidate of cards) {
         const due = nearestClosedDueDate(candidate, payment.date);
         if (!due) continue;
-        if ((await billTotal(userId, candidate, due, installments)) === payment.amount) {
+        if ((await settleableBillTotal(userId, candidate, due, installments)) === payment.amount) {
           card = candidate;
           dueDate = due;
           break;

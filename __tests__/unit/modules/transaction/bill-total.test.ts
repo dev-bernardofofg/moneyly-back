@@ -3,7 +3,7 @@ import type { Account } from '@infra/db/schema.types';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
-import { billTotal } from '@modules/transaction/use-cases/bill-total.use-case';
+import { billTotal, settleableBillTotal } from '@modules/transaction/use-cases/bill-total.use-case';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
 
 jest.mock('@modules/account/repositories/card-open-bill.repository');
@@ -80,5 +80,31 @@ describe('billTotal', () => {
     ]);
 
     expect(await billTotal('u', card, due)).toBe(0);
+  });
+});
+
+describe('settleableBillTotal', () => {
+  it('has no total when only projected installments are known', async () => {
+    mockProjected([{ accountId: 'c', due, amount: 20000 }]);
+
+    expect(await settleableBillTotal('u', card, due)).toBeNull();
+  });
+
+  it('has a total when the purchases come from imported lines', async () => {
+    mockTransactions([{ total: 30000 }]);
+    mockProjected([{ accountId: 'c', due, amount: 20000 }]);
+
+    expect(await settleableBillTotal('u', card, due)).toBe(50000);
+  });
+
+  it('has a total when the amount is informed, even below the projected installments', async () => {
+    mockProjected([{ accountId: 'c', due, amount: 20000 }]);
+    mockOpenBills([{ accountId: 'c', dueDate: due, amount: 10000 }]);
+
+    expect(await settleableBillTotal('u', card, due)).toBe(20000);
+  });
+
+  it('keeps an empty bill at zero', async () => {
+    expect(await settleableBillTotal('u', card, due)).toBe(0);
   });
 });

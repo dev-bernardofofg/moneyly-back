@@ -1,7 +1,7 @@
 import { spMidnight } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
 import { settledDueDate } from '@modules/transaction/helpers/settled-due-date';
-import { billTotal } from '@modules/transaction/use-cases/bill-total.use-case';
+import { settleableBillTotal } from '@modules/transaction/use-cases/bill-total.use-case';
 
 jest.mock('@modules/transaction/use-cases/bill-total.use-case');
 
@@ -10,8 +10,8 @@ const card = { id: 'c', closingDay: 26, dueDay: 2 } as Account;
 const closedDue = spMidnight('2026-12-02');
 const openDue = spMidnight('2027-01-02');
 
-const mockTotals = (closed: number, open: number) =>
-  jest.mocked(billTotal).mockImplementation(async (_userId, _card, due) => {
+const mockTotals = (closed: number | null, open: number | null) =>
+  jest.mocked(settleableBillTotal).mockImplementation(async (_userId, _card, due) => {
     if (due.getTime() === closedDue.getTime()) return closed;
     if (due.getTime() === openDue.getTime()) return open;
     return 0;
@@ -46,5 +46,11 @@ describe('settledDueDate', () => {
     mockTotals(0, 3000);
 
     expect(await pay('2026-12-18', 3000)).toBeNull();
+  });
+
+  it('does not settle a closed bill whose total is only projected installments', async () => {
+    mockTotals(null, 3000);
+
+    expect(await pay('2026-12-18', 8500)).toBeNull();
   });
 });

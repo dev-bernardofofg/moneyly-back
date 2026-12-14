@@ -197,6 +197,38 @@ describe('Card bill payments', () => {
     expect((await billOf(cardId, periodId)).payment).toMatchObject({ source: 'import' });
   });
 
+  // Parcelas 2 e 3 da compra caem em 05/11 e 05/12: o total de 05/11 é só previsão.
+  it('does not mark a closed bill whose total is only projected installments', async () => {
+    const cardId = await createCard('Cartão Só Parcelas');
+    const line = (externalId: string, title: string, amount: number) => ({
+      externalId,
+      type: 'expense',
+      title,
+      amount,
+      date: spMidnight('2026-09-10').toISOString(),
+      categoryId,
+    });
+    await request(app)
+      .post('/transactions/import')
+      .set(auth())
+      .send({
+        accountId: cardId,
+        accountKey: 'nubank:fatura',
+        through: spMidnight('2026-10-05').toISOString(),
+        billDueDate: spMidnight('2026-10-05').toISOString(),
+        items: [
+          line('nubank-pdf:parcelada', 'Loja - Parcela 1/3', 10000),
+          line('nubank-pdf:mercado', 'Mercado', 5000),
+        ],
+      })
+      .expect(201);
+
+    // Em 28/10 a fatura de 05/11 já fechou, mas só se conhece a parcela prevista dela.
+    expect(await cardPayment(cardId, 'projected-1', '20261028', '100.00')).toBe(0);
+    // Valor da fatura de 05/10, que veio das linhas importadas.
+    expect(await cardPayment(cardId, 'imported-1', '20261028', '150.00')).toBe(1);
+  });
+
   // Fatura de 05/11 num cartão que fecha 25: aberta até 24/10.
   it('does not mark an open bill with nothing known about it', async () => {
     const cardId = await createCard('Cartão Sem Informado');
