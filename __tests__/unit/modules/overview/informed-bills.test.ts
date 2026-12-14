@@ -6,6 +6,7 @@ import {
 
 const due = spMidnight('2027-01-02');
 const day = (date: string) => spMidnight(date);
+const covered = day('2026-12-01');
 const informed = [{ accountId: 'c', due, amount: 80000, informedAt: day('2026-12-13') }];
 const total = (result: ReturnType<typeof applyInformedBills>) =>
   result.bills.reduce((sum, bill) => sum + bill.amount, 0);
@@ -31,17 +32,29 @@ describe('applyInformedBills', () => {
 
   it('adds only the recurrences dated after the inform day', () => {
     const predicted = [
-      { accountId: 'c', due, amount: 2000, date: day('2026-12-10') },
-      { accountId: 'c', due, amount: 1000, date: day('2026-12-13') },
-      { accountId: 'c', due, amount: 3000, date: day('2026-12-20') },
+      { accountId: 'c', due, amount: 2000, date: day('2026-12-10'), covered },
+      { accountId: 'c', due, amount: 1000, date: day('2026-12-13'), covered },
+      { accountId: 'c', due, amount: 3000, date: day('2026-12-20'), covered },
     ];
 
     expect(total(applyInformedBills([], predicted, informed))).toBe(83000);
   });
 
+  // O cartão pode ter extrato até depois do informe: a cobrança entre os dois dias ainda não entrou.
+  it('keeps a recurrence that the card coverage already passed only for an informed bill', () => {
+    const wider = day('2026-12-15');
+    const predicted = [
+      { accountId: 'c', due, amount: 2000, date: day('2026-12-10'), covered: wider },
+      { accountId: 'c', due, amount: 4000, date: day('2026-12-14'), covered: wider },
+      { accountId: 'x', due, amount: 70, date: day('2026-12-14'), covered: wider },
+    ];
+
+    expect(total(applyInformedBills([], predicted, informed))).toBe(84000);
+  });
+
   it('leaves a bill without an informed amount untouched', () => {
     const imported = [{ accountId: 'x', due, amount: 500 }];
-    const predicted = [{ accountId: 'x', due, amount: 70, date: day('2026-12-10') }];
+    const predicted = [{ accountId: 'x', due, amount: 70, date: day('2026-12-10'), covered }];
 
     expect(total(applyInformedBills(imported, predicted, informed))).toBe(80570);
   });

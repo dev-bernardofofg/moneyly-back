@@ -32,14 +32,25 @@ export const applyInformedBills = (
     return { accountId: row.accountId, due: row.due, amount };
   });
   const untouched = imported.filter((bill) => !informedByKey.has(billKey(bill)));
-  // Cobrança até o dia do informe já está no número do banco.
+  // Com informe vale o dia dele: cobrança até lá já está no número do banco, e a de depois entra
+  // mesmo antes da cobertura do cartão. Sem informe vale a cobertura.
   const added = predicted.filter((bill) => {
     const row = informedByKey.get(billKey(bill));
-    if (!row) return true;
+    if (!row) return bill.date.getTime() > bill.covered.getTime();
     return bill.date.getTime() > row.informedAt.getTime();
   });
 
   return { bills: [...replaced, ...untouched, ...added], informedUsed };
+};
+
+// Informe mais antigo de cada cartão: de onde a cobrança do cartão passa a contar.
+export const oldestInformedAt = (informed: InformedBill[]) => {
+  const oldest = new Map<string, Date>();
+  for (const { accountId, informedAt } of informed) {
+    const current = oldest.get(accountId);
+    if (!current || informedAt.getTime() < current.getTime()) oldest.set(accountId, informedAt);
+  }
+  return oldest;
 };
 
 export const summarizeInformedBills = (informed: InformedBill[]): InformedBillsSummary | null => {

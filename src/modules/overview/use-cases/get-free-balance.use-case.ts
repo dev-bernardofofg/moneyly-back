@@ -15,6 +15,7 @@ import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates'
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
 import {
   applyInformedBills,
+  oldestInformedAt,
   summarizeInformedBills,
   toInformedBills,
 } from '../helpers/informed-bills';
@@ -24,9 +25,10 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   await requireUser(userId);
 
   const today = spMidnight(new Date());
-  const [accounts, recurrences] = await Promise.all([
+  const [accounts, recurrences, openBillRows] = await Promise.all([
     listAccountsUseCase(userId),
     recurringTransactionRepository.findByUserId(userId),
+    cardOpenBillRepository.findByUserId(userId),
   ]);
 
   const salary = findSalary(recurrences, today);
@@ -37,6 +39,9 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const cardIds = cards.map((card) => card.id);
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const defaultAccount = accounts.find((account) => account.isDefault);
+
+  const informed = toInformedBills(openBillRows, cardIds);
+  const informedFloor = oldestInformedAt(informed);
 
   const predicted = recurrences.flatMap((rec) => {
     const account = (rec.accountId && accountById.get(rec.accountId)) || defaultAccount;
@@ -49,11 +54,23 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     }));
   });
 
-  const onCard = predicted.flatMap(({ type, amount, date, account }) =>
-    type === 'expense' && account?.type === 'credit_card'
-      ? [{ accountId: account.id, due: billingDateFor(account, date), amount, date }]
-      : []
-  );
+  // Cartão com informe conta a cobrança desde o dia do informe, mesmo antes da cobertura do cartão.
+  const onCard = recurrences.flatMap((rec) => {
+    const account = (rec.accountId && accountById.get(rec.accountId)) || defaultAccount;
+    if (rec.type !== 'expense' || account?.type !== 'credit_card') return [];
+
+    const covered = predictedAfter(account, today);
+    let from = covered;
+    const floor = informedFloor.get(account.id);
+    if (floor && floor.getTime() < covered.getTime()) from = floor;
+    return occurrencesBetween(rec, from, windowEnd).map((date) => ({
+      accountId: account.id,
+      due: billingDateFor(account, date),
+      amount: rec.amount,
+      date,
+      covered,
+    }));
+  });
   const otherIncome = sumAmounts(predicted.filter(({ type }) => type === 'income'));
   const recurringExpense = sumAmounts(
     predicted.filter(({ type, account }) => type === 'expense' && account?.type !== 'credit_card')
@@ -63,16 +80,14 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   // Fatura vencida depois da cobertura pode ser de período já encerrado.
   const periodsEndingFrom = coverage.getTime() < today.getTime() ? coverage : today;
 
-  const [openPeriods, payments, openBillRows, installments] = await Promise.all([
+  const [openPeriods, payments, installments] = await Promise.all([
     transactionRepository.sumCardBillByPeriod(userId, cardIds, periodsEndingFrom),
     cardBillPaymentRepository.findByAccountIds(userId, cardIds),
-    cardOpenBillRepository.findByUserId(userId),
     projectedInstallments(userId, cards),
   ]);
 
   // Parcela prevista é valor conhecido: entra antes do informado, para não somar por cima.
   const imported = [...toPeriodBills(openPeriods, cards), ...installments];
-  const informed = toInformedBills(openBillRows, cardIds);
 
   const isPaid = (accountId: string, due: Date) =>
     payments.some((row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime());

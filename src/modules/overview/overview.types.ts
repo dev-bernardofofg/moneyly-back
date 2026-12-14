@@ -185,6 +185,8 @@ export interface BillAmount {
 
 export interface PredictedBillAmount extends BillAmount {
   date: Date;
+  // Até onde o cartão já tem dinheiro real: cobrança de antes disso está no extrato.
+  covered: Date;
 }
 
 export interface InformedBill extends BillAmount {

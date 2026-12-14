@@ -4,7 +4,13 @@
 
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
-import { spDayString, spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
+import {
+  spDayString,
+  spMidnight,
+  spMidnightOf,
+  spMidnightPlusDays,
+  spParts,
+} from '@core/helpers/dates';
 import { db } from '@infra/db';
 import {
   cardOpenBills,
@@ -194,7 +200,7 @@ describe('Card open bill', () => {
   });
 
   describe('salary window and billing day changes', () => {
-    const purchase = (accountId: string, amount: number) =>
+    const purchase = (accountId: string, amount: number, date = today) =>
       request(app)
         .post('/transactions/create')
         .set(auth())
@@ -203,7 +209,7 @@ describe('Card open bill', () => {
           title: 'Compra',
           amount,
           category: categoryId,
-          date: spDayString(today),
+          date: spDayString(date),
           accountId,
         })
         .expect(201);
@@ -312,6 +318,52 @@ describe('Card open bill', () => {
       expect(await importPayment('partial', 30000)).toBe(0);
       expect(await openBillsTotal()).toBe(80000);
       expect(await importPayment('full', 80000)).toBe(1);
+    });
+
+    // Cartão nunca importado: sem o piso no dia do informe, a recorrência já cobrada fica de fora.
+    it('adds a card recurrence charged after the inform day but before today', async () => {
+      await addSalary(nextDay(dueDate));
+      const { year, month, day } = spParts(today);
+      const chargedAt = spMidnightPlusDays(year, month, day, -2);
+      const informedAt = spMidnightPlusDays(year, month, day, -4);
+      const recurrence = (accountId: string) =>
+        db.insert(recurringTransactions).values({
+          userId,
+          categoryId,
+          accountId,
+          title: 'Assinatura',
+          type: 'expense',
+          amount: 1500,
+          frequency: 'monthly',
+          dayOfMonth: spParts(chargedAt).day,
+          startDate: chargedAt,
+          // Já executada pelo cron: a próxima fica no mês seguinte e não conta parcela.
+          totalInstallments: 1,
+          executedInstallments: 1,
+          nextExecution: spMidnightOf(year, month + 1, spParts(chargedAt).day),
+        });
+      const informedCard = await createCard('Cartão Recorrência Informado');
+      const plainCard = await createCard('Cartão Recorrência Sem Informe');
+      await recurrence(informedCard);
+      await recurrence(plainCard);
+      await purchase(informedCard, 30000, chargedAt);
+      await db.insert(cardOpenBills).values({
+        userId,
+        accountId: informedCard,
+        dueDate: invoiceDueDate(chargedAt, CLOSING_DAY, DUE_DAY),
+        amount: 80000,
+        informedAt,
+      });
+
+      const freeBalance = await getFreeBalance();
+
+      // Informado (acima da compra importada de 30000) mais a recorrência de depois do informe.
+      // O cartão sem informe não recebe cobrança passada.
+      expect(freeBalance.components.cardBills + freeBalance.committedAfter).toBe(81500);
+      expect(freeBalance.informedBills).toEqual({
+        amount: 80000,
+        informedAt: informedAt.toISOString(),
+      });
     });
 
     it('commits without reporting an informed bill due after the salary', async () => {
