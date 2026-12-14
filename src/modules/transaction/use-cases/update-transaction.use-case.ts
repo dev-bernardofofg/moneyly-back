@@ -1,12 +1,16 @@
 import { parseTransactionDate } from '@core/helpers/dates';
-import { NotFoundError } from '@core/errors';
-import { billingDateFor } from '@modules/account/helpers/billing-date';
+import { BadRequestError, NotFoundError } from '@core/errors';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
+import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { periodDateFor } from '../helpers/period-date';
 import { transactionRepository } from '../repositories/transaction.repository';
-import type { UpdateTransactionData } from '../transaction.types';
-import { validateCategoryExistsForUser } from '../validations/transaction.validation';
+import type { SalaryRecurrenceDay, UpdateTransactionData } from '../transaction.types';
+import {
+  validateCategoryExistsForUser,
+  validateIncomeRecurrence,
+} from '../validations/transaction.validation';
 
 export const updateTransactionUseCase = async (
   id: string,
@@ -17,11 +21,27 @@ export const updateTransactionUseCase = async (
     await validateCategoryExistsForUser(updateData.categoryId, userId);
   }
 
-  // Data e conta definem juntas o período (cartão usa o vencimento da fatura): mudar
-  // qualquer uma recalcula com o valor atual da outra.
-  if (updateData.date || updateData.accountId) {
+  // Data, conta e vínculo de salário definem juntos o período (cartão usa o vencimento da fatura;
+  // salário, a ocorrência que ele paga): mudar qualquer um recalcula com o valor atual dos outros.
+  const linkChanged = updateData.recurringTransactionId !== undefined;
+  if (updateData.date || updateData.accountId || linkChanged) {
     const existing = await transactionRepository.findByIdAndUserId(id, userId);
     if (!existing) throw new NotFoundError('Transação não encontrada');
+
+    let type = existing.type;
+    if (updateData.type) type = updateData.type;
+    let salary: SalaryRecurrenceDay | null = null;
+    if (updateData.recurringTransactionId) {
+      if (type !== 'income') throw new BadRequestError('Só uma entrada pode ser o salário');
+      salary = await validateIncomeRecurrence(updateData.recurringTransactionId, userId);
+    }
+    // Vínculo que já existia: recorrência apagada depois não pode travar a edição.
+    if (!linkChanged && existing.recurringTransactionId) {
+      salary = await recurringTransactionRepository.findById(
+        existing.recurringTransactionId,
+        userId
+      );
+    }
 
     // Conta atual pode estar desativada: editar só a data não pode falhar por isso.
     const account = updateData.accountId
@@ -35,7 +55,7 @@ export const updateTransactionUseCase = async (
     updateData.date = date;
     updateData.periodId = await financialPeriodService.findOrCreatePeriodForDate(
       userId,
-      billingDateFor(account, date)
+      periodDateFor(account, date, salary)
     );
   }
 

@@ -1,0 +1,194 @@
+/**
+ * Integration tests for a salary counted in the period of the occurrence it pays
+ */
+
+import { eq } from 'drizzle-orm';
+import request from 'supertest';
+import { db } from '@infra/db';
+import { financialPeriods, transactions } from '@infra/db/schema';
+import { spDayString } from '@core/helpers/dates';
+import { app } from '../../src/server';
+
+type Auth = { Authorization: string };
+
+// Período de 5 a 5 e salário no dia 6: o Pix do dia 4 cai antes da virada.
+const PAID_ON = '2026-10-04T03:00:00.000Z';
+const OWN_PERIOD = '2026-09-05';
+const SALARY_PERIOD = '2026-10-05';
+
+describe('Salary period', () => {
+  let auth: Auth;
+  let userId: string;
+  let categoryId: string;
+  let checkingId: string;
+  let salaryId: string;
+  let sequence = 0;
+
+  const signUp = async (name: string) => {
+    const res = await request(app)
+      .post('/auth/sign-up')
+      .send({ name, email: `${name}${Date.now()}@test.com`, password: 'password123' });
+    return { Authorization: `Bearer ${res.body.data.accessToken as string}` };
+  };
+
+  const createRecurrence = async (owner: Auth, type: 'income' | 'expense', category: string) =>
+    (
+      await request(app)
+        .post('/recurring-transactions')
+        .set(owner)
+        .send({
+          type,
+          title: type === 'income' ? 'Salário' : 'Aluguel',
+          amount: 600000,
+          categoryId: category,
+          frequency: 'monthly',
+          dayOfMonth: 6,
+          startDate: '2026-11-16T03:00:00.000Z',
+        })
+        .expect(201)
+    ).body.data.id as string;
+
+  const importIncome = async (recurringTransactionId?: string, type = 'income') => {
+    sequence++;
+    const externalId = `0001:salary:${sequence}`;
+    const res = await request(app)
+      .post('/transactions/import')
+      .set(auth)
+      .send({
+        accountId: checkingId,
+        accountKey: '0001:salary',
+        through: PAID_ON,
+        items: [
+          {
+            externalId,
+            type,
+            title: `Pix ${sequence}`,
+            amount: 944000,
+            date: PAID_ON,
+            categoryId,
+            recurringTransactionId,
+          },
+        ],
+      });
+    return { res, externalId };
+  };
+
+  const stored = async (externalId: string) => {
+    const [row] = await db
+      .select({
+        id: transactions.id,
+        date: transactions.date,
+        recurringTransactionId: transactions.recurringTransactionId,
+        periodStart: financialPeriods.startDate,
+      })
+      .from(transactions)
+      .innerJoin(financialPeriods, eq(transactions.periodId, financialPeriods.id))
+      .where(eq(transactions.externalId, externalId));
+    return { ...row!, periodStart: spDayString(row!.periodStart) };
+  };
+
+  const update = (id: string, body: object) =>
+    request(app).put(`/transactions/${id}`).set(auth).send(body);
+
+  beforeAll(async () => {
+    auth = await signUp('salary-period');
+    await request(app)
+      .put('/user/financial-period')
+      .set(auth)
+      .send({ financialDayStart: 5, financialDayEnd: 5 })
+      .expect(200);
+    const [checking] = (await request(app).get('/accounts').set(auth)).body.data;
+    checkingId = checking.id;
+    userId = checking.userId;
+    const category = await request(app)
+      .post('/categories/create')
+      .set(auth)
+      .send({ name: `Renda ${Date.now()}` });
+    categoryId = category.body.data.id;
+    salaryId = await createRecurrence(auth, 'income', categoryId);
+  });
+
+  it('keeps an income with no link in the period of its own date', async () => {
+    const { res, externalId } = await importIncome();
+
+    expect(res.status).toBe(201);
+    expect(await stored(externalId)).toMatchObject({
+      periodStart: OWN_PERIOD,
+      recurringTransactionId: null,
+    });
+  });
+
+  it('counts an imported salary in the period of the occurrence it pays', async () => {
+    const { res, externalId } = await importIncome(salaryId);
+
+    expect(res.status).toBe(201);
+    const row = await stored(externalId);
+    expect(row).toMatchObject({ periodStart: SALARY_PERIOD, recurringTransactionId: salaryId });
+    expect(row.date.toISOString()).toBe(PAID_ON);
+  });
+
+  it('moves an income when it is marked as the salary and back when unmarked', async () => {
+    const { externalId } = await importIncome();
+    const { id } = await stored(externalId);
+
+    await update(id, { recurringTransactionId: salaryId }).expect(200);
+    expect(await stored(externalId)).toMatchObject({ periodStart: SALARY_PERIOD });
+
+    await update(id, { recurringTransactionId: null }).expect(200);
+    expect(await stored(externalId)).toMatchObject({
+      periodStart: OWN_PERIOD,
+      recurringTransactionId: null,
+    });
+  });
+
+  it('keeps the salary in its period when something else is edited', async () => {
+    const { externalId } = await importIncome(salaryId);
+    const { id } = await stored(externalId);
+
+    await update(id, { title: 'Salário de outubro' }).expect(200);
+    await update(id, { date: '2026-10-03T03:00:00.000Z' }).expect(200);
+
+    expect(await stored(externalId)).toMatchObject({
+      periodStart: SALARY_PERIOD,
+      recurringTransactionId: salaryId,
+    });
+  });
+
+  it('follows the own date when the salary is too far from any occurrence', async () => {
+    const { externalId } = await importIncome(salaryId);
+    const { id } = await stored(externalId);
+
+    await update(id, { date: '2026-09-20T03:00:00.000Z' }).expect(200);
+
+    expect(await stored(externalId)).toMatchObject({ periodStart: OWN_PERIOD });
+  });
+
+  it('refuses a link that is not an income recurrence of the user', async () => {
+    const expenseId = await createRecurrence(auth, 'expense', categoryId);
+    const stranger = await signUp('salary-stranger');
+    const strangerCategory = await request(app)
+      .post('/categories/create')
+      .set(stranger)
+      .send({ name: `Renda ${Date.now()}` });
+    const foreignId = await createRecurrence(stranger, 'income', strangerCategory.body.data.id);
+    const unknownId = '11111111-1111-4111-8111-111111111111';
+    const before = (await db.select().from(transactions).where(eq(transactions.userId, userId)))
+      .length;
+
+    for (const id of [expenseId, foreignId, unknownId]) {
+      expect((await importIncome(id)).res.status).toBe(400);
+    }
+
+    const after = (await db.select().from(transactions).where(eq(transactions.userId, userId)))
+      .length;
+    expect(after).toBe(before);
+  });
+
+  it('refuses to mark an expense as the salary', async () => {
+    expect((await importIncome(salaryId, 'expense')).res.status).toBe(400);
+
+    const { externalId } = await importIncome(undefined, 'expense');
+    const { id } = await stored(externalId);
+    await update(id, { recurringTransactionId: salaryId }).expect(400);
+  });
+});

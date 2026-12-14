@@ -7,7 +7,7 @@ import { assertAccountType, findStatementAccount } from '../helpers/statement-ac
 import { BadRequestError } from '@core/errors';
 import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
-import { billingDateFor, nearestDueDate } from '@modules/account/helpers/billing-date';
+import { nearestDueDate } from '@modules/account/helpers/billing-date';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
@@ -23,6 +23,7 @@ import { parseInterStatement } from '../helpers/inter-statement-parser';
 import { parseNubankBill } from '../helpers/nubank-bill-parser';
 import { parseNubankStatement } from '../helpers/nubank-statement-parser';
 import { decodeOfxFile, parseOfx } from '../helpers/ofx-parser';
+import { periodDateFor } from '../helpers/period-date';
 import { reconcile } from '../helpers/reconcile';
 import { savingsDirectionOf } from '../helpers/savings-move';
 import { extractPdfText, isPdf } from '../helpers/pdf-text';
@@ -35,9 +36,13 @@ import type {
   ImportItemStatus,
   OfxStatement,
   OfxTransaction,
+  SalaryRecurrenceDay,
   TransferMatch,
 } from '../transaction.types';
-import { validateCategoryExistsForUser } from '../validations/transaction.validation';
+import {
+  validateCategoryExistsForUser,
+  validateIncomeRecurrence,
+} from '../validations/transaction.validation';
 
 export const previewTransactionImportUseCase = async (
   userId: string,
@@ -237,15 +242,33 @@ export const confirmTransactionImportUseCase = async (
   const categoryIds = [...new Set(transactionItems.map((item) => item.categoryId!))];
   for (const categoryId of categoryIds) await validateCategoryExistsForUser(categoryId, userId);
 
+  // Entrada marcada como salário: conta no período da ocorrência que ela paga.
+  const salaryById = new Map<string, SalaryRecurrenceDay>();
+  for (const item of transactionItems) {
+    if (!item.recurringTransactionId || salaryById.has(item.recurringTransactionId)) continue;
+    const recurrence = await validateIncomeRecurrence(item.recurringTransactionId, userId);
+    salaryById.set(item.recurringTransactionId, recurrence);
+  }
+  const isWrongSalary = transactionItems.some(
+    (item) => item.recurringTransactionId && item.type !== 'income'
+  );
+  if (isWrongSalary) throw new BadRequestError('Só uma entrada pode ser o salário');
+
   // Um período por dia de cobrança, não por linha: extratos têm dezenas de lançamentos no
   // mesmo dia (e numa fatura todas as compras vencem no mesmo dia).
   const periodByDay = new Map<string, string>();
   const rows = [];
   for (const item of transactionItems) {
+    let salary: SalaryRecurrenceDay | null = null;
+    let recurringTransactionId: string | null = null;
+    if (item.recurringTransactionId) {
+      recurringTransactionId = item.recurringTransactionId;
+      salary = salaryById.get(recurringTransactionId)!;
+    }
     const billingDate =
       billDueDate && account.type === 'credit_card'
         ? billDueDate
-        : billingDateFor(account, item.date);
+        : periodDateFor(account, item.date, salary);
     const day = spDayString(billingDate);
     let periodId = periodByDay.get(day);
     if (!periodId) {
@@ -261,7 +284,7 @@ export const confirmTransactionImportUseCase = async (
       description: null,
       date: item.date,
       periodId,
-      recurringTransactionId: null,
+      recurringTransactionId,
       externalId: item.externalId,
       accountId: account.id,
     });

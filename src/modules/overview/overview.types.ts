@@ -1,6 +1,11 @@
 import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth/auth.types';
-import type { CardBillPayment, Category } from '@infra/db/schema.types';
+import type {
+  CardBillPayment,
+  Category,
+  RecurringTransaction,
+  Transaction,
+} from '@infra/db/schema.types';
 import type { AccountFreshness } from '@modules/account/account.types';
 import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
@@ -381,3 +386,10 @@ export interface PeriodOccurrence {
   date: string;
   categoryId: string;
 }
+
+export type LinkedTransaction = Pick<Transaction, 'recurringTransactionId' | 'date'>;
+
+export type OccurrenceRecurrence = Pick<
+  RecurringTransaction,
+  'id' | 'dayOfMonth' | 'nextExecution'
+>;

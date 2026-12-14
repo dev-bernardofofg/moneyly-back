@@ -51,4 +51,11 @@ export const transactionSchema = z.object({
     ),
 });
 
-export const transactionUpdateSchema = transactionSchema.partial();
+export const transactionUpdateSchema = transactionSchema.partial().extend({
+  // Recorrência de salário que esta entrada paga; null desfaz o vínculo.
+  recurringTransactionId: z
+    .string()
+    .uuid('O ID da recorrência deve ser um UUID válido.')
+    .nullable()
+    .optional(),
+});

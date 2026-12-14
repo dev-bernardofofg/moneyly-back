@@ -1,11 +1,12 @@
 import { parseTransactionDate } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
-import { billingDateFor } from '@modules/account/helpers/billing-date';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { notifyTransactionCreated } from '@modules/notification';
+import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { periodDateFor } from '../helpers/period-date';
 import { transactionRepository } from '../repositories/transaction.repository';
-import type { ITransaction } from '../transaction.types';
+import type { ITransaction, SalaryRecurrenceDay } from '../transaction.types';
 import { validateCategoryExistsForUser } from '../validations/transaction.validation';
 
 export const createTransactionUseCase = async (userId: string, transaction: ITransaction) => {
@@ -16,15 +17,18 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
 
   const account = await resolveAccount(userId, transaction.accountId);
   // Cartão: o período é o do vencimento da fatura, não o da compra.
-  const periodId = await financialPeriodService.findOrCreatePeriodForDate(
-    userId,
-    billingDateFor(account, transactionDate)
-  );
-
   let recurringTransactionId: string | null = null;
+  let salary: SalaryRecurrenceDay | null = null;
   if (transaction.recurringTransactionId != null) {
     recurringTransactionId = transaction.recurringTransactionId;
+    if (transaction.type === 'income') {
+      salary = await recurringTransactionRepository.findById(recurringTransactionId, userId);
+    }
   }
+  const periodId = await financialPeriodService.findOrCreatePeriodForDate(
+    userId,
+    periodDateFor(account, transactionDate, salary)
+  );
 
   const newTransaction = await transactionRepository.create({
     userId,
