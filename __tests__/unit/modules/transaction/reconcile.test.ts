@@ -68,4 +68,14 @@ describe('reconcile', () => {
     expect([...matches.values()].filter((match) => match.transactionId === 't1')).toHaveLength(1);
     expect(matches.get('c')).toEqual({ kind: 'imported', transactionId: 'ofx' });
   });
+
+  it('does not take a different amount for an imported line that is linked to a recurrence', () => {
+    // Salário importado e ligado à recorrência: o valor é real, não estimativa.
+    const salary = candidate('salary', 10400, '2026-09-01', {
+      recurringTransactionId: 'r',
+      externalId: 'file:1',
+    });
+
+    expect(reconcile([row('other', 10000, '2026-09-01')], [salary]).size).toBe(0);
+  });
 });

@@ -3,6 +3,7 @@ import { BadRequestError, NotFoundError } from '@core/errors';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
+import { isMonthlyIncome } from '@modules/recurring-transaction/helpers/salary-occurrence';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { periodDateFor } from '../helpers/period-date';
 import { transactionRepository } from '../repositories/transaction.repository';
@@ -24,23 +25,27 @@ export const updateTransactionUseCase = async (
   // Data, conta e vínculo de salário definem juntos o período (cartão usa o vencimento da fatura;
   // salário, a ocorrência que ele paga): mudar qualquer um recalcula com o valor atual dos outros.
   const linkChanged = updateData.recurringTransactionId !== undefined;
-  if (updateData.date || updateData.accountId || linkChanged) {
+  if (updateData.date || updateData.accountId || updateData.type || linkChanged) {
     const existing = await transactionRepository.findByIdAndUserId(id, userId);
     if (!existing) throw new NotFoundError('Transação não encontrada');
 
     let type = existing.type;
     if (updateData.type) type = updateData.type;
+    let link = existing.recurringTransactionId;
+    if (updateData.recurringTransactionId !== undefined) link = updateData.recurringTransactionId;
+
     let salary: SalaryRecurrenceDay | null = null;
     if (updateData.recurringTransactionId) {
       if (type !== 'income') throw new BadRequestError('Só uma entrada pode ser o salário');
       salary = await validateIncomeRecurrence(updateData.recurringTransactionId, userId);
-    }
-    // Vínculo que já existia: recorrência apagada depois não pode travar a edição.
-    if (!linkChanged && existing.recurringTransactionId) {
-      salary = await recurringTransactionRepository.findById(
-        existing.recurringTransactionId,
-        userId
-      );
+    } else if (link && type !== 'income' && existing.type === 'income') {
+      // Salário que virou despesa: o vínculo não vale mais, e a projeção voltaria a esperar por ele.
+      updateData.recurringTransactionId = null;
+      link = null;
+    } else if (link && type === 'income') {
+      // Vínculo que já existia: recorrência apagada ou que não é salário não muda o período.
+      const recurrence = await recurringTransactionRepository.findById(link, userId);
+      if (recurrence && isMonthlyIncome(recurrence)) salary = recurrence;
     }
 
     // Conta atual pode estar desativada: editar só a data não pode falhar por isso.
@@ -53,10 +58,18 @@ export const updateTransactionUseCase = async (
 
     updateData.accountId = account.id;
     updateData.date = date;
-    updateData.periodId = await financialPeriodService.findOrCreatePeriodForDate(
-      userId,
-      periodDateFor(account, date, salary)
-    );
+    // O formulário sempre manda a data: sem mudança real o período gravado fica, senão um salário
+    // cuja recorrência foi apagada voltaria ao período da própria data.
+    const moved =
+      date.getTime() !== existing.date.getTime() ||
+      account.id !== existing.accountId ||
+      link !== existing.recurringTransactionId;
+    if (moved) {
+      updateData.periodId = await financialPeriodService.findOrCreatePeriodForDate(
+        userId,
+        periodDateFor(account, date, salary)
+      );
+    }
   }
 
   const transaction = await transactionRepository.update(id, userId, updateData);

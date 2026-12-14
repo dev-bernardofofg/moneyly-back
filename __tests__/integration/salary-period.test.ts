@@ -192,6 +192,115 @@ describe('Salary period', () => {
     await update(id, { recurringTransactionId: salaryId }).expect(400);
   });
 
+  it('clears the link of a salary that is turned into an expense', async () => {
+    const { externalId } = await importIncome(salaryId);
+    const { id } = await stored(externalId);
+
+    await update(id, { type: 'expense' }).expect(200);
+
+    expect(await stored(externalId)).toMatchObject({
+      periodStart: OWN_PERIOD,
+      recurringTransactionId: null,
+    });
+  });
+
+  it('keeps the period of a salary whose recurrence was removed when nothing changes', async () => {
+    const bonusId = await createRecurrence(auth, 'income', categoryId);
+    const { externalId } = await importIncome(bonusId);
+    const { id } = await stored(externalId);
+    await request(app).delete(`/recurring-transactions/${bonusId}`).set(auth).expect(200);
+
+    await update(id, { title: 'Bônus', date: PAID_ON }).expect(200);
+
+    expect(await stored(externalId)).toMatchObject({ periodStart: SALARY_PERIOD });
+  });
+
+  it('refuses a link to a recurrence that is not monthly', async () => {
+    const weekly = await request(app)
+      .post('/recurring-transactions')
+      .set(auth)
+      .send({
+        type: 'income',
+        title: 'Freela',
+        amount: 100000,
+        categoryId,
+        frequency: 'weekly',
+        dayOfWeek: 1,
+        startDate: '2026-11-16T03:00:00.000Z',
+      })
+      .expect(201);
+
+    expect((await importIncome(weekly.body.data.id)).res.status).toBe(400);
+  });
+
+  it('refuses a salary on an account that is not a checking account', async () => {
+    const card = await request(app)
+      .post('/accounts')
+      .set(auth)
+      .send({ type: 'credit_card', name: 'Cartão Salário', closingDay: 25, dueDay: 5 })
+      .expect(201);
+
+    const res = await request(app)
+      .post('/transactions/import')
+      .set(auth)
+      .send({
+        accountId: card.body.data.id,
+        accountKey: '0001:salary-card',
+        through: PAID_ON,
+        items: [
+          {
+            externalId: '0001:salary-card:1',
+            type: 'income',
+            title: 'Estorno',
+            amount: 944000,
+            date: PAID_ON,
+            categoryId,
+            recurringTransactionId: salaryId,
+          },
+        ],
+      });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('does not give the suggestion to a line that will not become a transaction', async () => {
+    await request(app)
+      .post('/transactions/create')
+      .set(auth)
+      .send({
+        type: 'income',
+        title: 'Venda do carro',
+        amount: 1200000,
+        category: categoryId,
+        accountId: checkingId,
+        date: '2026-07-04',
+      })
+      .expect(201);
+    const line = (fitId: string, amount: string, memo: string) =>
+      `<STMTTRN>\n<TRNTYPE>OTHER\n<DTPOSTED>20260704\n<TRNAMT>${amount}\n<FITID>${fitId}\n<MEMO>${memo}`;
+    const ofx = `
+OFXHEADER:100
+DATA:OFXSGML
+<OFX>
+<BANKACCTFROM><BANKID>0001<ACCTID>salary-duplicate</BANKACCTFROM>
+<BANKTRANLIST>
+${line('d1', '12000.00', 'Venda do carro')}
+${line('d2', '9440.00', 'Pix recebido')}
+</BANKTRANLIST>
+</OFX>`;
+
+    const res = await request(app)
+      .post('/transactions/import/preview')
+      .set(auth)
+      .send({ file: Buffer.from(ofx, 'utf8').toString('base64url'), accountId: checkingId })
+      .expect(200);
+
+    expect(res.body.data.items).toMatchObject([
+      { amount: 1200000, status: 'possible_duplicate', salaryOf: null, salarySuggested: false },
+      { amount: 944000, status: 'new', salarySuggested: true },
+    ]);
+  });
+
   it('suggests the salary among the incomes of a statement', async () => {
     const line = (fitId: string, amount: string) =>
       `<STMTTRN>\n<TRNTYPE>OTHER\n<DTPOSTED>20260804\n<TRNAMT>${amount}\n<FITID>${fitId}\n<MEMO>Pix recebido`;

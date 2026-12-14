@@ -391,5 +391,5 @@ export type LinkedTransaction = Pick<Transaction, 'recurringTransactionId' | 'da
 
 export type OccurrenceRecurrence = Pick<
   RecurringTransaction,
-  'id' | 'dayOfMonth' | 'nextExecution'
+  'id' | 'dayOfMonth' | 'nextExecution' | 'frequency'
 >;

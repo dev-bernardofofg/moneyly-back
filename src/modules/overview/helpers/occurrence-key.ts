@@ -17,7 +17,10 @@ export const materializedOccurrenceKeys = (
     if (!recurringTransactionId) continue;
     const recurrence = byId.get(recurringTransactionId);
     let occurrence: Date | null = null;
-    if (recurrence) occurrence = salaryOccurrenceNear(recurrence, date);
+    // Só recorrência mensal tem "dia do mês"; nas outras vale a data do lançamento.
+    if (recurrence && recurrence.frequency === 'monthly') {
+      occurrence = salaryOccurrenceNear(recurrence, date);
+    }
     keys.add(getOccurrenceKey(recurringTransactionId, occurrence || date));
   }
   return keys;

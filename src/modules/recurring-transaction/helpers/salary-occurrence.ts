@@ -2,9 +2,12 @@ import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { SALARY_MATCH_DAYS } from '../recurring-transaction.constants';
 import type { RecurrenceSchedule, SalaryCandidate } from '../recurring-transaction.types';
 
+export const isMonthlyIncome = ({ type, frequency }: Pick<SalaryCandidate, 'type' | 'frequency'>) =>
+  type === 'income' && frequency === 'monthly';
+
 export const salaryCandidates = <T extends SalaryCandidate>(recurrences: T[]): T[] =>
   recurrences
-    .filter((rec) => rec.isActive && rec.type === 'income' && rec.frequency === 'monthly')
+    .filter((rec) => rec.isActive && isMonthlyIncome(rec))
     .sort((a, b) => Number(b.amount) - Number(a.amount));
 
 export const pickSalaryRecurrence = <T extends SalaryCandidate>(recurrences: T[]): T | null => {

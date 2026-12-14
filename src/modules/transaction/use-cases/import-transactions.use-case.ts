@@ -177,7 +177,23 @@ export const previewTransactionImportUseCase = async (
     )
   );
   const suggester = buildImportCategorySuggester(history, categories);
-  const salaryOfRows = await salaryOfPendingRows(userId, account, pendingRows);
+
+  const statusOf = (transaction: OfxTransaction): ImportItemStatus => {
+    const match = matches.get(transaction.externalId);
+    if (importedIds.has(transaction.externalId) || match?.kind === 'imported') return 'imported';
+    if (isBillMovement(transaction)) return 'bill_payment';
+    if (isSavingsMove(transaction)) return 'savings';
+    if (transferMatches.has(transaction.externalId)) return 'transfer';
+    if (match?.kind === 'existing') return 'possible_duplicate';
+    return 'new';
+  };
+  // Só linha que vira transação nova concorre a salário: uma transferência ou duplicata maior
+  // levaria a sugestão e sairia da lista, deixando o salário de verdade sem marca.
+  const salaryOfRows = await salaryOfPendingRows(
+    userId,
+    account,
+    statement.transactions.filter((transaction) => statusOf(transaction) === 'new')
+  );
 
   return {
     accountId: account.id,
@@ -193,25 +209,13 @@ export const previewTransactionImportUseCase = async (
       let transferOf: TransferMatch | null = null;
       const transferMatch = transferMatches.get(transaction.externalId);
       if (transferMatch) transferOf = transferMatch;
-      const status: ImportItemStatus =
-        importedIds.has(transaction.externalId) || match?.kind === 'imported'
-          ? 'imported'
-          : isBillMovement(transaction)
-            ? 'bill_payment'
-            : isSavingsMove(transaction)
-              ? 'savings'
-              : transferOf
-                ? 'transfer'
-                : duplicateOf
-                  ? 'possible_duplicate'
-                  : 'new';
+      const status = statusOf(transaction);
 
       const suggestion = suggester.suggest(transaction.title, transaction.type);
       let salaryOf: SalaryOf | null = null;
       let salarySuggested = false;
       const salaryRow = salaryOfRows.get(transaction.externalId);
-      // Linha que vira transferência, caixinha ou duplicata não é lançada como entrada.
-      if (salaryRow && status === 'new') {
+      if (salaryRow) {
         salaryOf = salaryRow.salaryOf;
         salarySuggested = salaryRow.suggested;
       }
@@ -255,17 +259,21 @@ export const confirmTransactionImportUseCase = async (
   const categoryIds = [...new Set(transactionItems.map((item) => item.categoryId!))];
   for (const categoryId of categoryIds) await validateCategoryExistsForUser(categoryId, userId);
 
-  // Entrada marcada como salário: conta no período da ocorrência que ela paga.
+  // Entrada marcada como salário: conta no período da ocorrência que ela paga. Vale para toda
+  // linha, mesmo a que vira transferência ou confirma um lançamento: vínculo inválido nunca passa.
   const salaryById = new Map<string, SalaryRecurrenceDay>();
-  for (const item of transactionItems) {
-    if (!item.recurringTransactionId || salaryById.has(item.recurringTransactionId)) continue;
-    const recurrence = await validateIncomeRecurrence(item.recurringTransactionId, userId);
-    salaryById.set(item.recurringTransactionId, recurrence);
+  const linkedItems = items.filter((item) => item.recurringTransactionId);
+  if (linkedItems.length > 0 && account.type !== 'checking') {
+    throw new BadRequestError('Salário só entra em conta corrente');
   }
-  const isWrongSalary = transactionItems.some(
-    (item) => item.recurringTransactionId && item.type !== 'income'
-  );
-  if (isWrongSalary) throw new BadRequestError('Só uma entrada pode ser o salário');
+  if (linkedItems.some((item) => item.type !== 'income')) {
+    throw new BadRequestError('Só uma entrada pode ser o salário');
+  }
+  for (const item of linkedItems) {
+    if (salaryById.has(item.recurringTransactionId!)) continue;
+    const recurrence = await validateIncomeRecurrence(item.recurringTransactionId!, userId);
+    salaryById.set(item.recurringTransactionId!, recurrence);
+  }
 
   // Um período por dia de cobrança, não por linha: extratos têm dezenas de lançamentos no
   // mesmo dia (e numa fatura todas as compras vencem no mesmo dia).

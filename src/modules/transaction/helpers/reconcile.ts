@@ -30,7 +30,10 @@ export function reconcile(
     const dateGap = Math.abs(candidate.date.getTime() - row.date.getTime());
     if (!samePeriod && dateGap > DATE_WINDOW_MS) return null;
     const amountGap = Math.abs(candidate.amount - row.amount);
-    const tolerance = candidate.recurringTransactionId ? row.amount * RECURRING_TOLERANCE : 0;
+    // Linha já importada tem valor real, mesmo ligada a uma recorrência (salário): só a
+    // estimativa lançada pelo app aceita diferença.
+    const isEstimate = candidate.recurringTransactionId && !candidate.externalId;
+    const tolerance = isEstimate ? row.amount * RECURRING_TOLERANCE : 0;
     if (amountGap > tolerance) return null;
     return amountGap * DAY_MS * 100 + dateGap;
   };
