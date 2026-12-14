@@ -8,4 +8,5 @@ export interface ICardOpenBillRepository {
   findByUserId(userId: string): Promise<CardOpenBill[]>;
   upsert(value: CardOpenBillValue): Promise<CardOpenBill>;
   remove(key: CardOpenBillKey): Promise<boolean>;
+  replace(removed: CardOpenBillKey[], added: CardOpenBillValue[]): Promise<void>;
 }

@@ -397,21 +397,36 @@ describe('Card open bill', () => {
       }
     );
 
-    it('keeps the informed due date when only the closing day changes', async () => {
+    it('moves the informed bill when only the closing day changes', async () => {
       const accountId = await createCard('Cartão Fechamento');
-      const storedDue = spMidnight('2030-02-05');
       await db.insert(cardOpenBills).values({
         userId,
         accountId,
-        dueDate: storedDue,
+        dueDate: spMidnight('2030-02-05'),
         amount: 80000,
         informedAt: spMidnight('2030-01-10'),
       });
 
-      // Com fechamento 5, o informe de 10/01 cai no ciclo seguinte: mover aqui mudaria a data.
+      // Com fechamento 5, o informe de 10/01 cai no ciclo seguinte, como as compras daquele dia.
       await updateCard(accountId, { closingDay: 5 });
 
-      expect(await storedOpenBills()).toEqual([expect.objectContaining({ dueDate: storedDue })]);
+      expect(await storedOpenBills()).toEqual([
+        expect.objectContaining({ dueDate: invoiceDueDate(spMidnight('2030-01-10'), 5, DUE_DAY) }),
+      ]);
+    });
+
+    it('drops the informed amount of a paid bill when the billing days change', async () => {
+      const accountId = await createCard('Cartão Pago');
+      await informOpenBill(accountId, 80000).expect(200);
+      await request(app)
+        .post(`/accounts/${accountId}/bill-payment`)
+        .set(auth())
+        .send({ dueDate: spDayString(dueDate) })
+        .expect(200);
+
+      await updateCard(accountId, { dueDay: 15 });
+
+      expect(await storedOpenBills()).toEqual([]);
     });
 
     it('keeps the latest inform when two bills move to the same due date', async () => {
