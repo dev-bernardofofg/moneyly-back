@@ -2,17 +2,13 @@ import { spMidnightOf, spParts } from '@core/helpers/dates';
 import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import type { Account } from '@infra/db/schema.types';
 import type { BillLineRow } from '../repositories/ITransactionRepository';
-import { INSTALLMENT_TOLERANCE_CENTS } from '../transaction.constants';
+import { INSTALLMENT_MARK, INSTALLMENT_TOLERANCE_CENTS } from '../transaction.constants';
 import type {
   BillLine,
   BillRange,
   InstallmentLine,
   ProjectedInstallment,
 } from '../transaction.types';
-
-// Nubank: "Parcela 2/3". Inter: "(Parcela 03 de 04)", às vezes no meio do título.
-// Três dígitos no máximo: o título vem de arquivo, e cada número vira uma parcela projetada.
-const INSTALLMENT = /\(?Parcela (\d{1,3})(?!\d)(?:\/| de )(\d{1,3})(?!\d)\)?/i;
 
 export const toBillLines = (
   rows: BillLineRow[],
@@ -28,7 +24,7 @@ export const toBillLines = (
 };
 
 const toInstallment = (line: BillLine): InstallmentLine[] => {
-  const mark = line.title.match(INSTALLMENT);
+  const mark = line.title.match(INSTALLMENT_MARK);
   if (!mark) return [];
   const title = line.title.replace(mark[0], '').replace(/\s+/g, ' ').trim();
   return [{ ...line, title, number: Number(mark[1]), total: Number(mark[2]) }];
