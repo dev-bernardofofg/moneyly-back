@@ -1577,6 +1577,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "open",
+              "period"
+            ]
+          },
           "total": {
             "type": "number"
           },
@@ -1622,6 +1629,46 @@
                   "required": [
                     "paidAt",
                     "source"
+                  ]
+                },
+                "lastPaid": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "dueDate": {
+                      "type": "string",
+                      "example": "2026-05-17T00:00:00.000Z"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "Valor em centavos",
+                      "example": 123450
+                    },
+                    "payment": {
+                      "type": "object",
+                      "properties": {
+                        "paidAt": {
+                          "type": "string",
+                          "example": "2026-05-17T00:00:00.000Z"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "import"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "paidAt",
+                        "source"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "dueDate",
+                    "total",
+                    "payment"
                   ]
                 },
                 "limit": {
@@ -1702,6 +1749,7 @@
                 "dueDay",
                 "dueDate",
                 "payment",
+                "lastPaid",
                 "limit",
                 "total",
                 "projected",
@@ -1713,6 +1761,7 @@
         },
         "required": [
           "periodId",
+          "mode",
           "total",
           "bills"
         ]
@@ -10264,7 +10313,7 @@
         "tags": [
           "Overview"
         ],
-        "summary": "Faturas de cartão que vencem no período, por categoria",
+        "summary": "Faturas de cartão: as abertas no período atual, as do período nos demais",
         "security": [
           {
             "bearerAuth": []

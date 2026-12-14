@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth/auth.types';
-import type { Category } from '@infra/db/schema.types';
+import type { CardBillPayment, Category } from '@infra/db/schema.types';
 import type { AccountFreshness } from '@modules/account/account.types';
 import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
@@ -193,6 +193,15 @@ export interface OpenBillCandidate {
 export interface PaidBillKey {
   accountId: string;
   dueDate: Date;
+}
+
+// `open`: a fatura que falta pagar em cada cartão. `period`: as que vencem no período pedido.
+export type CardBillsMode = 'open' | 'period';
+
+export interface LastPaidBill {
+  dueDate: Date;
+  total: number;
+  payment: Pick<CardBillPayment, 'paidAt' | 'source'>;
 }
 
 export interface PredictedBillAmount extends BillAmount {
