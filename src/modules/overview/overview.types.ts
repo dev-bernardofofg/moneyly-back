@@ -183,6 +183,18 @@ export interface BillAmount {
   amount: number;
 }
 
+// Vencimento candidato a fatura aberta de um cartão.
+export interface OpenBillCandidate {
+  due: Date;
+  paid: boolean;
+  total: number;
+}
+
+export interface PaidBillKey {
+  accountId: string;
+  dueDate: Date;
+}
+
 export interface PredictedBillAmount extends BillAmount {
   date: Date;
   // Até onde o cartão já tem dinheiro real: cobrança de antes disso está no extrato.
