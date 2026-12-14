@@ -1,31 +1,39 @@
 import { sumAmounts } from '@core/helpers/amount';
-import { accountRepository } from '@modules/account/repositories/account.repository';
+import type { Account } from '@infra/db/schema.types';
+import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '../repositories/transaction.repository';
+import type { ProjectedInstallment } from '../transaction.types';
 import { projectedInstallments } from './projected-installments.use-case';
 
 /**
  * Total da fatura do cartão que vence na data: o maior entre o valor informado pelo usuário e o
  * que o app conhece (compras do cartão no período do vencimento mais parcelas previstas).
+ * `installments` evita recalcular as parcelas quando o chamador já as tem.
  */
-export const billTotal = async (userId: string, cardId: string, dueDate: Date) => {
-  const card = await accountRepository.findByIdAndUserId(cardId, userId);
-  const cards = card ? [card] : [];
+export const billTotal = async (
+  userId: string,
+  card: Account,
+  dueDate: Date,
+  installments?: ProjectedInstallment[]
+) => {
+  let allInstallments = installments;
+  if (!allInstallments) allInstallments = await projectedInstallments(userId, [card]);
   const periodId = await financialPeriodService.findOrCreatePeriodForDate(userId, dueDate);
-  const [rows, installments, openBills] = await Promise.all([
-    transactionRepository.sumCardBillByAccountAndCategory(userId, periodId, [cardId]),
-    projectedInstallments(userId, cards),
+  const [rows, openBills] = await Promise.all([
+    transactionRepository.sumCardBillByAccountAndCategory(userId, periodId, [card.id]),
     cardOpenBillRepository.findByUserId(userId),
   ]);
 
   const projected = sumAmounts(
-    installments.filter((bill) => bill.due.getTime() === dueDate.getTime())
+    allInstallments.filter(
+      (bill) => bill.accountId === card.id && bill.due.getTime() === dueDate.getTime()
+    )
   );
   const known = rows.reduce((total, row) => total + row.total, projected);
   const informed = openBills.find(
-    (row) => row.accountId === cardId && row.dueDate.getTime() === dueDate.getTime()
+    (row) => row.accountId === card.id && row.dueDate.getTime() === dueDate.getTime()
   );
-  if (informed && informed.amount > known) return informed.amount;
-  return known;
+  return resolveBillAmount(known, informed ? informed.amount : null).amount;
 };

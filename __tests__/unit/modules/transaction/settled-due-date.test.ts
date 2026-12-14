@@ -11,18 +11,23 @@ const closedDue = spMidnight('2026-12-02');
 const openDue = spMidnight('2027-01-02');
 
 const mockTotals = (closed: number, open: number) =>
-  jest.mocked(billTotal).mockImplementation(async (_userId, _cardId, due) => {
+  jest.mocked(billTotal).mockImplementation(async (_userId, _card, due) => {
     if (due.getTime() === closedDue.getTime()) return closed;
     if (due.getTime() === openDue.getTime()) return open;
     return 0;
   });
 
 const pay = (date: string, amount: number) =>
-  settledDueDate('u', card, {
-    type: 'income',
-    amount,
-    date: spMidnight(date),
-  });
+  settledDueDate(
+    'u',
+    card,
+    {
+      type: 'income',
+      amount,
+      date: spMidnight(date),
+    },
+    []
+  );
 
 describe('settledDueDate', () => {
   it('settles the closed bill with a late payment made near the next due date', async () => {

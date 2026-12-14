@@ -2,7 +2,7 @@ import { spMidnightOf, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
 import { isBillClosed, nearestDueDate } from '@modules/account/helpers/billing-date';
 import { BILL_PAYMENT_MAX_GAP_DAYS, DAY_MS } from '../transaction.constants';
-import type { ImportedBillPayment } from '../transaction.types';
+import type { ImportedBillPayment, ProjectedInstallment } from '../transaction.types';
 import { billTotal } from '../use-cases/bill-total.use-case';
 
 /**
@@ -14,13 +14,16 @@ import { billTotal } from '../use-cases/bill-total.use-case';
 export const settledDueDate = async (
   userId: string,
   card: Account,
-  payment: ImportedBillPayment
+  payment: ImportedBillPayment,
+  installments: ProjectedInstallment[]
 ) => {
   const { year, month } = spParts(payment.date);
   const dueDates = [-1, 0, 1]
     .map((offset) => spMidnightOf(year, month + offset, card.dueDay!))
     .filter((due) => isBillClosed(due, payment.date, card.closingDay!, card.dueDay!));
-  const totals = await Promise.all(dueDates.map((due) => billTotal(userId, card.id, due)));
+  const totals = await Promise.all(
+    dueDates.map((due) => billTotal(userId, card, due, installments))
+  );
 
   const exact = dueDates.find((_, index) => totals[index] === payment.amount);
   if (exact) return exact;
