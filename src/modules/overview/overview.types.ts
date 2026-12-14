@@ -273,6 +273,15 @@ export interface CardBillHistory {
   installmentItems: InstallmentItem[];
 }
 
+export interface DueRange {
+  first: Date | null;
+  last: Date | null;
+}
+
+export interface CardBillHistoryQuery {
+  accountId: string;
+}
+
 // Tudo já filtrado para um cartão só.
 export interface HistoryBillsInput {
   dues: Date[];

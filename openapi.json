@@ -1766,6 +1766,145 @@
           "bills"
         ]
       },
+      "CardBillHistory": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dueDate": {
+                  "type": "string",
+                  "example": "2026-05-17T00:00:00.000Z"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "closed",
+                    "open",
+                    "projected"
+                  ]
+                },
+                "total": {
+                  "type": "integer",
+                  "description": "Valor em centavos",
+                  "example": 123450
+                },
+                "installments": {
+                  "type": "integer",
+                  "description": "Valor em centavos",
+                  "example": 123450
+                },
+                "other": {
+                  "type": "integer",
+                  "description": "Valor em centavos",
+                  "example": 123450
+                },
+                "informed": {
+                  "type": "integer",
+                  "nullable": true,
+                  "description": "Valor em centavos",
+                  "example": 123450
+                },
+                "payment": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "paidAt": {
+                      "type": "string",
+                      "example": "2026-05-17T00:00:00.000Z"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "manual",
+                        "import"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "paidAt",
+                    "source"
+                  ]
+                }
+              },
+              "required": [
+                "dueDate",
+                "status",
+                "total",
+                "installments",
+                "other",
+                "informed",
+                "payment"
+              ]
+            }
+          },
+          "installmentItems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "integer",
+                  "description": "Valor em centavos",
+                  "example": 123450
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "remaining": {
+                  "type": "integer",
+                  "description": "Valor em centavos",
+                  "example": 123450
+                },
+                "installments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "integer"
+                      },
+                      "dueDate": {
+                        "type": "string",
+                        "example": "2026-05-17T00:00:00.000Z"
+                      },
+                      "projected": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "number",
+                      "dueDate",
+                      "projected"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "title",
+                "amount",
+                "count",
+                "remaining",
+                "installments"
+              ]
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "bills",
+          "installmentItems"
+        ]
+      },
       "ForecastResponse": {
         "type": "object",
         "properties": {
@@ -10340,6 +10479,109 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/CardBills"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/overview/card-bills/history": {
+      "get": {
+        "tags": [
+          "Overview"
+        ],
+        "summary": "Histórico mensal das faturas de um cartão e suas compras parceladas",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "accountId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CardBillHistory"
                     },
                     "message": {
                       "type": "string"

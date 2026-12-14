@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getAvailablePeriods,
+  getCardBillHistory,
   getCardBills,
   getDashboardOverview,
   getFinancialInsights,
@@ -10,6 +11,7 @@ import { authenticateUser } from '@modules/auth/middlewares/auth';
 import { ensurePeriodExists } from '@modules/financial-period';
 import { validate } from '@core/middlewares/validate';
 import {
+  cardBillHistoryQuerySchema,
   forecastQuerySchema,
   getAvailablePeriodsQuerySchema,
   getDashboardOverviewQuerySchema,
@@ -37,5 +39,11 @@ OverviewRouter.get('/insights', validate({ query: forecastQuerySchema }), getFin
 OverviewRouter.get('/forecast', getForecast);
 
 OverviewRouter.get('/card-bills', validate({ query: forecastQuerySchema }), getCardBills);
+
+OverviewRouter.get(
+  '/card-bills/history',
+  validate({ query: cardBillHistoryQuerySchema }),
+  getCardBillHistory
+);
 
 export { OverviewRouter };

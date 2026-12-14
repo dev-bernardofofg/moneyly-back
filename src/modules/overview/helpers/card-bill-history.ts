@@ -6,8 +6,10 @@ import { groupSeries } from '@modules/transaction/helpers/project-installments';
 import type { InstallmentLine, ProjectedInstallment } from '@modules/transaction/transaction.types';
 import { HISTORY_BILLS_AHEAD, HISTORY_BILLS_BACK, MONTHS_PER_YEAR } from '../overview.constants';
 import type {
+  BillAmount,
   CardBillHistoryBill,
   CardBillHistoryStatus,
+  DueRange,
   HistoryBillsInput,
   InstallmentItem,
   InstallmentSeriesCell,
@@ -20,6 +22,18 @@ const monthsBetween = (from: Date, to: Date) => {
 };
 
 const hasDue = (dues: Date[], due: Date) => dues.some((item) => item.getTime() === due.getTime());
+
+export const dueRangeOf = (items: Pick<BillAmount, 'due'>[]): DueRange => {
+  const [head] = items;
+  if (!head) return { first: null, last: null };
+  return items.reduce<DueRange & { first: Date; last: Date }>(
+    ({ first, last }, { due }) => ({
+      first: due.getTime() < first.getTime() ? due : first,
+      last: due.getTime() > last.getTime() ? due : last,
+    }),
+    { first: head.due, last: head.due }
+  );
+};
 
 export const historyDueDates = (
   card: Pick<Account, 'dueDay'>,
