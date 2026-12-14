@@ -11,6 +11,7 @@ import type {
   BillLine,
   BillRange,
   InstallmentLine,
+  InstallmentSeriesKey,
   ProjectedInstallment,
 } from '../transaction.types';
 
@@ -30,13 +31,20 @@ export const toBillLines = (
 const toInstallment = (line: BillLine): InstallmentLine[] => {
   const mark = line.title.match(INSTALLMENT_MARK);
   if (!mark) return [];
-  const title = line.title.replace(mark[0], '').replace(/\s+/g, ' ').trim();
+  // Nubank escreve "Loja - Parcela 2/3": sem a marca sobra o hífen solto na ponta.
+  const title = line.title
+    .replace(mark[0], '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s-]+|[\s-]+$/g, '');
   return [{ ...line, title, number: Number(mark[1]), total: Number(mark[2]) }];
 };
 
+export const toInstallmentLines = (lines: BillLine[]): InstallmentLine[] =>
+  lines.flatMap(toInstallment);
+
 // Série: cartão, título, total e valor. A data muda de um mês para o outro e fica fora.
-const groupSeries = (lines: InstallmentLine[]) => {
-  const groups = new Map<string, InstallmentLine[][]>();
+export const groupSeries = <T extends InstallmentSeriesKey>(lines: T[]): T[][] => {
+  const groups = new Map<string, T[][]>();
   for (const line of [...lines].sort((a, b) => a.amount - b.amount)) {
     const key = JSON.stringify([line.accountId, line.title, line.total]);
     let group = groups.get(key);
@@ -127,7 +135,16 @@ const projectSeries = (
         posted.splice(postedIndex, 1);
         continue;
       }
-      projected.push({ accountId, due, amount, categoryId, categoryName });
+      projected.push({
+        accountId,
+        due,
+        amount,
+        categoryId,
+        categoryName,
+        title: line.title,
+        number,
+        total: line.total,
+      });
     }
     return projected;
   });

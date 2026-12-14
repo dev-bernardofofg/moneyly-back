@@ -6,11 +6,11 @@ import type {
   AccountCategoryTotal,
   CardPeriodTotal,
 } from '@modules/transaction/repositories/ITransactionRepository';
-import type { ProjectedInstallment } from '@modules/transaction/transaction.types';
 import type {
   BillAmount,
   CardBillAmounts,
   CardBillCategory,
+  CardBillProjection,
   InformedBill,
 } from '../overview.types';
 import { toMoney } from './free-balance';
@@ -29,7 +29,7 @@ export const toPeriodBills = (
 
 const toCategories = (
   billed: AccountCategoryTotal[],
-  projected: ProjectedInstallment[]
+  projected: CardBillProjection[]
 ): CardBillCategory[] => {
   const rows = [
     ...billed.map(({ categoryId, categoryName, total }) => ({
@@ -54,7 +54,7 @@ const toCategories = (
 /** Fatura de um cartão e vencimento: compras e parcelas previstas, ou o informado se for maior. */
 export const toCardBillAmounts = (
   billed: AccountCategoryTotal[],
-  projected: ProjectedInstallment[],
+  projected: CardBillProjection[],
   informed?: InformedBill
 ): CardBillAmounts => {
   const categories = toCategories(billed, projected);

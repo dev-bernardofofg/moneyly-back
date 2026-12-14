@@ -4,7 +4,11 @@ import type { CardBillPayment, Category } from '@infra/db/schema.types';
 import type { AccountFreshness } from '@modules/account/account.types';
 import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
-import type { CategoryChartData, TransactionStats } from '@modules/transaction/transaction.types';
+import type {
+  CategoryChartData,
+  ProjectedInstallment,
+  TransactionStats,
+} from '@modules/transaction/transaction.types';
 import type {
   getAvailablePeriodsQuerySchema,
   getDashboardOverviewQuerySchema,
@@ -227,6 +231,11 @@ export interface CardBillCategory {
   name: string;
   amount: number;
 }
+
+export type CardBillProjection = Pick<
+  ProjectedInstallment,
+  'categoryId' | 'categoryName' | 'amount'
+>;
 
 export interface CardBillAmounts {
   total: number;
