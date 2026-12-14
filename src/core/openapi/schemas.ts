@@ -489,6 +489,8 @@ export const CardBillsSchema = registry.register(
   'CardBills',
   z.object({
     periodId: z.string().uuid(),
+    // open: a fatura que falta pagar em cada cartão (período atual). period: as que vencem nele.
+    mode: z.enum(['open', 'period']),
     total: z.number(),
     bills: z.array(
       z.object({
@@ -496,9 +498,18 @@ export const CardBillsSchema = registry.register(
         name: z.string(),
         closingDay: z.number().int(),
         dueDay: z.number().int(),
-        // Vencimento da fatura dentro do período (null se o período não tiver o dia).
+        // Vencimento da fatura mostrada; em open pode cair fora do período (null se o período
+        // não tiver o dia).
         dueDate: isoDate.nullable(),
         payment: z.object({ paidAt: isoDate, source: z.enum(['manual', 'import']) }).nullable(),
+        // Fatura anterior à mostrada, quando paga; sempre null em period.
+        lastPaid: z
+          .object({
+            dueDate: isoDate,
+            total: money,
+            payment: z.object({ paidAt: isoDate, source: z.enum(['manual', 'import']) }),
+          })
+          .nullable(),
         // Faturas a vencer e não pagas; null sem limite cadastrado.
         limit: z.object({ total: z.number(), used: z.number(), available: z.number() }).nullable(),
         total: z.number(),

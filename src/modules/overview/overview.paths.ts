@@ -51,7 +51,7 @@ route({
   method: 'get',
   path: '/overview/card-bills',
   tag: 'Overview',
-  summary: 'Faturas de cartão que vencem no período, por categoria',
+  summary: 'Faturas de cartão: as abertas no período atual, as do período nos demais',
   query: z.object({ periodId: z.string().uuid().optional() }),
   ok: ok(wrapSuccess(CardBillsSchema)),
 });

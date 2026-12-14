@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth/auth.types';
-import type { Category } from '@infra/db/schema.types';
+import type { CardBillPayment, Category } from '@infra/db/schema.types';
 import type { AccountFreshness } from '@modules/account/account.types';
 import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
@@ -181,6 +181,25 @@ export interface BillAmount {
   accountId: string;
   due: Date;
   amount: number;
+}
+
+export interface OpenBillCandidate {
+  due: Date;
+  paid: boolean;
+  total: number;
+}
+
+export interface PaidBillKey {
+  accountId: string;
+  dueDate: Date;
+}
+
+export type CardBillsMode = 'open' | 'period';
+
+export interface LastPaidBill {
+  dueDate: Date;
+  total: number;
+  payment: Pick<CardBillPayment, 'paidAt' | 'source'>;
 }
 
 export interface PredictedBillAmount extends BillAmount {
