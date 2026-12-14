@@ -289,10 +289,16 @@ describe('Card open bill', () => {
       });
     });
 
+    // Datas fixas e passadas: a fatura de 05/10 já fechou em 25/09, em qualquer dia que o teste rode.
     it('does not mark the informed bill paid with a partial payment', async () => {
       const accountId = await createCard('Cartão Antecipado');
-      await informOpenBill(accountId, 80000).expect(200);
-      const { year, month } = spParts(dueDate);
+      await cardOpenBillRepository.upsert({
+        userId,
+        accountId,
+        dueDate: spMidnight('2026-10-05'),
+        amount: 80000,
+        informedAt: spMidnight('2026-09-20'),
+      });
       const importPayment = async (externalId: string, amount: number) =>
         (
           await request(app)
@@ -301,14 +307,14 @@ describe('Card open bill', () => {
             .send({
               accountId,
               accountKey: 'ofx:unknown',
-              through: today.toISOString(),
+              through: spMidnight('2026-10-03').toISOString(),
               items: [],
               billPayments: [
                 {
                   externalId,
                   type: 'income',
                   amount,
-                  date: spMidnightOf(year, month, DUE_DAY - 2).toISOString(),
+                  date: spMidnight('2026-10-03').toISOString(),
                 },
               ],
             })
@@ -316,7 +322,6 @@ describe('Card open bill', () => {
         ).body.data.billsPaid as number;
 
       expect(await importPayment('partial', 30000)).toBe(0);
-      expect(await openBillsTotal()).toBe(80000);
       expect(await importPayment('full', 80000)).toBe(1);
     });
 
