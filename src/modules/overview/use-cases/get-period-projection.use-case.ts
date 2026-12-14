@@ -1,10 +1,12 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { NotFoundError } from '@core/errors';
 import { billingDateFor } from '@modules/account/helpers/billing-date';
+import { cardIdsOf } from '@modules/account/helpers/card-ids';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { financialPeriodService, formatPeriodLabel } from '@modules/financial-period';
 import { occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
@@ -36,8 +38,10 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
   const balances = buildOpeningBalances(accounts, endDate);
   const counted = transactions.filter(balances.counts);
 
-  const realizedIncome = sumAmounts(counted.filter((tx) => tx.type === 'income'));
-  const realizedExpense = sumAmounts(counted.filter((tx) => tx.type === 'expense'));
+  const { income: realizedIncome, expense: realizedExpense } = flowTotals(
+    counted,
+    cardIdsOf(accounts)
+  );
   // Transferência não é receita nem despesa; só pesa quando uma ponta caiu antes do saldo
   // inicial da conta (já estava nele). Normalmente soma zero.
   const transfersNet = periodTransfers

@@ -1,7 +1,8 @@
-import { sumAmounts } from '@core/helpers/amount';
 import { logger } from '@core/lib/logger';
+import { findCardIds } from '@modules/account';
 import { getBudgetStatus } from '@modules/budget';
 import { expectedIncomeForPeriod } from '@modules/overview/helpers/expected-income';
+import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { userRepository } from '@modules/user';
 import { notificationRepository } from '../repositories/notification.repository';
@@ -32,7 +33,8 @@ export const processUserSpendingAlert = async (
   if (monthlyIncome <= 0) return;
 
   const transactions = await transactionRepository.findByPeriodId(userId, period.id);
-  const totalExpense = sumAmounts(transactions.filter((tx) => tx.type === 'expense'));
+  const cardIds = await findCardIds(userId);
+  const { expense: totalExpense } = flowTotals(transactions, cardIds);
 
   const percentage =
     Math.round((totalExpense / monthlyIncome) * PERCENT_ROUNDING_FACTOR) / PERCENT_BASE;

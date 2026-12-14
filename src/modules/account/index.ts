@@ -3,4 +3,4 @@
  * ficam em account-management. Não importa módulo de negócio.
  */
 export { accountRepository } from './repositories/account.repository';
-export { resolveAccountId } from './use-cases/account.use-cases';
+export { findCardIds, resolveAccountId } from './use-cases/account.use-cases';

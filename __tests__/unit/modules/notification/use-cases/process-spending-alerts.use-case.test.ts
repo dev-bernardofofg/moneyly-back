@@ -10,6 +10,9 @@ jest.mock('@modules/notification/services/push.service', () => ({
   sendPushToUser: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@modules/financial-period');
+jest.mock('@modules/account/repositories/account.repository', () => ({
+  accountRepository: { findAllByUserId: jest.fn().mockResolvedValue([]) },
+}));
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/user');
 jest.mock('@modules/overview/helpers/expected-income', () => ({

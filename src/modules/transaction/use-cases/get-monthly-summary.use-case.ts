@@ -1,4 +1,6 @@
 import { format } from 'date-fns';
+import { findCardIds } from '@modules/account';
+import { flowTotals } from '../helpers/flow-totals';
 import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
 import type { MonthlySummaryEntry, TransactionFilters } from '../transaction.types';
@@ -8,15 +10,19 @@ export const getMonthlySummaryUseCase = async (
   filters: Pick<TransactionFilters, 'startDate' | 'endDate'>
 ) => {
   const txns = await transactionRepository.findByUserId(userId, filters);
-  const summary: Record<string, MonthlySummaryEntry> = {};
-
+  const cardIds = await findCardIds(userId);
+  const byMonth = new Map<string, typeof txns>();
   for (const tx of txns) {
     const monthKey = format(new Date(tx.date), 'yyyy-MM');
-    if (!summary[monthKey]) {
-      summary[monthKey] = { income: 0, expense: 0, percentUsed: null, alert: null };
-    }
-    if (tx.type === 'income') summary[monthKey]!.income += Number(tx.amount);
-    else summary[monthKey]!.expense += Number(tx.amount);
+    const rows = byMonth.get(monthKey);
+    if (rows) rows.push(tx);
+    else byMonth.set(monthKey, [tx]);
+  }
+
+  const summary: Record<string, MonthlySummaryEntry> = {};
+  for (const [monthKey, rows] of byMonth) {
+    const { income, expense } = flowTotals(rows, cardIds);
+    summary[monthKey] = { income, expense, percentUsed: null, alert: null };
   }
 
   for (const monthData of Object.values(summary)) {

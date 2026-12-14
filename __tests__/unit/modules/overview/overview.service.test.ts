@@ -10,6 +10,9 @@ import { transactionRepository } from '@modules/transaction/repositories/transac
 
 jest.mock('@modules/financial-period/repositories/financial-period.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
+jest.mock('@modules/account/repositories/account.repository', () => ({
+  accountRepository: { findAllByUserId: jest.fn().mockResolvedValue([]) },
+}));
 
 const fpRepo = financialPeriodRepository as jest.Mocked<typeof financialPeriodRepository>;
 const txRepo = transactionRepository as jest.Mocked<typeof transactionRepository>;
@@ -34,7 +37,7 @@ beforeEach(() => jest.clearAllMocks());
 
 describe('calculateStats (pure via handlers)', () => {
   it('sums income/expense and computes balance/percentUsed', async () => {
-    const r = calculateStats([tx('income', '1000'), tx('expense', '400')] as never);
+    const r = calculateStats([tx('income', '1000'), tx('expense', '400')] as never, new Set());
     expect(r.totalIncome).toBe(1000);
     expect(r.totalExpense).toBe(400);
     // Só o que entrou de fato: sem renda fixa do perfil.
@@ -45,7 +48,7 @@ describe('calculateStats (pure via handlers)', () => {
 
 describe('getDashboardOverviewService', () => {
   it('returns stats + chart + recentTransactions', async () => {
-    const r = await getDashboardOverviewUseCase([
+    const r = await getDashboardOverviewUseCase(USER, [
       tx('expense', '100', 'c1'),
       tx('income', '500', 'c2'),
     ] as never);

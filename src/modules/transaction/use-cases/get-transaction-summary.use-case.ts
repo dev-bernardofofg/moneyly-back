@@ -1,16 +1,16 @@
+import { findCardIds } from '@modules/account';
+import { flowTotals } from '../helpers/flow-totals';
 import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
 
 export const getTransactionSummaryUseCase = async (userId: string) => {
   const allTxns = await transactionRepository.findAllByUserId(userId);
 
-  let realIncome = 0;
-  let totalExpense = 0;
+  const cardIds = await findCardIds(userId);
+  const { income: realIncome, expense: totalExpense } = flowTotals(allTxns, cardIds);
   const byCategory: Record<string, number> = {};
 
   for (const tx of allTxns) {
-    if (tx.type === 'income') realIncome += Number(tx.amount);
-    if (tx.type === 'expense') totalExpense += Number(tx.amount);
     byCategory[tx.category.id] = (byCategory[tx.category.id] || 0) + Number(tx.amount);
   }
 

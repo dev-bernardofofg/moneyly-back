@@ -4,6 +4,13 @@ import type { confirmImportSchema } from './schemas/transaction-import.schema';
 
 export type TransactionType = 'income' | 'expense';
 
+export type FlowItem = Pick<Transaction, 'type' | 'accountId' | 'amount'>;
+
+export interface FlowTotals {
+  income: number;
+  expense: number;
+}
+
 export interface CategoryRef {
   id: string;
   name: string;
