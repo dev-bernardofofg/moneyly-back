@@ -276,6 +276,50 @@ describe('Card open bill', () => {
       });
     });
 
+    it('does not project an installment that another file already posted in the open bill', async () => {
+      await addSalary(nextDay(dueDate));
+      const accountId = await createCard('Cartão Parcela OFX', DUE_DAY, 500000);
+      const { year, month } = spParts(dueDate);
+      const previousDue = spMidnightOf(year, month - 1, DUE_DAY);
+      const item = (externalId: string, title: string, date: Date) => ({
+        externalId,
+        type: 'expense',
+        title,
+        amount: 10000,
+        date: date.toISOString(),
+        categoryId,
+      });
+      await request(app)
+        .post('/transactions/import')
+        .set(auth())
+        .send({
+          accountId,
+          accountKey: 'nubank:fatura',
+          through: today.toISOString(),
+          billDueDate: previousDue.toISOString(),
+          items: [item('nubank-pdf:posted-installment', 'Loja - Parcela 2/3', previousDue)],
+        })
+        .expect(201);
+      await request(app)
+        .post(`/accounts/${accountId}/bill-payment`)
+        .set(auth())
+        .send({ dueDate: spDayString(previousDue) })
+        .expect(200);
+      // OFX do cartão: a linha de hoje cai na fatura aberta, onde a parcela 3 era só previsão.
+      await request(app)
+        .post('/transactions/import')
+        .set(auth())
+        .send({
+          accountId,
+          accountKey: 'card:posted-installment',
+          through: today.toISOString(),
+          items: [item('card:posted-installment:f1', 'Loja - Parcela 3/3', today)],
+        })
+        .expect(201);
+
+      expect(await openBillsTotal()).toBe(10000);
+    });
+
     it('shows the informed amount on the card bills of the due period', async () => {
       const accountId = await createCard('Cartão Limite', DUE_DAY, 500000);
       await informOpenBill(accountId, 80000).expect(200);

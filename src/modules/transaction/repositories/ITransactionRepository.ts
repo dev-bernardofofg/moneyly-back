@@ -108,7 +108,7 @@ export type CardPeriodTotal = { accountId: string; startDate: Date; endDate: Dat
 export type BillLineRow = Pick<
   BillLine,
   'accountId' | 'title' | 'amount' | 'categoryId' | 'categoryName'
-> & { startDate: Date; endDate: Date };
+> & { externalId: string | null; startDate: Date; endDate: Date };
 export type AccountCategoryTotal = {
   accountId: string;
   categoryId: string;

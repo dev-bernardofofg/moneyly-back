@@ -5,6 +5,7 @@ import {
   eq,
   gt,
   gte,
+  ilike,
   inArray,
   isNull,
   like,
@@ -19,7 +20,11 @@ import { accounts, categories, financialPeriods, transactions } from '@infra/db/
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
-import { BILL_LINE_PREFIXES, TRANSACTION_BASE_SELECT } from '../transaction.constants';
+import {
+  BILL_LINE_PREFIXES,
+  INSTALLMENT_TITLE_LIKE,
+  TRANSACTION_BASE_SELECT,
+} from '../transaction.constants';
 import type { LinkImportedData, TransactionWithCategory } from '../transaction.types';
 import { buildTransactionConditions } from '../helpers/transaction-conditions';
 import type {
@@ -364,6 +369,7 @@ export const transactionRepository = {
     return db
       .select({
         accountId: transactions.accountId,
+        externalId: transactions.externalId,
         title: transactions.title,
         amount: transactions.amount,
         categoryId: categories.id,
@@ -380,7 +386,11 @@ export const transactionRepository = {
           inArray(transactions.accountId, accountIds),
           // Estorno com marca de parcela não é compra a projetar.
           eq(transactions.type, 'expense'),
-          or(...BILL_LINE_PREFIXES.map((prefix) => like(transactions.externalId, `${prefix}%`)))
+          // Fatura em PDF vem inteira (define a última fatura); do resto, só o que pode ser parcela.
+          or(
+            ...BILL_LINE_PREFIXES.map((prefix) => like(transactions.externalId, `${prefix}%`)),
+            ilike(transactions.title, INSTALLMENT_TITLE_LIKE)
+          )
         )
       );
   },
