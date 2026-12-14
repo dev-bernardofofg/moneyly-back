@@ -1,5 +1,6 @@
 import { sumAmounts } from '@core/helpers/amount';
 import type { CardOpenBill } from '@infra/db/schema.types';
+import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
 import type {
   AppliedInformedBills,
   BillAmount,
@@ -26,8 +27,9 @@ export const applyInformedBills = (
 
   const replaced = informed.map((row) => {
     const known = sumAmounts(imported.filter((bill) => billKey(bill) === billKey(row)));
-    if (row.amount > known) informedUsed.push(row);
-    return { accountId: row.accountId, due: row.due, amount: Math.max(row.amount, known) };
+    const { amount, informedUsed: used } = resolveBillAmount(known, row.amount);
+    if (used) informedUsed.push(row);
+    return { accountId: row.accountId, due: row.due, amount };
   });
   const untouched = imported.filter((bill) => !informedByKey.has(billKey(bill)));
   // Cobrança até o dia do informe já está no número do banco.

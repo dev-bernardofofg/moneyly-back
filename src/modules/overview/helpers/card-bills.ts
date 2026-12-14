@@ -1,5 +1,6 @@
 import { sumAmounts } from '@core/helpers/amount';
 import type { Account } from '@infra/db/schema.types';
+import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
 import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import type {
   AccountCategoryTotal,
@@ -64,7 +65,7 @@ export const toCardBillAmounts = (
     categories,
   };
   if (!informed) return amounts;
-  amounts.total = Math.max(amounts.total, informed.amount);
+  amounts.total = resolveBillAmount(amounts.total, informed.amount).amount;
   amounts.informed = { amount: informed.amount, informedAt: informed.informedAt.toISOString() };
   return amounts;
 };

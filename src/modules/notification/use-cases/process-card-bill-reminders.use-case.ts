@@ -25,7 +25,7 @@ export const processCardBillReminders = async (): Promise<void> => {
       const payments = await cardBillPaymentRepository.findByAccountIds(card.userId, [card.id]);
       if (payments.some((payment) => payment.dueDate.getTime() === dueDate.getTime())) continue;
 
-      const total = await billTotal(card.userId, card.id, dueDate);
+      const total = await billTotal(card.userId, card, dueDate);
       if (total <= 0) continue;
 
       const when =
