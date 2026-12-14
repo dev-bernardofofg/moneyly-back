@@ -542,7 +542,7 @@ export const CardBillHistorySchema = registry.register(
         // Parcelas lançadas mais as previstas; other é o resto do total.
         installments: money,
         other: money,
-        // Valor informado, só em fatura sem pagamento.
+        // Valor informado para este vencimento; total é o maior entre ele e o que se conhece.
         informed: money.nullable(),
         payment: cardBillPayment.nullable(),
       })
@@ -552,7 +552,8 @@ export const CardBillHistorySchema = registry.register(
         title: z.string(),
         amount: money,
         count: z.number().int(),
-        // Soma das parcelas em fatura sem pagamento, mesmo além da última coluna.
+        // Parcelas em fatura sem pagamento, da anterior à aberta em diante, mesmo além da última
+        // coluna.
         remaining: money,
         installments: z.array(
           z.object({ number: z.number().int(), dueDate: isoDate, projected: z.boolean() })

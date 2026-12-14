@@ -140,6 +140,21 @@ describe('Card bill history', () => {
     ]);
   });
 
+  it('shows the open bill with the same total as the dashboard', async () => {
+    const cardId = await createCard(auth, 'Cartão Coerente');
+    await request(app).put(`/accounts/${cardId}/open-bill`).set(auth).send({ amount: 80000 });
+
+    const { bills } = (await history(auth, cardId).expect(200)).body.data;
+    const dashboard = (await request(app).get('/overview/card-bills').set(auth).expect(200)).body
+      .data.bills as { accountId: string; dueDate: string; total: number }[];
+    const shown = dashboard.find((bill) => bill.accountId === cardId)!;
+
+    expect(shown.total).toBe(80000);
+    expect(
+      (bills as { dueDate: string; total: number }[]).find((bill) => bill.dueDate === shown.dueDate)
+    ).toMatchObject({ total: 80000, informed: 80000 });
+  });
+
   it('refuses an account that is not a card', async () => {
     await history(auth, checkingId).expect(400);
   });

@@ -82,14 +82,12 @@ describe('historyDueDates', () => {
 describe('toHistoryBills', () => {
   const base = { openDue, known: [], posted: [], projected: [], informed: [], payments: [] };
 
-  it('reports a paid bill with its real amounts', () => {
+  it('reports a paid bill with its entries', () => {
     const [bill] = toHistoryBills({
       ...base,
       dues: [day('2026-12-07')],
       known: [known('2026-12-07', 728523)],
       posted: [posted('LG', 1, 5, '2026-12-07', 273677)],
-      projected: [projected('LG', 9, 9, '2026-12-07', 99999)],
-      informed: [informed('2026-12-07', 900000)],
       payments: [payment('2026-12-07')],
     });
 
@@ -101,6 +99,24 @@ describe('toHistoryBills', () => {
       other: 454846,
       informed: null,
       payment: { paidAt: day('2026-12-07'), source: 'manual' },
+    });
+  });
+
+  it('gives a paid bill with no entries yet the same total the dashboard shows', () => {
+    const [bill] = toHistoryBills({
+      ...base,
+      dues: [openDue],
+      projected: [projected('LG', 2, 5, '2027-01-07', 95934)],
+      informed: [informed('2027-01-07', 233637)],
+      payments: [payment('2027-01-07')],
+    });
+
+    expect(bill).toMatchObject({
+      total: 233637,
+      installments: 95934,
+      other: 137703,
+      informed: 233637,
+      payment: { source: 'manual' },
     });
   });
 
@@ -176,6 +192,7 @@ describe('toHistoryBills', () => {
 
 describe('toInstallmentItems', () => {
   const dues = ['2026-12-07', '2027-01-07', '2027-02-07', '2027-03-07', '2027-04-07'].map(day);
+  const pendingFrom = day('2026-12-07');
   const lg = [
     projected('LG', 2, 5, '2027-01-07', 52944),
     projected('LG', 3, 5, '2027-02-07', 52944),
@@ -184,9 +201,13 @@ describe('toInstallmentItems', () => {
   ];
 
   it('lists each installment of a purchase and what is left to pay', () => {
-    const items = toInstallmentItems([posted('LG', 1, 5, '2026-12-07', 52944)], lg, dues, [
-      day('2026-12-07'),
-    ]);
+    const items = toInstallmentItems(
+      [posted('LG', 1, 5, '2026-12-07', 52944)],
+      lg,
+      dues,
+      [day('2026-12-07')],
+      pendingFrom
+    );
 
     expect(items).toEqual([
       {
@@ -208,21 +229,41 @@ describe('toInstallmentItems', () => {
   it('leaves out a purchase that ended before the first column', () => {
     const old = [posted('PIX', 3, 3, '2026-10-07', 177743)];
 
-    expect(toInstallmentItems(old, [], dues, [])).toEqual([]);
+    expect(toInstallmentItems(old, [], dues, [], pendingFrom)).toEqual([]);
   });
 
   it('orders the purchases by what is left to pay', () => {
     const airbnb = [projected('Airbnb', 2, 4, '2027-01-07', 16750)];
-    const items = toInstallmentItems([], [...airbnb, ...lg], dues, []);
+    const items = toInstallmentItems([], [...airbnb, ...lg], dues, [], pendingFrom);
 
     expect(items.map(({ title }) => title)).toEqual(['LG', 'Airbnb']);
   });
 
   it('counts an installment beyond the last column as left to pay without listing it', () => {
     const short = dues.slice(0, 2);
-    const [item] = toInstallmentItems([], lg, short, []);
+    const [item] = toInstallmentItems([], lg, short, [], pendingFrom);
 
     expect(item!.installments).toHaveLength(1);
+    expect(item!.remaining).toBe(211776);
+  });
+
+  it('does not count an old bill that was never marked paid as left to pay', () => {
+    const pix = [
+      posted('PIX', 2, 3, '2026-11-07', 177743),
+      posted('PIX', 3, 3, '2026-12-07', 177743),
+    ];
+    const withNovember = [day('2026-11-07'), ...dues];
+    const [item] = toInstallmentItems(pix, [], withNovember, [day('2026-12-07')], pendingFrom);
+
+    expect(item!.remaining).toBe(0);
+    expect(item!.installments).toHaveLength(2);
+  });
+
+  it('does not join a purchase that ended before the first column to a new identical one', () => {
+    const old = [posted('LG', 5, 5, '2026-06-07', 52944)];
+    const [item] = toInstallmentItems(old, lg, dues, [], pendingFrom);
+
+    expect(item!.installments.map(({ number }) => number)).toEqual([2, 3, 4, 5]);
     expect(item!.remaining).toBe(211776);
   });
 });

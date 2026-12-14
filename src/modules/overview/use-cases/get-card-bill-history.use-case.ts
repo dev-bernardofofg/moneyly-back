@@ -17,6 +17,7 @@ import {
 } from '../helpers/card-bill-history';
 import { toPeriodBills } from '../helpers/card-bills';
 import { toInformedBills } from '../helpers/informed-bills';
+import { previousDueOf } from '../helpers/open-bill';
 import { HISTORY_BILLS_BACK } from '../overview.constants';
 import type { CardBillHistory } from '../overview.types';
 
@@ -62,7 +63,8 @@ export const getCardBillHistoryUseCase = async (
       posted,
       projected,
       dues,
-      payments.map(({ dueDate }) => dueDate)
+      payments.map(({ dueDate }) => dueDate),
+      previousDueOf(card, openDue)
     ),
   };
 };

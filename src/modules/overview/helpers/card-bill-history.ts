@@ -76,19 +76,15 @@ export const toHistoryBills = ({
     const paid = payments.find((row) => row.dueDate.getTime() === due.getTime());
     const informedRow = informed.find(isDue);
 
-    let total = purchases;
-    let installments = sumAmounts(posted.filter(isDue));
+    // Mesma regra do Saldo Livre e do dashboard, paga ou não: fatura paga antes de o extrato
+    // chegar ainda não tem lançamento, e mostraria zero.
+    const forecast = sumAmounts(projected.filter(isDue));
     let informedAmount: number | null = null;
+    if (informedRow) informedAmount = informedRow.amount;
+    const total = resolveBillAmount(purchases + forecast, informedAmount).amount;
+    let installments = sumAmounts(posted.filter(isDue)) + forecast;
     let payment: CardBillHistoryBill['payment'] = null;
-    if (paid) {
-      payment = { paidAt: paid.paidAt, source: paid.source };
-    } else {
-      // Sem pagamento a fatura ainda pode crescer: vale a regra do Saldo Livre.
-      const forecast = sumAmounts(projected.filter(isDue));
-      if (informedRow) informedAmount = informedRow.amount;
-      total = resolveBillAmount(purchases + forecast, informedAmount).amount;
-      installments += forecast;
-    }
+    if (paid) payment = { paidAt: paid.paidAt, source: paid.source };
     // Estorno pode deixar o total abaixo das parcelas: a barra nunca passa do total.
     installments = Math.max(0, Math.min(installments, total));
 
@@ -116,16 +112,24 @@ const toCell = (
   projected,
 });
 
+// `pendingFrom`: vencimento a partir do qual fatura sem pagamento ainda é dívida. Antes dele o
+// histórico pode não ter marcação, e contaria compra antiga como devida.
 export const toInstallmentItems = (
   posted: InstallmentLine[],
   projected: ProjectedInstallment[],
   dues: Date[],
-  paidDues: Date[]
+  paidDues: Date[],
+  pendingFrom: Date
 ): InstallmentItem[] => {
+  const [firstDue] = dues;
+  if (!firstDue) return [];
+  // Só da primeira coluna em diante: compra igual e já encerrada não entra na série da atual.
   const cells = [
     ...posted.map((line) => toCell(line, false)),
     ...projected.map((line) => toCell(line, true)),
-  ];
+  ].filter((cell) => cell.due.getTime() >= firstDue.getTime());
+  const isOwed = (cell: InstallmentSeriesCell) =>
+    cell.due.getTime() >= pendingFrom.getTime() && !hasDue(paidDues, cell.due);
   const items = groupSeries(cells).flatMap((series): InstallmentItem[] => {
     const shown = series
       .filter((cell) => hasDue(dues, cell.due))
@@ -138,7 +142,7 @@ export const toInstallmentItems = (
         amount: latest.amount,
         count: latest.total,
         // Parcela além da última coluna também é dívida: conta aqui, mesmo fora da tabela.
-        remaining: sumAmounts(series.filter((cell) => !hasDue(paidDues, cell.due))),
+        remaining: sumAmounts(series.filter(isOwed)),
         installments: shown.map((cell) => ({
           number: cell.number,
           dueDate: cell.due,
