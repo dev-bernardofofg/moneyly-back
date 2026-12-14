@@ -7,11 +7,12 @@ import { assertAccountType, findStatementAccount } from '../helpers/statement-ac
 import { BadRequestError } from '@core/errors';
 import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
-import { billingDateFor, nearestDueDate } from '@modules/account/helpers/billing-date';
+import { nearestDueDate } from '@modules/account/helpers/billing-date';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
+import { salaryOfPendingRows } from './salary-of-rows.use-case';
 import { convertToTransfer, findTransferMatches, moveToSavings } from './import-transfers.use-case';
 import {
   buildImportCategorySuggester,
@@ -23,6 +24,7 @@ import { parseInterStatement } from '../helpers/inter-statement-parser';
 import { parseNubankBill } from '../helpers/nubank-bill-parser';
 import { parseNubankStatement } from '../helpers/nubank-statement-parser';
 import { decodeOfxFile, parseOfx } from '../helpers/ofx-parser';
+import { periodDateFor } from '../helpers/period-date';
 import { reconcile } from '../helpers/reconcile';
 import { savingsDirectionOf } from '../helpers/savings-move';
 import { extractPdfText, isPdf } from '../helpers/pdf-text';
@@ -35,9 +37,14 @@ import type {
   ImportItemStatus,
   OfxStatement,
   OfxTransaction,
+  SalaryOf,
+  SalaryRecurrenceDay,
   TransferMatch,
 } from '../transaction.types';
-import { validateCategoryExistsForUser } from '../validations/transaction.validation';
+import {
+  validateCategoryExistsForUser,
+  validateIncomeRecurrence,
+} from '../validations/transaction.validation';
 
 export const previewTransactionImportUseCase = async (
   userId: string,
@@ -171,6 +178,23 @@ export const previewTransactionImportUseCase = async (
   );
   const suggester = buildImportCategorySuggester(history, categories);
 
+  const statusOf = (transaction: OfxTransaction): ImportItemStatus => {
+    const match = matches.get(transaction.externalId);
+    if (importedIds.has(transaction.externalId) || match?.kind === 'imported') return 'imported';
+    if (isBillMovement(transaction)) return 'bill_payment';
+    if (isSavingsMove(transaction)) return 'savings';
+    if (transferMatches.has(transaction.externalId)) return 'transfer';
+    if (match?.kind === 'existing') return 'possible_duplicate';
+    return 'new';
+  };
+  // Só linha que vira transação nova concorre a salário: uma transferência ou duplicata maior
+  // levaria a sugestão e sairia da lista, deixando o salário de verdade sem marca.
+  const salaryOfRows = await salaryOfPendingRows(
+    userId,
+    account,
+    statement.transactions.filter((transaction) => statusOf(transaction) === 'new')
+  );
+
   return {
     accountId: account.id,
     needsAccount: false,
@@ -185,20 +209,16 @@ export const previewTransactionImportUseCase = async (
       let transferOf: TransferMatch | null = null;
       const transferMatch = transferMatches.get(transaction.externalId);
       if (transferMatch) transferOf = transferMatch;
-      const status: ImportItemStatus =
-        importedIds.has(transaction.externalId) || match?.kind === 'imported'
-          ? 'imported'
-          : isBillMovement(transaction)
-            ? 'bill_payment'
-            : isSavingsMove(transaction)
-              ? 'savings'
-              : transferOf
-                ? 'transfer'
-                : duplicateOf
-                  ? 'possible_duplicate'
-                  : 'new';
+      const status = statusOf(transaction);
 
       const suggestion = suggester.suggest(transaction.title, transaction.type);
+      let salaryOf: SalaryOf | null = null;
+      let salarySuggested = false;
+      const salaryRow = salaryOfRows.get(transaction.externalId);
+      if (salaryRow) {
+        salaryOf = salaryRow.salaryOf;
+        salarySuggested = salaryRow.suggested;
+      }
       return {
         ...transaction,
         status,
@@ -207,6 +227,8 @@ export const previewTransactionImportUseCase = async (
         savingsAccountId: status === 'savings' ? savingsAccountId : null,
         suggestedCategoryId: suggestion.categoryId,
         suggestionSource: suggestion.source,
+        salaryOf,
+        salarySuggested,
       };
     }),
   };
@@ -237,15 +259,37 @@ export const confirmTransactionImportUseCase = async (
   const categoryIds = [...new Set(transactionItems.map((item) => item.categoryId!))];
   for (const categoryId of categoryIds) await validateCategoryExistsForUser(categoryId, userId);
 
+  // Entrada marcada como salário: conta no período da ocorrência que ela paga. Vale para toda
+  // linha, mesmo a que vira transferência ou confirma um lançamento: vínculo inválido nunca passa.
+  const salaryById = new Map<string, SalaryRecurrenceDay>();
+  const linkedItems = items.filter((item) => item.recurringTransactionId);
+  if (linkedItems.length > 0 && account.type !== 'checking') {
+    throw new BadRequestError('Salário só entra em conta corrente');
+  }
+  if (linkedItems.some((item) => item.type !== 'income')) {
+    throw new BadRequestError('Só uma entrada pode ser o salário');
+  }
+  for (const item of linkedItems) {
+    if (salaryById.has(item.recurringTransactionId!)) continue;
+    const recurrence = await validateIncomeRecurrence(item.recurringTransactionId!, userId);
+    salaryById.set(item.recurringTransactionId!, recurrence);
+  }
+
   // Um período por dia de cobrança, não por linha: extratos têm dezenas de lançamentos no
   // mesmo dia (e numa fatura todas as compras vencem no mesmo dia).
   const periodByDay = new Map<string, string>();
   const rows = [];
   for (const item of transactionItems) {
+    let salary: SalaryRecurrenceDay | null = null;
+    let recurringTransactionId: string | null = null;
+    if (item.recurringTransactionId) {
+      recurringTransactionId = item.recurringTransactionId;
+      salary = salaryById.get(recurringTransactionId)!;
+    }
     const billingDate =
       billDueDate && account.type === 'credit_card'
         ? billDueDate
-        : billingDateFor(account, item.date);
+        : periodDateFor(account, item.date, salary);
     const day = spDayString(billingDate);
     let periodId = periodByDay.get(day);
     if (!periodId) {
@@ -261,7 +305,7 @@ export const confirmTransactionImportUseCase = async (
       description: null,
       date: item.date,
       periodId,
-      recurringTransactionId: null,
+      recurringTransactionId,
       externalId: item.externalId,
       accountId: account.id,
     });

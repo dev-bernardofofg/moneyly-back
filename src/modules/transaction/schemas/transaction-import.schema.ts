@@ -48,6 +48,11 @@ export const confirmImportSchema = z
               .string()
               .uuid('O ID da caixinha deve ser um UUID válido.')
               .optional(),
+            // Recorrência de salário que esta entrada paga: ela conta no período da ocorrência.
+            recurringTransactionId: z
+              .string()
+              .uuid('O ID da recorrência deve ser um UUID válido.')
+              .optional(),
           })
           .refine(
             (item) =>

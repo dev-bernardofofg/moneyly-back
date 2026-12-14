@@ -86,7 +86,8 @@ export const updateTransaction = asyncHandler<AuthRequest>(async (req, res) => {
   const { id } = req.params;
   if (!id) throw new BadRequestError('ID da transação não fornecido');
 
-  const { type, title, amount, category, description, date, accountId } = req.body;
+  const { type, title, amount, category, description, date, accountId, recurringTransactionId } =
+    req.body;
 
   const updateData: UpdateTransactionData = {};
   if (date) updateData.date = new Date(date);
@@ -97,6 +98,9 @@ export const updateTransaction = asyncHandler<AuthRequest>(async (req, res) => {
   if (accountId) updateData.accountId = accountId;
   // string vazia é intenção de limpar a descrição — só `undefined` significa "não mexer"
   if (description !== undefined) updateData.description = description || null;
+  if (recurringTransactionId !== undefined) {
+    updateData.recurringTransactionId = recurringTransactionId;
+  }
 
   const transaction = await updateTransactionUseCase(id, req.user.id, updateData);
   return ResponseHandler.success(res, transaction, 'Transação atualizada com sucesso');

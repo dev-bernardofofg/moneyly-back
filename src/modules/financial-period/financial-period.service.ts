@@ -49,6 +49,11 @@ export const financialPeriodService = {
   },
 
   async findOrCreatePeriodForDate(userId: string, date: Date): Promise<string> {
+    const stored = await this.findOrCreatePeriodRowForDate(userId, date);
+    return stored.id;
+  },
+
+  async findOrCreatePeriodRowForDate(userId: string, date: Date): Promise<FinancialPeriod> {
     const days = await getPeriodDays(userId);
     // getCurrentFinancialPeriod extrai o dia SP do instante internamente.
     const period = getCurrentFinancialPeriod(
@@ -61,7 +66,7 @@ export const financialPeriodService = {
       period.startDate,
       period.endDate
     );
-    return stored.id;
+    return stored;
   },
 
   async getUserPeriods(userId: string) {

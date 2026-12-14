@@ -10,7 +10,7 @@ import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { requireUser } from '@modules/user';
 import { buildOpeningBalances } from '../helpers/carry-over';
-import { getOccurrenceKey } from '../helpers/occurrence-key';
+import { getOccurrenceKey, materializedOccurrenceKeys } from '../helpers/occurrence-key';
 import type { PeriodOccurrence } from '../overview.types';
 
 export const getPeriodProjectionUseCase = async (userId: string, periodId?: string) => {
@@ -45,11 +45,7 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
     .filter(balances.counts)
     .reduce((total, leg) => total + (leg.type === 'income' ? leg.amount : -leg.amount), 0);
 
-  const materializedRecurrences = new Set(
-    transactions
-      .filter((transaction) => transaction.recurringTransactionId)
-      .map((transaction) => getOccurrenceKey(transaction.recurringTransactionId!, transaction.date))
-  );
+  const materializedRecurrences = materializedOccurrenceKeys(transactions, recurrences);
 
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const defaultAccount = accounts.find((account) => account.isDefault);

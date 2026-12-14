@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { Transaction } from '@infra/db/schema.types';
+import type { RecurringTransaction, Transaction } from '@infra/db/schema.types';
 import type { confirmImportSchema } from './schemas/transaction-import.schema';
 
 export type TransactionType = 'income' | 'expense';
@@ -26,6 +26,32 @@ export interface UpdateTransactionData {
   date?: Date;
   periodId?: string;
   accountId?: string;
+  // null desfaz o vínculo com a recorrência de salário; undefined não mexe.
+  recurringTransactionId?: string | null;
+}
+
+export type SalaryRecurrenceDay = Pick<RecurringTransaction, 'dayOfMonth' | 'nextExecution'>;
+
+export type SalaryRecurrenceInput = SalaryRecurrenceDay & Pick<RecurringTransaction, 'amount'>;
+
+export type SalaryRowInput = Pick<OfxTransaction, 'externalId' | 'type' | 'amount' | 'date'>;
+
+export interface SalaryRowSuggestion {
+  occurrenceDate: Date;
+  suggested: boolean;
+}
+
+export interface SalaryRowView {
+  suggested: boolean;
+  salaryOf: SalaryOf;
+}
+
+// Período em que a entrada conta se for marcada como salário.
+export interface SalaryOf {
+  recurringTransactionId: string;
+  occurrenceDate: Date;
+  periodStart: Date;
+  periodEnd: Date;
 }
 
 export interface TransactionFiltersQuery {

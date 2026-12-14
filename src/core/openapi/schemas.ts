@@ -379,6 +379,18 @@ export const TransactionImportPreviewSchema = registry.register(
         savingsAccountId: z.string().uuid().nullable(),
         suggestedCategoryId: z.string().uuid().nullable(),
         suggestionSource: z.enum(['history', 'rule', 'fallback']),
+        // Entrada perto de uma ocorrência do salário: confirmar com recurringTransactionId faz ela
+        // contar no período indicado. Null fora de conta corrente e em linha que não é entrada nova.
+        salaryOf: z
+          .object({
+            recurringTransactionId: z.string().uuid(),
+            occurrenceDate: isoDate,
+            periodStart: isoDate,
+            periodEnd: isoDate,
+          })
+          .nullable(),
+        // A entrada que o app toma como salário; as demais com salaryOf podem ser marcadas à mão.
+        salarySuggested: z.boolean(),
       })
     ),
   })

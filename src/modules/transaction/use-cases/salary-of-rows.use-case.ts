@@ -1,0 +1,57 @@
+import { spDayString } from '@core/helpers/dates';
+import type { Account, FinancialPeriod } from '@infra/db/schema.types';
+import { financialPeriodService } from '@modules/financial-period';
+import {
+  pickSalaryRecurrence,
+  salaryOccurrenceNear,
+} from '@modules/recurring-transaction/helpers/salary-occurrence';
+import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { suggestSalaryRows } from '../helpers/salary-suggestion';
+import { transactionRepository } from '../repositories/transaction.repository';
+import type { SalaryRowInput, SalaryRowView } from '../transaction.types';
+
+/**
+ * Entradas do extrato que podem ser o salário, com o período em que contariam. Só conta
+ * corrente: salário não cai em cartão nem em caixinha.
+ */
+export const salaryOfPendingRows = async (
+  userId: string,
+  account: Pick<Account, 'type'>,
+  rows: SalaryRowInput[]
+): Promise<Map<string, SalaryRowView>> => {
+  const views = new Map<string, SalaryRowView>();
+  if (account.type !== 'checking') return views;
+
+  const salary = pickSalaryRecurrence(await recurringTransactionRepository.findByUserId(userId));
+  if (!salary) return views;
+
+  const linked = await transactionRepository.findByRecurringTransactionId(salary.id, userId);
+  const linkedOccurrences = linked.flatMap(({ date }) => {
+    const occurrence = salaryOccurrenceNear(salary, date);
+    return occurrence ? [occurrence] : [];
+  });
+
+  const periodByDay = new Map<string, FinancialPeriod>();
+  for (const [externalId, { occurrenceDate, suggested }] of suggestSalaryRows(
+    rows,
+    salary,
+    linkedOccurrences
+  )) {
+    const day = spDayString(occurrenceDate);
+    let period = periodByDay.get(day);
+    if (!period) {
+      period = await financialPeriodService.findOrCreatePeriodRowForDate(userId, occurrenceDate);
+      periodByDay.set(day, period);
+    }
+    views.set(externalId, {
+      suggested,
+      salaryOf: {
+        recurringTransactionId: salary.id,
+        occurrenceDate,
+        periodStart: period.startDate,
+        periodEnd: period.endDate,
+      },
+    });
+  }
+  return views;
+};

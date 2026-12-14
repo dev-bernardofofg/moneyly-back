@@ -1,9 +1,9 @@
 import { parseTransactionDate } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
-import { billingDateFor } from '@modules/account/helpers/billing-date';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { notifyTransactionCreated } from '@modules/notification';
+import { periodDateFor } from '../helpers/period-date';
 import { transactionRepository } from '../repositories/transaction.repository';
 import type { ITransaction } from '../transaction.types';
 import { validateCategoryExistsForUser } from '../validations/transaction.validation';
@@ -18,7 +18,7 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
   // Cartão: o período é o do vencimento da fatura, não o da compra.
   const periodId = await financialPeriodService.findOrCreatePeriodForDate(
     userId,
-    billingDateFor(account, transactionDate)
+    periodDateFor(account, transactionDate, null)
   );
 
   let recurringTransactionId: string | null = null;
