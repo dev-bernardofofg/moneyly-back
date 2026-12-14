@@ -322,6 +322,7 @@ describe('Card open bill', () => {
         ).body.data.billsPaid as number;
 
       expect(await importPayment('partial', 30000)).toBe(0);
+      expect(await storedOpenBills()).toEqual([expect.objectContaining({ amount: 80000 })]);
       expect(await importPayment('full', 80000)).toBe(1);
     });
 
@@ -330,6 +331,7 @@ describe('Card open bill', () => {
       await addSalary(nextDay(dueDate));
       const { year, month, day } = spParts(today);
       const chargedAt = spMidnightPlusDays(year, month, day, -2);
+      const charged = spParts(chargedAt);
       const informedAt = spMidnightPlusDays(year, month, day, -4);
       const recurrence = (accountId: string) =>
         db.insert(recurringTransactions).values({
@@ -340,12 +342,12 @@ describe('Card open bill', () => {
           type: 'expense',
           amount: 1500,
           frequency: 'monthly',
-          dayOfMonth: spParts(chargedAt).day,
+          dayOfMonth: charged.day,
           startDate: chargedAt,
           // Já executada pelo cron: a próxima fica no mês seguinte e não conta parcela.
           totalInstallments: 1,
           executedInstallments: 1,
-          nextExecution: spMidnightOf(year, month + 1, spParts(chargedAt).day),
+          nextExecution: spMidnightOf(charged.year, charged.month + 1, charged.day),
         });
       const informedCard = await createCard('Cartão Recorrência Informado');
       const plainCard = await createCard('Cartão Recorrência Sem Informe');
