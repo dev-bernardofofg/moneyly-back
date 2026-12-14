@@ -1,0 +1,228 @@
+import { spMidnight } from '@core/helpers/dates';
+import {
+  historyDueDates,
+  toHistoryBills,
+  toInstallmentItems,
+} from '@modules/overview/helpers/card-bill-history';
+
+const day = (value: string) => spMidnight(value);
+const card = { dueDay: 7 };
+const openDue = day('2027-01-07');
+
+const known = (due: string, amount: number) => ({ accountId: 'c', due: day(due), amount });
+const posted = (title: string, number: number, total: number, due: string, amount: number) => ({
+  accountId: 'c',
+  title,
+  number,
+  total,
+  amount,
+  due: day(due),
+  dueDay: 7,
+  categoryId: 'k',
+  categoryName: 'Compras',
+});
+const projected = (title: string, number: number, total: number, due: string, amount: number) => ({
+  accountId: 'c',
+  title,
+  number,
+  total,
+  amount,
+  due: day(due),
+  categoryId: 'k',
+  categoryName: 'Compras',
+});
+const payment = (due: string) => ({
+  id: 'p',
+  userId: 'u',
+  accountId: 'c',
+  dueDate: day(due),
+  source: 'manual' as const,
+  paidAt: day(due),
+  createdAt: day(due),
+});
+const informed = (due: string, amount: number) => ({
+  accountId: 'c',
+  due: day(due),
+  amount,
+  informedAt: day('2026-12-13'),
+});
+
+describe('historyDueDates', () => {
+  it('lists one due date a month from the first known bill to the last projected one', () => {
+    expect(historyDueDates(card, openDue, day('2026-11-07'), day('2027-03-07'))).toEqual(
+      ['2026-11-07', '2026-12-07', '2027-01-07', '2027-02-07', '2027-03-07'].map(day)
+    );
+  });
+
+  it('goes back twelve bills at most', () => {
+    const dues = historyDueDates(card, openDue, day('2025-05-07'), null);
+
+    expect(dues).toHaveLength(13);
+    expect(dues[0]).toEqual(day('2026-01-07'));
+  });
+
+  it('goes ahead twelve bills at most', () => {
+    const dues = historyDueDates(card, openDue, null, day('2029-01-07'));
+
+    expect(dues).toHaveLength(13);
+    expect(dues.at(-1)).toEqual(day('2028-01-07'));
+  });
+
+  it('shows only the open bill of a card with no history', () => {
+    expect(historyDueDates(card, openDue, null, null)).toEqual([openDue]);
+  });
+
+  it('uses the last day of a month that is too short for the due day', () => {
+    const dues = historyDueDates({ dueDay: 31 }, day('2027-03-31'), day('2027-01-31'), null);
+
+    expect(dues).toEqual(['2027-01-31', '2027-02-28', '2027-03-31'].map(day));
+  });
+});
+
+describe('toHistoryBills', () => {
+  const base = { openDue, known: [], posted: [], projected: [], informed: [], payments: [] };
+
+  it('reports a paid bill with its real amounts', () => {
+    const [bill] = toHistoryBills({
+      ...base,
+      dues: [day('2026-12-07')],
+      known: [known('2026-12-07', 728523)],
+      posted: [posted('LG', 1, 5, '2026-12-07', 273677)],
+      projected: [projected('LG', 9, 9, '2026-12-07', 99999)],
+      informed: [informed('2026-12-07', 900000)],
+      payments: [payment('2026-12-07')],
+    });
+
+    expect(bill).toEqual({
+      dueDate: day('2026-12-07'),
+      status: 'closed',
+      total: 728523,
+      installments: 273677,
+      other: 454846,
+      informed: null,
+      payment: { paidAt: day('2026-12-07'), source: 'manual' },
+    });
+  });
+
+  it('keeps a closed bill without payment as closed and pending', () => {
+    const [bill] = toHistoryBills({
+      ...base,
+      dues: [day('2026-12-07')],
+      known: [known('2026-12-07', 50000)],
+    });
+
+    expect(bill).toMatchObject({ status: 'closed', total: 50000, payment: null });
+  });
+
+  it('uses the informed amount of the open bill when it is greater', () => {
+    const [bill] = toHistoryBills({
+      ...base,
+      dues: [openDue],
+      projected: [projected('LG', 2, 5, '2027-01-07', 95934)],
+      informed: [informed('2027-01-07', 233637)],
+    });
+
+    expect(bill).toEqual({
+      dueDate: openDue,
+      status: 'open',
+      total: 233637,
+      installments: 95934,
+      other: 137703,
+      informed: 233637,
+      payment: null,
+    });
+  });
+
+  it('marks a bill after the open one as projected, made of installments only', () => {
+    const [bill] = toHistoryBills({
+      ...base,
+      dues: [day('2027-02-07')],
+      projected: [projected('LG', 3, 5, '2027-02-07', 95934)],
+    });
+
+    expect(bill).toMatchObject({
+      status: 'projected',
+      total: 95934,
+      installments: 95934,
+      other: 0,
+    });
+  });
+
+  it('never reports a negative amount when refunds exceed the other purchases', () => {
+    const [bill] = toHistoryBills({
+      ...base,
+      dues: [day('2026-12-07')],
+      known: [known('2026-12-07', 1000)],
+      posted: [posted('LG', 1, 5, '2026-12-07', 5000)],
+    });
+
+    expect(bill).toMatchObject({ total: 1000, installments: 1000, other: 0 });
+  });
+
+  it('fills a month with no entries with zeros', () => {
+    const [bill] = toHistoryBills({ ...base, dues: [day('2026-11-07')] });
+
+    expect(bill).toEqual({
+      dueDate: day('2026-11-07'),
+      status: 'closed',
+      total: 0,
+      installments: 0,
+      other: 0,
+      informed: null,
+      payment: null,
+    });
+  });
+});
+
+describe('toInstallmentItems', () => {
+  const dues = ['2026-12-07', '2027-01-07', '2027-02-07', '2027-03-07', '2027-04-07'].map(day);
+  const lg = [
+    projected('LG', 2, 5, '2027-01-07', 52944),
+    projected('LG', 3, 5, '2027-02-07', 52944),
+    projected('LG', 4, 5, '2027-03-07', 52944),
+    projected('LG', 5, 5, '2027-04-07', 52944),
+  ];
+
+  it('lists each installment of a purchase and what is left to pay', () => {
+    const items = toInstallmentItems([posted('LG', 1, 5, '2026-12-07', 52944)], lg, dues, [
+      day('2026-12-07'),
+    ]);
+
+    expect(items).toEqual([
+      {
+        title: 'LG',
+        amount: 52944,
+        count: 5,
+        remaining: 211776,
+        installments: [
+          { number: 1, dueDate: day('2026-12-07'), projected: false },
+          { number: 2, dueDate: day('2027-01-07'), projected: true },
+          { number: 3, dueDate: day('2027-02-07'), projected: true },
+          { number: 4, dueDate: day('2027-03-07'), projected: true },
+          { number: 5, dueDate: day('2027-04-07'), projected: true },
+        ],
+      },
+    ]);
+  });
+
+  it('leaves out a purchase that ended before the first column', () => {
+    const old = [posted('PIX', 3, 3, '2026-10-07', 177743)];
+
+    expect(toInstallmentItems(old, [], dues, [])).toEqual([]);
+  });
+
+  it('orders the purchases by what is left to pay', () => {
+    const airbnb = [projected('Airbnb', 2, 4, '2027-01-07', 16750)];
+    const items = toInstallmentItems([], [...airbnb, ...lg], dues, []);
+
+    expect(items.map(({ title }) => title)).toEqual(['LG', 'Airbnb']);
+  });
+
+  it('counts an installment beyond the last column as left to pay without listing it', () => {
+    const short = dues.slice(0, 2);
+    const [item] = toInstallmentItems([], lg, short, []);
+
+    expect(item!.installments).toHaveLength(1);
+    expect(item!.remaining).toBe(211776);
+  });
+});
