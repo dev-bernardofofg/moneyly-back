@@ -1,7 +1,9 @@
 import { spMidnight } from '@core/helpers/dates';
 import {
+  groupSeries,
   projectCardInstallments,
   projectInstallments,
+  toInstallmentLines,
 } from '@modules/transaction/helpers/project-installments';
 
 const due = (month: string) => spMidnight(`${month}-05`);
@@ -247,7 +249,29 @@ describe('projectInstallments', () => {
         amount: 12345,
         categoryId: 'x',
         categoryName: 'Compras',
+        title: 'Loja',
+        number: 3,
+        total: 3,
       },
     ]);
+  });
+});
+
+describe('toInstallmentLines', () => {
+  it('reads the number and total and takes the mark out of the title', () => {
+    const lines = [line('Loja - Parcela 2/3', '2027-01'), line('Padaria Central', '2027-01')];
+
+    expect(toInstallmentLines(lines)).toEqual([
+      { ...line('Loja - Parcela 2/3', '2027-01'), title: 'Loja', number: 2, total: 3 },
+    ]);
+  });
+});
+
+describe('groupSeries', () => {
+  it('keeps purchases of the same store and length apart when the amount differs', () => {
+    const cheap = { accountId: 'c', title: 'Loja', total: 3, amount: 10000 };
+    const dear = { accountId: 'c', title: 'Loja', total: 3, amount: 30000 };
+
+    expect(groupSeries([dear, cheap, cheap])).toEqual([[cheap, cheap], [dear]]);
   });
 });

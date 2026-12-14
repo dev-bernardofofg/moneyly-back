@@ -1,0 +1,177 @@
+/**
+ * Integration tests for GET /overview/card-bills/history
+ */
+
+import request from 'supertest';
+import { spDayString, spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
+import { invoiceDueDate } from '@modules/account/helpers/billing-date';
+import { app } from '../../src/server';
+
+const CLOSING_DAY = 25;
+const DUE_DAY = 5;
+
+type Auth = { Authorization: string };
+
+describe('Card bill history', () => {
+  const today = spMidnight(new Date());
+  const openDue = invoiceDueDate(today, CLOSING_DAY, DUE_DAY);
+  const { year, month } = spParts(openDue);
+  const previousDue = spMidnightOf(year, month - 1, DUE_DAY);
+  const nextDue = spMidnightOf(year, month + 1, DUE_DAY);
+
+  let auth: Auth;
+  let categoryId: string;
+  let checkingId: string;
+
+  const signUp = async (name: string) => {
+    const res = await request(app)
+      .post('/auth/sign-up')
+      .send({ name, email: `${name}${Date.now()}@test.com`, password: 'password123' });
+    return { Authorization: `Bearer ${res.body.data.accessToken as string}` };
+  };
+
+  const createCard = async (owner: Auth, name: string) =>
+    (
+      await request(app)
+        .post('/accounts')
+        .set(owner)
+        .send({ type: 'credit_card', name, closingDay: CLOSING_DAY, dueDay: DUE_DAY })
+        .expect(201)
+    ).body.data.id as string;
+
+  const history = (owner: Auth, accountId?: string) =>
+    request(app).get('/overview/card-bills/history').set(owner).query({ accountId });
+
+  beforeAll(async () => {
+    auth = await signUp('bill-history');
+    const [checking] = (await request(app).get('/accounts').set(auth)).body.data;
+    checkingId = checking.id;
+    const category = await request(app)
+      .post('/categories/create')
+      .set(auth)
+      .send({ name: `Histórico ${Date.now()}` });
+    categoryId = category.body.data.id;
+  });
+
+  it('shows only the open bill of a card with no entries', async () => {
+    const cardId = await createCard(auth, 'Cartão Vazio');
+
+    const res = await history(auth, cardId).expect(200);
+
+    expect(res.body.data).toEqual({
+      accountId: cardId,
+      bills: [
+        {
+          dueDate: openDue.toISOString(),
+          status: 'open',
+          total: 0,
+          installments: 0,
+          other: 0,
+          informed: null,
+          payment: null,
+        },
+      ],
+      installmentItems: [],
+    });
+  });
+
+  it('lays out the paid bill, the open one and the installments still to come', async () => {
+    const cardId = await createCard(auth, 'Cartão Parcelado');
+    await request(app)
+      .post('/transactions/import')
+      .set(auth)
+      .send({
+        accountId: cardId,
+        accountKey: 'nubank:fatura',
+        through: today.toISOString(),
+        billDueDate: previousDue.toISOString(),
+        items: [
+          {
+            externalId: 'nubank-pdf:history:installment',
+            type: 'expense',
+            title: 'Loja - Parcela 1/3',
+            amount: 10000,
+            date: previousDue.toISOString(),
+            categoryId,
+          },
+          {
+            externalId: 'nubank-pdf:history:purchase',
+            type: 'expense',
+            title: 'Padaria',
+            amount: 2500,
+            date: previousDue.toISOString(),
+            categoryId,
+          },
+        ],
+      })
+      .expect(201);
+    await request(app)
+      .post(`/accounts/${cardId}/bill-payment`)
+      .set(auth)
+      .send({ dueDate: spDayString(previousDue) })
+      .expect(200);
+
+    const { bills, installmentItems } = (await history(auth, cardId).expect(200)).body.data;
+
+    expect(bills).toMatchObject([
+      {
+        dueDate: previousDue.toISOString(),
+        status: 'closed',
+        total: 12500,
+        installments: 10000,
+        other: 2500,
+        payment: { source: 'manual' },
+      },
+      { dueDate: openDue.toISOString(), status: 'open', total: 10000, installments: 10000 },
+      { dueDate: nextDue.toISOString(), status: 'projected', total: 10000, installments: 10000 },
+    ]);
+    expect(installmentItems).toEqual([
+      {
+        title: 'Loja',
+        amount: 10000,
+        count: 3,
+        remaining: 20000,
+        installments: [
+          { number: 1, dueDate: previousDue.toISOString(), projected: false },
+          { number: 2, dueDate: openDue.toISOString(), projected: true },
+          { number: 3, dueDate: nextDue.toISOString(), projected: true },
+        ],
+      },
+    ]);
+  });
+
+  it('shows the open bill with the same total as the dashboard', async () => {
+    const cardId = await createCard(auth, 'Cartão Coerente');
+    await request(app).put(`/accounts/${cardId}/open-bill`).set(auth).send({ amount: 80000 });
+
+    const { bills } = (await history(auth, cardId).expect(200)).body.data;
+    const dashboard = (await request(app).get('/overview/card-bills').set(auth).expect(200)).body
+      .data.bills as { accountId: string; dueDate: string; total: number }[];
+    const shown = dashboard.find((bill) => bill.accountId === cardId)!;
+
+    expect(shown.total).toBe(80000);
+    expect(
+      (bills as { dueDate: string; total: number }[]).find((bill) => bill.dueDate === shown.dueDate)
+    ).toMatchObject({ total: 80000, informed: 80000 });
+  });
+
+  it('refuses an account that is not a card', async () => {
+    await history(auth, checkingId).expect(400);
+  });
+
+  it('does not find the card of another user', async () => {
+    const cardId = await createCard(auth, 'Cartão Alheio');
+    const stranger = await signUp('bill-history-stranger');
+
+    await history(stranger, cardId).expect(404);
+  });
+
+  it('requires a valid accountId', async () => {
+    await history(auth).expect(400);
+    await history(auth, 'not-a-uuid').expect(400);
+  });
+
+  it('requires authentication', async () => {
+    await request(app).get('/overview/card-bills/history').expect(401);
+  });
+});

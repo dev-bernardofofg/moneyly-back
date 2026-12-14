@@ -525,6 +525,44 @@ export const CardBillsSchema = registry.register(
   })
 );
 
+const cardBillPayment = z.object({ paidAt: isoDate, source: z.enum(['manual', 'import']) });
+
+export const CardBillHistorySchema = registry.register(
+  'CardBillHistory',
+  z.object({
+    accountId: z.string().uuid(),
+    // Uma fatura por mês, da mais antiga com lançamento até a última parcela prevista.
+    bills: z.array(
+      z.object({
+        dueDate: isoDate,
+        // Pelo fechamento do cartão: closed já fechou (paga ou não), open ainda recebe compras,
+        // projected vem depois da aberta e só tem parcelas previstas.
+        status: z.enum(['closed', 'open', 'projected']),
+        total: money,
+        // Parcelas lançadas mais as previstas; other é o resto do total.
+        installments: money,
+        other: money,
+        // Valor informado para este vencimento; total é o maior entre ele e o que se conhece.
+        informed: money.nullable(),
+        payment: cardBillPayment.nullable(),
+      })
+    ),
+    installmentItems: z.array(
+      z.object({
+        title: z.string(),
+        amount: money,
+        count: z.number().int(),
+        // Parcelas em fatura sem pagamento, da anterior à aberta em diante, mesmo além da última
+        // coluna.
+        remaining: money,
+        installments: z.array(
+          z.object({ number: z.number().int(), dueDate: isoDate, projected: z.boolean() })
+        ),
+      })
+    ),
+  })
+);
+
 export const ForecastResponseSchema = registry.register(
   'ForecastResponse',
   z.object({

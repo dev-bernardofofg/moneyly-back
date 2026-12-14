@@ -8,10 +8,12 @@ import {
   FinancialPeriodSummarySchema,
   FinancialInsightsSchema,
   ForecastResponseSchema,
+  CardBillHistorySchema,
   CardBillsSchema,
 } from '@core/openapi/schemas';
 import { ok, route } from '@core/openapi/route';
 import {
+  cardBillHistoryQuerySchema,
   getAvailablePeriodsQuerySchema,
   getDashboardOverviewQuerySchema,
 } from './schemas/overview.schema';
@@ -54,4 +56,12 @@ route({
   summary: 'Faturas de cartão: as abertas no período atual, as do período nos demais',
   query: z.object({ periodId: z.string().uuid().optional() }),
   ok: ok(wrapSuccess(CardBillsSchema)),
+});
+route({
+  method: 'get',
+  path: '/overview/card-bills/history',
+  tag: 'Overview',
+  summary: 'Histórico mensal das faturas de um cartão e suas compras parceladas',
+  query: cardBillHistoryQuerySchema,
+  ok: ok(wrapSuccess(CardBillHistorySchema)),
 });

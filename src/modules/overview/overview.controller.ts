@@ -6,8 +6,13 @@ import {
   DEFAULT_FINANCIAL_DAY_END,
   DEFAULT_FINANCIAL_DAY_START,
 } from '@modules/user/user.constants';
-import type { DashboardOverviewRequest, PeriodIdQuery } from './overview.types';
+import type {
+  CardBillHistoryQuery,
+  DashboardOverviewRequest,
+  PeriodIdQuery,
+} from './overview.types';
 import { getAvailablePeriodsUseCase } from './use-cases/get-available-periods.use-case';
+import { getCardBillHistoryUseCase } from './use-cases/get-card-bill-history.use-case';
 import { getCardBillsUseCase } from './use-cases/get-card-bills.use-case';
 import { getDashboardOverviewUseCase } from './use-cases/get-dashboard-overview.use-case';
 import { getDashboardPreviewsUseCase } from './use-cases/get-dashboard-previews.use-case';
@@ -85,4 +90,10 @@ export const getCardBills = asyncHandler<AuthRequest>(async (req, res) => {
   const { periodId } = req.query as PeriodIdQuery;
   const bills = await getCardBillsUseCase(req.user.id, periodId);
   return ResponseHandler.success(res, bills, 'Faturas do período recuperadas com sucesso');
+});
+
+export const getCardBillHistory = asyncHandler<AuthRequest>(async (req, res) => {
+  const { accountId } = req.query as unknown as CardBillHistoryQuery;
+  const history = await getCardBillHistoryUseCase(req.user.id, accountId);
+  return ResponseHandler.success(res, history, 'Histórico de faturas recuperado com sucesso');
 });

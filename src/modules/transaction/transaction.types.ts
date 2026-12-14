@@ -100,8 +100,13 @@ export interface InstallmentLine extends BillLine {
 }
 
 export type ProjectedInstallment = Pick<
-  BillLine,
-  'accountId' | 'due' | 'amount' | 'categoryId' | 'categoryName'
+  InstallmentLine,
+  'accountId' | 'due' | 'amount' | 'categoryId' | 'categoryName' | 'title' | 'number' | 'total'
+>;
+
+export type InstallmentSeriesKey = Pick<
+  InstallmentLine,
+  'accountId' | 'title' | 'total' | 'amount'
 >;
 
 export interface NubankBillEntry {

@@ -4,7 +4,13 @@ import type { CardBillPayment, Category } from '@infra/db/schema.types';
 import type { AccountFreshness } from '@modules/account/account.types';
 import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
-import type { CategoryChartData, TransactionStats } from '@modules/transaction/transaction.types';
+import type {
+  CategoryChartData,
+  InstallmentLine,
+  InstallmentSeriesKey,
+  ProjectedInstallment,
+  TransactionStats,
+} from '@modules/transaction/transaction.types';
 import type {
   getAvailablePeriodsQuerySchema,
   getDashboardOverviewQuerySchema,
@@ -227,6 +233,70 @@ export interface CardBillCategory {
   name: string;
   amount: number;
 }
+
+// Pelo fechamento do cartão, não pelo pagamento: fatura fechada e não paga continua `closed`.
+export type CardBillHistoryStatus = 'closed' | 'open' | 'projected';
+
+export interface CardBillHistoryBill {
+  dueDate: Date;
+  status: CardBillHistoryStatus;
+  total: number;
+  installments: number;
+  other: number;
+  informed: number | null;
+  payment: LastPaidBill['payment'] | null;
+}
+
+export interface InstallmentCell {
+  number: number;
+  dueDate: Date;
+  projected: boolean;
+}
+
+export interface InstallmentItem {
+  title: string;
+  amount: number;
+  count: number;
+  remaining: number;
+  installments: InstallmentCell[];
+}
+
+export interface InstallmentSeriesCell extends InstallmentSeriesKey {
+  number: number;
+  due: Date;
+  projected: boolean;
+}
+
+export interface CardBillHistory {
+  accountId: string;
+  bills: CardBillHistoryBill[];
+  installmentItems: InstallmentItem[];
+}
+
+export interface DueRange {
+  first: Date | null;
+  last: Date | null;
+}
+
+export interface CardBillHistoryQuery {
+  accountId: string;
+}
+
+// Tudo já filtrado para um cartão só.
+export interface HistoryBillsInput {
+  dues: Date[];
+  openDue: Date;
+  known: BillAmount[];
+  posted: InstallmentLine[];
+  projected: ProjectedInstallment[];
+  informed: InformedBill[];
+  payments: CardBillPayment[];
+}
+
+export type CardBillProjection = Pick<
+  ProjectedInstallment,
+  'categoryId' | 'categoryName' | 'amount'
+>;
 
 export interface CardBillAmounts {
   total: number;
