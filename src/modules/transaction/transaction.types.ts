@@ -32,6 +32,28 @@ export interface UpdateTransactionData {
 
 export type SalaryRecurrenceDay = Pick<RecurringTransaction, 'dayOfMonth' | 'nextExecution'>;
 
+export type SalaryRecurrenceInput = SalaryRecurrenceDay & Pick<RecurringTransaction, 'amount'>;
+
+export type SalaryRowInput = Pick<OfxTransaction, 'externalId' | 'type' | 'amount' | 'date'>;
+
+export interface SalaryRowSuggestion {
+  occurrenceDate: Date;
+  suggested: boolean;
+}
+
+export interface SalaryRowView {
+  suggested: boolean;
+  salaryOf: SalaryOf;
+}
+
+// Período em que a entrada conta se for marcada como salário.
+export interface SalaryOf {
+  recurringTransactionId: string;
+  occurrenceDate: Date;
+  periodStart: Date;
+  periodEnd: Date;
+}
+
 export interface TransactionFiltersQuery {
   category?: string;
   startDate?: string;

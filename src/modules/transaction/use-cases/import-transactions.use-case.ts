@@ -12,6 +12,7 @@ import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
+import { salaryOfPendingRows } from './salary-of-rows.use-case';
 import { convertToTransfer, findTransferMatches, moveToSavings } from './import-transfers.use-case';
 import {
   buildImportCategorySuggester,
@@ -36,6 +37,7 @@ import type {
   ImportItemStatus,
   OfxStatement,
   OfxTransaction,
+  SalaryOf,
   SalaryRecurrenceDay,
   TransferMatch,
 } from '../transaction.types';
@@ -175,6 +177,7 @@ export const previewTransactionImportUseCase = async (
     )
   );
   const suggester = buildImportCategorySuggester(history, categories);
+  const salaryOfRows = await salaryOfPendingRows(userId, account, pendingRows);
 
   return {
     accountId: account.id,
@@ -204,6 +207,14 @@ export const previewTransactionImportUseCase = async (
                   : 'new';
 
       const suggestion = suggester.suggest(transaction.title, transaction.type);
+      let salaryOf: SalaryOf | null = null;
+      let salarySuggested = false;
+      const salaryRow = salaryOfRows.get(transaction.externalId);
+      // Linha que vira transferência, caixinha ou duplicata não é lançada como entrada.
+      if (salaryRow && status === 'new') {
+        salaryOf = salaryRow.salaryOf;
+        salarySuggested = salaryRow.suggested;
+      }
       return {
         ...transaction,
         status,
@@ -212,6 +223,8 @@ export const previewTransactionImportUseCase = async (
         savingsAccountId: status === 'savings' ? savingsAccountId : null,
         suggestedCategoryId: suggestion.categoryId,
         suggestionSource: suggestion.source,
+        salaryOf,
+        salarySuggested,
       };
     }),
   };

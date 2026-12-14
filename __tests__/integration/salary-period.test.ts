@@ -191,4 +191,36 @@ describe('Salary period', () => {
     const { id } = await stored(externalId);
     await update(id, { recurringTransactionId: salaryId }).expect(400);
   });
+
+  it('suggests the salary among the incomes of a statement', async () => {
+    const line = (fitId: string, amount: string) =>
+      `<STMTTRN>\n<TRNTYPE>OTHER\n<DTPOSTED>20260804\n<TRNAMT>${amount}\n<FITID>${fitId}\n<MEMO>Pix recebido`;
+    const ofx = `
+OFXHEADER:100
+DATA:OFXSGML
+<OFX>
+<BANKACCTFROM><BANKID>0001<ACCTID>salary-preview</BANKACCTFROM>
+<BANKTRANLIST>
+${line('p1', '9440.00')}
+${line('p2', '617.27')}
+</BANKTRANLIST>
+</OFX>`;
+
+    const res = await request(app)
+      .post('/transactions/import/preview')
+      .set(auth)
+      .send({ file: Buffer.from(ofx, 'utf8').toString('base64url'), accountId: checkingId })
+      .expect(200);
+
+    const salaryOf = {
+      recurringTransactionId: salaryId,
+      occurrenceDate: '2026-08-06T03:00:00.000Z',
+      periodStart: '2026-08-05T03:00:00.000Z',
+      periodEnd: '2026-09-05T03:00:00.000Z',
+    };
+    expect(res.body.data.items).toMatchObject([
+      { amount: 944000, salaryOf, salarySuggested: true },
+      { amount: 61727, salaryOf, salarySuggested: false },
+    ]);
+  });
 });

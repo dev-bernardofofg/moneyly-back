@@ -1218,6 +1218,37 @@
                     "rule",
                     "fallback"
                   ]
+                },
+                "salaryOf": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "recurringTransactionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "occurrenceDate": {
+                      "type": "string",
+                      "example": "2026-05-17T00:00:00.000Z"
+                    },
+                    "periodStart": {
+                      "type": "string",
+                      "example": "2026-05-17T00:00:00.000Z"
+                    },
+                    "periodEnd": {
+                      "type": "string",
+                      "example": "2026-05-17T00:00:00.000Z"
+                    }
+                  },
+                  "required": [
+                    "recurringTransactionId",
+                    "occurrenceDate",
+                    "periodStart",
+                    "periodEnd"
+                  ]
+                },
+                "salarySuggested": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -1231,7 +1262,9 @@
                 "transferOf",
                 "savingsAccountId",
                 "suggestedCategoryId",
-                "suggestionSource"
+                "suggestionSource",
+                "salaryOf",
+                "salarySuggested"
               ]
             }
           }
@@ -8802,6 +8835,11 @@
                   },
                   "date": {
                     "type": "string"
+                  },
+                  "recurringTransactionId": {
+                    "type": "string",
+                    "nullable": true,
+                    "format": "uuid"
                   }
                 }
               }
@@ -9636,6 +9674,10 @@
                           "format": "uuid"
                         },
                         "savingsAccountId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "recurringTransactionId": {
                           "type": "string",
                           "format": "uuid"
                         }
