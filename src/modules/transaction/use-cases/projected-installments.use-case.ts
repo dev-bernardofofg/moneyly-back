@@ -1,5 +1,5 @@
 import type { Account } from '@infra/db/schema.types';
-import { projectInstallments, toBillLines } from '../helpers/project-installments';
+import { projectCardInstallments } from '../helpers/project-installments';
 import { transactionRepository } from '../repositories/transaction.repository';
 
 export const projectedInstallments = async (
@@ -8,5 +8,5 @@ export const projectedInstallments = async (
 ) => {
   const cardIds = cards.map((card) => card.id);
   const rows = await transactionRepository.findBillLines(userId, cardIds);
-  return projectInstallments(toBillLines(rows, cards));
+  return projectCardInstallments(rows, cards);
 };

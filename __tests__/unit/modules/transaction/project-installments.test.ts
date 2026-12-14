@@ -1,5 +1,8 @@
 import { spMidnight } from '@core/helpers/dates';
-import { projectInstallments } from '@modules/transaction/helpers/project-installments';
+import {
+  projectCardInstallments,
+  projectInstallments,
+} from '@modules/transaction/helpers/project-installments';
 
 const due = (month: string) => spMidnight(`${month}-05`);
 const line = (title: string, month: string, amount = 10000) => ({
@@ -144,6 +147,94 @@ describe('projectInstallments', () => {
     const inter = line('PIX CRED PARCELADO (Parcela 01 de 03) FULANO DE TAL', '2027-01');
 
     expect(dues([inter])).toHaveLength(2);
+  });
+
+  it('does not project an installment already posted after the last bill', () => {
+    const bill = [line('Loja - Parcela 1/3', '2027-01'), line('Loja - Parcela 2/3', '2027-02')];
+    const posted = [line('Loja - Parcela 3/3', '2027-03')];
+
+    expect(projectInstallments(bill, posted)).toEqual([]);
+  });
+
+  it('keeps projecting the installments after the posted one, each in its own bill', () => {
+    const bill = [line('Loja - Parcela 2/5', '2027-01')];
+    const posted = [line('Loja - Parcela 3/5', '2027-02')];
+
+    expect(projectInstallments(bill, posted).map((p) => p.due)).toEqual(
+      ['2027-03', '2027-04'].map(due)
+    );
+  });
+
+  it('discounts one projection per posted line when two equal purchases run together', () => {
+    const bill = [line('Loja - Parcela 2/3', '2027-01'), line('Loja - Parcela 2/3', '2027-01')];
+    const posted = [line('Loja - Parcela 3/3', '2027-02')];
+
+    expect(projectInstallments(bill, posted)).toHaveLength(1);
+  });
+
+  it('discounts the posted line from the purchase that is due in its bill', () => {
+    const bill = [line('Loja - Parcela 2/3', '2027-01'), line('Loja - Parcela 1/3', '2027-01')];
+    const posted = [line('Loja - Parcela 3/3', '2027-02')];
+
+    // A 3/3 de fevereiro é da compra mais antiga: a nova ainda deve a 2/3 e a 3/3.
+    expect(projectInstallments(bill, posted).map((p) => p.due)).toEqual(
+      ['2027-02', '2027-03'].map(due)
+    );
+  });
+
+  it('ignores a posted line with another amount', () => {
+    const bill = [line('Loja - Parcela 2/3', '2027-02')];
+
+    expect(projectInstallments(bill, [line('Loja - Parcela 3/3', '2027-03', 50000)])).toHaveLength(
+      1
+    );
+  });
+
+  it('ignores a posted line of another purchase', () => {
+    const bill = [line('Loja - Parcela 2/3', '2027-02')];
+
+    expect(projectInstallments(bill, [line('Mercado - Parcela 3/3', '2027-03')])).toHaveLength(1);
+  });
+
+  it('ignores a posted line that is not in the bill of its installment', () => {
+    const bill = [line('Loja - Parcela 2/3', '2027-02')];
+    const oldBill = line('Loja - Parcela 3/3', '2027-01');
+    const laterBill = line('Loja - Parcela 3/3', '2027-04');
+
+    expect(projectInstallments(bill, [oldBill, laterBill])).toHaveLength(1);
+  });
+
+  describe('projectCardInstallments', () => {
+    const cards = [{ id: 'c', dueDay: 5 }];
+    const row = (externalId: string | null, title: string, month: string) => ({
+      accountId: 'c',
+      externalId,
+      title,
+      amount: 10000,
+      categoryId: 'k',
+      categoryName: 'Compras',
+      startDate: spMidnight(`${month}-01`),
+      endDate: spMidnight(`${month}-28`),
+    });
+
+    it('does not project the installment that an OFX file already brought', () => {
+      const rows = [
+        row('nubank-pdf:a', 'Loja - Parcela 2/3', '2027-01'),
+        row('card:1:f1', 'Loja - Parcela 3/3', '2027-02'),
+      ];
+
+      expect(projectCardInstallments(rows, cards)).toEqual([]);
+    });
+
+    it('projects only from PDF bill lines', () => {
+      const rows = [
+        row('inter-pdf:a', 'Loja - Parcela 2/3', '2027-01'),
+        row('card:1:f1', 'Curso - Parcela 1/6', '2027-01'),
+        row(null, 'Academia - Parcela 1/6', '2027-01'),
+      ];
+
+      expect(projectCardInstallments(rows, cards).map((p) => p.due)).toEqual([due('2027-02')]);
+    });
   });
 
   it('takes the amount and category of the current line', () => {

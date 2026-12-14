@@ -18,6 +18,8 @@ export const INSTALLMENT_TOLERANCE_CENTS = 1;
 // Marca de parcela no título: Nubank "Parcela 2/3"; Inter "(Parcela 03 de 04)", às vezes no meio do
 // título. Três dígitos no máximo: o título vem de arquivo, e cada número vira uma parcela projetada.
 export const INSTALLMENT_MARK = /\(?Parcela (\d{1,3})(?!\d)(?:\/| de )(\d{1,3})(?!\d)\)?/i;
+// Filtro largo no banco para o que INSTALLMENT_MARK pode casar; a marca exata é conferida no código.
+export const INSTALLMENT_TITLE_LIKE = '%parcela%';
 
 // Títulos que o extrato do Nubank ganha para os movimentos da caixinha (ver nubank-statement-parser).
 export const SAVINGS_DEPOSIT_TITLE = 'Dinheiro guardado';

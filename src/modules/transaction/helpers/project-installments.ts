@@ -2,7 +2,11 @@ import { spMidnightOf, spParts } from '@core/helpers/dates';
 import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import type { Account } from '@infra/db/schema.types';
 import type { BillLineRow } from '../repositories/ITransactionRepository';
-import { INSTALLMENT_MARK, INSTALLMENT_TOLERANCE_CENTS } from '../transaction.constants';
+import {
+  BILL_LINE_PREFIXES,
+  INSTALLMENT_MARK,
+  INSTALLMENT_TOLERANCE_CENTS,
+} from '../transaction.constants';
 import type {
   BillLine,
   BillRange,
@@ -68,9 +72,25 @@ const continuesPurchase = (line: InstallmentLine, series: InstallmentLine[], fir
   return series.every((other) => other.due.getTime() !== due || other.number >= line.number);
 };
 
+// Mesma compra e número, lançada na fatura em que a parcela cairia. Sem a fatura, a linha de uma
+// compra igual descontaria a parcela da outra.
+const isPostedInstallment = (
+  posted: InstallmentLine,
+  line: InstallmentLine,
+  number: number,
+  due: Date
+) =>
+  posted.accountId === line.accountId &&
+  posted.title === line.title &&
+  posted.total === line.total &&
+  posted.number === number &&
+  posted.due.getTime() === due.getTime() &&
+  Math.abs(posted.amount - line.amount) <= line.total * INSTALLMENT_TOLERANCE_CENTS;
+
 const projectSeries = (
   series: InstallmentLine[],
-  { first, last }: BillRange
+  { first, last }: BillRange,
+  posted: InstallmentLine[]
 ): ProjectedInstallment[] => {
   const anticipated: InstallmentLine[] = [];
   const current: InstallmentLine[] = [];
@@ -86,6 +106,7 @@ const projectSeries = (
     // Antecipação anterior à 1ª fatura da compra é de uma compra antiga.
     const purchaseStart = shiftDue(line, 1 - line.number).getTime();
     const projected: ProjectedInstallment[] = [];
+    let billsAhead = 0;
     for (let number = line.number + 1; number <= line.total; number++) {
       const index = anticipated.findIndex(
         (early) => early.number === number && early.due.getTime() >= purchaseStart
@@ -95,7 +116,17 @@ const projectSeries = (
         anticipated.splice(index, 1);
         continue;
       }
-      const due = shiftDue(line, projected.length + 1);
+      billsAhead++;
+      const due = shiftDue(line, billsAhead);
+      // Parcela que já chegou por outro arquivo (OFX, manual) ocupa a fatura dela sem projeção.
+      // `posted` é de todas as séries: cada linha desconta uma projeção só.
+      const postedIndex = posted.findIndex((other) =>
+        isPostedInstallment(other, line, number, due)
+      );
+      if (postedIndex >= 0) {
+        posted.splice(postedIndex, 1);
+        continue;
+      }
       projected.push({ accountId, due, amount, categoryId, categoryName });
     }
     return projected;
@@ -118,10 +149,28 @@ const toBillRanges = (lines: BillLine[]) => {
   return ranges;
 };
 
-export const projectInstallments = (lines: BillLine[]): ProjectedInstallment[] => {
+// `lines`: faturas em PDF. `posted`: o resto do cartão, que pode já trazer a parcela seguinte.
+export const projectInstallments = (
+  lines: BillLine[],
+  posted: BillLine[] = []
+): ProjectedInstallment[] => {
   // Só a última fatura projeta: compra cancelada ou quitada já saiu dela.
   const ranges = toBillRanges(lines);
+  const postedInstallments = posted.flatMap(toInstallment);
   return groupSeries(lines.flatMap(toInstallment)).flatMap((series) =>
-    projectSeries(series, ranges.get(series[0]!.accountId)!)
+    projectSeries(series, ranges.get(series[0]!.accountId)!, postedInstallments)
   );
+};
+
+const isPdfBillRow = ({ externalId }: BillLineRow) =>
+  externalId !== null && BILL_LINE_PREFIXES.some((prefix) => externalId.startsWith(prefix));
+
+// Só fatura em PDF projeta: OFX e lançamento manual não dizem qual é a última fatura fechada.
+export const projectCardInstallments = (
+  rows: BillLineRow[],
+  cards: Pick<Account, 'id' | 'dueDay'>[]
+): ProjectedInstallment[] => {
+  const billed = rows.filter(isPdfBillRow);
+  const posted = rows.filter((row) => !isPdfBillRow(row));
+  return projectInstallments(toBillLines(billed, cards), toBillLines(posted, cards));
 };

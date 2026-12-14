@@ -13,7 +13,11 @@ import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
 import { convertToTransfer, findTransferMatches, moveToSavings } from './import-transfers.use-case';
-import { buildImportCategorySuggester, isBillPayment } from '../helpers/import-category-suggester';
+import {
+  buildImportCategorySuggester,
+  isBillPayment,
+  isCarriedBalance,
+} from '../helpers/import-category-suggester';
 import { parseInterBill } from '../helpers/inter-bill-parser';
 import { parseInterStatement } from '../helpers/inter-statement-parser';
 import { parseNubankBill } from '../helpers/nubank-bill-parser';
@@ -30,6 +34,7 @@ import type {
   ConfirmImportInput,
   ImportItemStatus,
   OfxStatement,
+  OfxTransaction,
   TransferMatch,
 } from '../transaction.types';
 import { validateCategoryExistsForUser } from '../validations/transaction.validation';
@@ -140,11 +145,13 @@ export const previewTransactionImportUseCase = async (
   const isSavingsMove = (transaction: { title: string; type: 'income' | 'expense' }) =>
     savingsAccountId !== null && savingsDirectionOf(transaction.title, transaction.type) !== null;
 
+  // Pagamento e saldo da fatura anterior são movimento da fatura, não compra nem renda.
+  const isBillMovement = ({ title, type }: Pick<OfxTransaction, 'title' | 'type'>) =>
+    isBillPayment(title, type, account.type) || isCarriedBalance(title, type, account.type);
+
   const importedIds = new Set([...imported, ...importedAsTransfer, ...importedAsOutflow]);
   const pendingRows = statement.transactions.filter(
-    (transaction) =>
-      !importedIds.has(transaction.externalId) &&
-      !isBillPayment(transaction.title, transaction.type, account.type)
+    (transaction) => !importedIds.has(transaction.externalId) && !isBillMovement(transaction)
   );
   // A linha que já foi importada por id não pode "gastar" um candidato de outra linha.
   const linkedIds = new Set(
@@ -181,7 +188,7 @@ export const previewTransactionImportUseCase = async (
       const status: ImportItemStatus =
         importedIds.has(transaction.externalId) || match?.kind === 'imported'
           ? 'imported'
-          : isBillPayment(transaction.title, transaction.type, account.type)
+          : isBillMovement(transaction)
             ? 'bill_payment'
             : isSavingsMove(transaction)
               ? 'savings'

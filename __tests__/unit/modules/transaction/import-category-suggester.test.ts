@@ -1,6 +1,7 @@
 import {
   buildImportCategorySuggester,
   isBillPayment,
+  isCarriedBalance,
   significantTokens,
 } from '@modules/transaction/helpers/import-category-suggester';
 
@@ -144,5 +145,31 @@ describe('isBillPayment', () => {
 
   it('never takes an expense on a card for a bill payment', () => {
     expect(isBillPayment('PAGAMENTO FATURA CARTAO', 'expense', 'credit_card')).toBe(false);
+  });
+});
+
+describe('isCarriedBalance', () => {
+  it('flags the previous bill balance debited on a card statement', () => {
+    const title = 'Valor pendente do mês anterior (rotativo)';
+
+    expect(isCarriedBalance(title, 'expense', 'credit_card')).toBe(true);
+    expect(isCarriedBalance('Saldo restante da fatura anterior', 'expense', 'credit_card')).toBe(
+      true
+    );
+  });
+
+  it('does not flag purchases, credits or lines of a checking statement', () => {
+    const title = 'Valor pendente do mês anterior (rotativo)';
+
+    expect(isCarriedBalance('Mercado Anterior Ltda', 'expense', 'credit_card')).toBe(false);
+    expect(isCarriedBalance('Valor pendente de entrega', 'expense', 'credit_card')).toBe(false);
+    expect(isCarriedBalance(title, 'income', 'credit_card')).toBe(false);
+    expect(isCarriedBalance(title, 'expense', 'checking')).toBe(false);
+  });
+
+  it('does not flag a store whose name only contains the words', () => {
+    const store = 'Loja Saldo Restante Anterior';
+
+    expect(isCarriedBalance(store, 'expense', 'credit_card')).toBe(false);
   });
 });
