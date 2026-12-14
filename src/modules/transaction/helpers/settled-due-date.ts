@@ -1,6 +1,5 @@
-import { spMidnightOf, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import { isBillClosed, nearestDueDate } from '@modules/account/helpers/billing-date';
+import { closedDueDates, nearestDueDate } from '@modules/account/helpers/billing-date';
 import { BILL_PAYMENT_MAX_GAP_DAYS, DAY_MS } from '../transaction.constants';
 import type { ImportedBillPayment, ProjectedInstallment } from '../transaction.types';
 import { settleableBillTotal } from '../use-cases/bill-total.use-case';
@@ -18,10 +17,7 @@ export const settledDueDate = async (
   payment: ImportedBillPayment,
   installments: ProjectedInstallment[]
 ) => {
-  const { year, month } = spParts(payment.date);
-  const dueDates = [-1, 0, 1]
-    .map((offset) => spMidnightOf(year, month + offset, card.dueDay!))
-    .filter((due) => isBillClosed(due, payment.date, card.closingDay!, card.dueDay!));
+  const dueDates = closedDueDates(card, payment.date);
   const totals = await Promise.all(
     dueDates.map((due) => settleableBillTotal(userId, card, due, installments))
   );
@@ -32,8 +28,8 @@ export const settledDueDate = async (
   const gap = (due: Date) => Math.abs(due.getTime() - payment.date.getTime());
   const [nearest] = [...dueDates].sort((a, b) => gap(a) - gap(b));
   if (!nearest || gap(nearest) > BILL_PAYMENT_MAX_GAP_DAYS * DAY_MS) return null;
-  const nearestTotal = totals[dueDates.indexOf(nearest)]!;
-  if (nearestTotal === null) return null;
+  const nearestTotal = totals[dueDates.indexOf(nearest)];
+  if (nearestTotal === undefined || nearestTotal === null) return null;
   // Vencimento aberto mais perto e fechada sem nada a cobrar: é antecipação, não atraso.
   const openIsNearer = nearestDueDate(card.dueDay!, payment.date).getTime() !== nearest.getTime();
   if (openIsNearer && nearestTotal === 0) return null;

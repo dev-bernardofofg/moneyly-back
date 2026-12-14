@@ -39,12 +39,8 @@ const readBill = async (
  * Total da fatura do cartão que vence na data: o maior entre o valor informado pelo usuário e o
  * que o app conhece (compras do cartão no período do vencimento mais parcelas previstas).
  */
-export const billTotal = async (
-  userId: string,
-  card: Account,
-  dueDate: Date,
-  installments?: ProjectedInstallment[]
-) => (await readBill(userId, card, dueDate, installments)).total;
+export const billTotal = async (userId: string, card: Account, dueDate: Date) =>
+  (await readBill(userId, card, dueDate)).total;
 
 /**
  * Total que pode marcar a fatura como paga: precisa vir de compras importadas ou de valor

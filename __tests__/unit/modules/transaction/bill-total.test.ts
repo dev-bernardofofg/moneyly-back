@@ -46,18 +46,6 @@ describe('billTotal', () => {
     expect(projectedInstallments).toHaveBeenCalledWith('u', [card]);
   });
 
-  it('uses the installments it receives instead of computing them again', async () => {
-    mockProjected([{ accountId: 'c', due, amount: 99999 }]);
-
-    const total = await billTotal('u', card, due, [
-      { accountId: 'c', due, amount: 20000 },
-      { accountId: 'other', due, amount: 5000 },
-    ] as never);
-
-    expect(total).toBe(20000);
-    expect(projectedInstallments).not.toHaveBeenCalled();
-  });
-
   it('sums the purchases without an informed amount', async () => {
     mockTransactions([{ total: 30000 }]);
 
@@ -106,5 +94,18 @@ describe('settleableBillTotal', () => {
 
   it('keeps an empty bill at zero', async () => {
     expect(await settleableBillTotal('u', card, due)).toBe(0);
+  });
+
+  it('uses the installments it receives instead of computing them again', async () => {
+    mockTransactions([{ total: 1000 }]);
+    mockProjected([{ accountId: 'c', due, amount: 99999 }]);
+
+    const total = await settleableBillTotal('u', card, due, [
+      { accountId: 'c', due, amount: 20000 },
+      { accountId: 'other', due, amount: 5000 },
+    ] as never);
+
+    expect(total).toBe(21000);
+    expect(projectedInstallments).not.toHaveBeenCalled();
   });
 });
