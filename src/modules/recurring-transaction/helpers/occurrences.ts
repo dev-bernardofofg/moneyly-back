@@ -1,5 +1,6 @@
 import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { calculateNextExecution } from './execution-dates';
+import { salaryCandidates } from './salary-occurrence';
 import type {
   OvertimeMonth,
   RecurrenceSchedule,
@@ -80,11 +81,7 @@ export function findSalary<T extends SalaryCandidate>(
   recurrences: T[],
   now: Date
 ): SalaryOccurrence<T> | null {
-  const candidates = recurrences
-    .filter((rec) => rec.isActive && rec.type === 'income' && rec.frequency === 'monthly')
-    .sort((a, b) => Number(b.amount) - Number(a.amount));
-
-  for (const recurrence of candidates) {
+  for (const recurrence of salaryCandidates(recurrences)) {
     const [date] = occurrencesBetween(recurrence, now, FAR_FUTURE, 1);
     if (date) return { recurrence, date };
   }
