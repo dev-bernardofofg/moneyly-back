@@ -77,13 +77,21 @@ export function occurrencesBetween(
   return dates;
 }
 
+// Ocorrência já paga por uma entrada ligada sai da busca: o dinheiro está no saldo e a janela
+// do Saldo Livre precisa seguir para a próxima.
 export function findSalary<T extends SalaryCandidate>(
   recurrences: T[],
-  now: Date
+  now: Date,
+  isPaid?: (recurrence: T, date: Date) => boolean
 ): SalaryOccurrence<T> | null {
   for (const recurrence of salaryCandidates(recurrences)) {
-    const [date] = occurrencesBetween(recurrence, now, FAR_FUTURE, 1);
-    if (date) return { recurrence, date };
+    let after = now;
+    for (let i = 0; i < MAX_OCCURRENCE_ITERATIONS; i++) {
+      const [date] = occurrencesBetween(recurrence, after, FAR_FUTURE, 1);
+      if (!date) break;
+      if (!isPaid || !isPaid(recurrence, date)) return { recurrence, date };
+      after = date;
+    }
   }
   return null;
 }

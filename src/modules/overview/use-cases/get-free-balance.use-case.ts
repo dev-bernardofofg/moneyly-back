@@ -1,16 +1,18 @@
 import { sumAmounts } from '@core/helpers/amount';
-import { spMidnight } from '@core/helpers/dates';
+import { spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { billingDateFor } from '@modules/account/helpers/billing-date';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { listAccountsUseCase } from '@modules/account-management/use-cases/account.use-cases';
 import { findSalary, occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
+import { SALARY_MATCH_DAYS } from '@modules/recurring-transaction/recurring-transaction.constants';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
 import { requireUser } from '@modules/user';
 import { toPeriodBills } from '../helpers/card-bills';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
+import { getOccurrenceKey, materializedOccurrenceKeys } from '../helpers/occurrence-key';
 import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
 import {
@@ -25,13 +27,21 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   await requireUser(userId);
 
   const today = spMidnight(new Date());
-  const [accounts, recurrences, openBillRows] = await Promise.all([
+  // Entrada ligada paga até SALARY_MATCH_DAYS antes da ocorrência: quem já caiu não é futuro.
+  const { year, month, day } = spParts(today);
+  const linkedSince = spMidnightPlusDays(year, month, day, -SALARY_MATCH_DAYS);
+  const [accounts, recurrences, openBillRows, linked] = await Promise.all([
     listAccountsUseCase(userId),
     recurringTransactionRepository.findByUserId(userId),
     cardOpenBillRepository.findByUserId(userId),
+    transactionRepository.findLinkedSince(userId, linkedSince),
   ]);
 
-  const salary = findSalary(recurrences, today);
+  // Salário já pago por uma entrada ligada está no saldo: a janela segue para a próxima ocorrência.
+  const paidOccurrences = materializedOccurrenceKeys(linked, recurrences);
+  const salary = findSalary(recurrences, today, ({ id }, date) =>
+    paidOccurrences.has(getOccurrenceKey(id, date))
+  );
   const { until, end: windowEnd } = await getWindow(userId, salary?.date);
 
   const checking = accounts.filter((account) => account.type === 'checking');

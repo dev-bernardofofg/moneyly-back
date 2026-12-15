@@ -55,6 +55,7 @@ export interface ITransactionRepository {
   ): Promise<ReconcileCandidateRow[]>;
   linkImported(id: string, userId: string, data: LinkImportedData): Promise<boolean>;
   findRecentTitleCategories(userId: string, limit: number): Promise<TitleCategory[]>;
+  findLinkedSince(userId: string, since: Date): Promise<LinkedTransactionRow[]>;
   sumCardBillByAccountAndCategory(
     userId: string,
     periodId: string,
@@ -93,6 +94,7 @@ export type ReconcileCandidateRow = Pick<
   'id' | 'type' | 'amount' | 'date' | 'externalId' | 'recurringTransactionId'
 >;
 export type TitleCategory = Pick<Transaction, 'title' | 'categoryId'>;
+export type LinkedTransactionRow = Pick<Transaction, 'recurringTransactionId' | 'date'>;
 export type TransferCandidate = Pick<
   Transaction,
   'id' | 'accountId' | 'type' | 'amount' | 'date' | 'externalId'
