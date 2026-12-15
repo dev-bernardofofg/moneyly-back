@@ -30,7 +30,11 @@ import { savingsDirectionOf } from '../helpers/savings-move';
 import { extractPdfText, isPdf } from '../helpers/pdf-text';
 import type { ReconcileScope } from '../repositories/ITransactionRepository';
 import { transactionRepository } from '../repositories/transaction.repository';
-import { RECONCILE_MARGIN_MS, TITLE_HISTORY_LIMIT } from '../transaction.constants';
+import {
+  RECONCILE_MARGIN_MS,
+  SALARY_CHECKING_ONLY_MESSAGE,
+  TITLE_HISTORY_LIMIT,
+} from '../transaction.constants';
 import type {
   BillStatement,
   ConfirmImportInput,
@@ -264,7 +268,7 @@ export const confirmTransactionImportUseCase = async (
   const salaryById = new Map<string, SalaryRecurrenceDay>();
   const linkedItems = items.filter((item) => item.recurringTransactionId);
   if (linkedItems.length > 0 && account.type !== 'checking') {
-    throw new BadRequestError('Salário só entra em conta corrente');
+    throw new BadRequestError(SALARY_CHECKING_ONLY_MESSAGE);
   }
   if (linkedItems.some((item) => item.type !== 'income')) {
     throw new BadRequestError('Só uma entrada pode ser o salário');

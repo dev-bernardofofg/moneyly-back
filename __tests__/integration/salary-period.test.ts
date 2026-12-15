@@ -263,6 +263,39 @@ describe('Salary period', () => {
     expect(res.status).toBe(400);
   });
 
+  it('refuses to link or move a salary to an account that is not a checking account', async () => {
+    const card = await request(app)
+      .post('/accounts')
+      .set(auth)
+      .send({ type: 'credit_card', name: 'Cartão Edição', closingDay: 25, dueDay: 5 })
+      .expect(201);
+    const cardId = card.body.data.id as string;
+
+    const { externalId } = await importIncome(salaryId);
+    const { id } = await stored(externalId);
+    await update(id, { accountId: cardId }).expect(400);
+    expect(await stored(externalId)).toMatchObject({ recurringTransactionId: salaryId });
+
+    const onCard = await request(app)
+      .post('/transactions/create')
+      .set(auth)
+      .send({
+        type: 'income',
+        title: 'Estorno',
+        amount: 1000,
+        category: categoryId,
+        accountId: cardId,
+        date: '2026-10-04',
+      })
+      .expect(201);
+    await update(onCard.body.data.id, { recurringTransactionId: salaryId }).expect(400);
+
+    const loose = await importIncome();
+    const looseId = (await stored(loose.externalId)).id;
+    await update(looseId, { accountId: cardId, recurringTransactionId: salaryId }).expect(400);
+    await update(looseId, { accountId: cardId }).expect(200);
+  });
+
   it('does not give the suggestion to a line that will not become a transaction', async () => {
     await request(app)
       .post('/transactions/create')
