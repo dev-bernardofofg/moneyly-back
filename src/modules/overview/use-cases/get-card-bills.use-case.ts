@@ -11,6 +11,7 @@ import { transactionRepository } from '@modules/transaction/repositories/transac
 import { billTotal } from '@modules/transaction/use-cases/bill-total.use-case';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
 import { toCardBillAmounts, toPeriodBills } from '../helpers/card-bills';
+import { checkingCoverage } from '../helpers/free-balance-dates';
 import { toMoney } from '../helpers/free-balance';
 import { applyInformedBills, toInformedBills } from '../helpers/informed-bills';
 import { openBillCandidates, pickOpenBill, previousDueOf } from '../helpers/open-bill';
@@ -29,11 +30,14 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
   if (!period) throw new NotFoundError('Período não encontrado');
   const mode: CardBillsMode = period.id === current.id ? 'open' : 'period';
 
-  const cards = (await accountRepository.findActiveByUserId(userId)).filter(
-    (account) => account.type === 'credit_card'
-  );
+  const accounts = await accountRepository.findActiveByUserId(userId);
+  const cards = accounts.filter((account) => account.type === 'credit_card');
   const cardIds = cards.map((card) => card.id);
   const today = spMidnight(new Date());
+  const coverage = checkingCoverage(
+    accounts.filter((account) => account.type === 'checking'),
+    today
+  );
   // Um mês antes do período atual: a fatura anterior ainda pode estar sem pagar.
   const currentStart = spParts(current.startDate);
   const knownFrom = spMidnightOf(currentStart.year, currentStart.month - 1, currentStart.day);
@@ -88,7 +92,11 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
     if (mode === 'open' && periodDue) {
       // Começa na fatura anterior à do período: sem pagamento e com valor, ainda é a devida.
       const firstDue = previousDueOf(card, periodDue);
-      dueDate = pickOpenBill(openBillCandidates(card, firstDue, allBills, payments), today).due;
+      dueDate = pickOpenBill(
+        openBillCandidates(card, firstDue, allBills, payments),
+        today,
+        coverage
+      ).due;
     }
     const isThisBill = ({ accountId, due }: BillAmount) =>
       accountId === card.id && due.getTime() === dueDate?.getTime();

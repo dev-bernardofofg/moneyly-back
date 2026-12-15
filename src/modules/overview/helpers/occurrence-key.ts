@@ -1,5 +1,7 @@
+import { occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
 import { salaryOccurrenceNear } from '@modules/recurring-transaction/helpers/salary-occurrence';
 import { ISO_DATE_LENGTH } from '../overview.constants';
+import type { RecurrenceSchedule } from '@modules/recurring-transaction/recurring-transaction.types';
 import type { LinkedTransaction, OccurrenceRecurrence } from '../overview.types';
 
 export const getOccurrenceKey = (recurringTransactionId: string, date: Date | string) =>
@@ -25,3 +27,14 @@ export const materializedOccurrenceKeys = (
   }
   return keys;
 };
+
+// Ocorrência paga por entrada ligada já está no saldo: prevê-la de novo contaria o dinheiro duas vezes.
+export const unpaidOccurrences = (
+  recurrence: RecurrenceSchedule & Pick<OccurrenceRecurrence, 'id'>,
+  after: Date,
+  before: Date,
+  paidKeys: Set<string>
+): Date[] =>
+  occurrencesBetween(recurrence, after, before).filter(
+    (date) => !paidKeys.has(getOccurrenceKey(recurrence.id, date))
+  );

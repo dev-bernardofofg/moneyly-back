@@ -25,6 +25,8 @@ export const INSTALLMENT_TITLE_LIKE = '%parcela%';
 export const SAVINGS_DEPOSIT_TITLE = 'Dinheiro guardado';
 export const SAVINGS_WITHDRAW_TITLE = 'Dinheiro resgatado';
 
+export const SALARY_CHECKING_ONLY_MESSAGE = 'Salário só entra em conta corrente';
+
 export const WRONG_ACCOUNT_TYPE = {
   checking: 'Extrato de conta só entra em conta corrente. Escolha uma conta corrente.',
   credit_card: 'Fatura só entra em cartão. Escolha um cartão.',

@@ -28,10 +28,17 @@ export const openBillCandidates = (
   });
 };
 
-// Fatura paga já saiu; vencida sem valor não tem o que marcar. Todas puladas: vale a última.
-export const pickOpenBill = (candidates: OpenBillCandidate[], today: Date): OpenBillCandidate => {
+// Fatura paga já saiu; vencida sem valor não tem o que marcar. Vencida só fica enquanto o extrato
+// da conta corrente não alcança o vencimento, a mesma regra do Saldo Livre. Todas puladas: vale a última.
+export const pickOpenBill = (
+  candidates: OpenBillCandidate[],
+  today: Date,
+  coverage: Date
+): OpenBillCandidate => {
   const open = candidates.find(
-    ({ due, paid, total }) => !paid && (due.getTime() >= today.getTime() || total > 0)
+    ({ due, paid, total }) =>
+      !paid &&
+      (due.getTime() >= today.getTime() || (total > 0 && due.getTime() > coverage.getTime()))
   );
   return open || candidates.at(-1)!;
 };

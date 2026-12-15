@@ -4,7 +4,13 @@
 
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
-import { spDayString, spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
+import {
+  spDayString,
+  spMidnight,
+  spMidnightOf,
+  spMidnightPlusDays,
+  spParts,
+} from '@core/helpers/dates';
 import { db } from '@infra/db';
 import { financialPeriods } from '@infra/db/schema';
 import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
@@ -13,7 +19,7 @@ import { app } from '../../src/server';
 const CLOSING_DAY = 25;
 const DUE_DAY = 5;
 
-type Bill = { accountId: string };
+type Bill = { accountId: string; dueDate?: string };
 type Auth = { Authorization: string };
 
 describe('Open card bills', () => {
@@ -27,7 +33,21 @@ describe('Open card bills', () => {
     const token = res.body.data.accessToken as string;
     const auth = { Authorization: `Bearer ${token}` };
     const [checking] = (await request(app).get('/accounts').set(auth)).body.data;
-    return { auth, userId: checking.userId as string };
+    // Vencida só fica aberta enquanto o extrato não a alcança: saldo de um ano atrás deixa todas abertas.
+    await setCoverage(auth, checking.id, -400);
+    return { auth, userId: checking.userId as string, checkingId: checking.id as string };
+  };
+
+  const setCoverage = (auth: Auth, checkingId: string, daysFromToday: number) => {
+    const { year, month, day } = spParts(today);
+    return request(app)
+      .put(`/accounts/${checkingId}`)
+      .set(auth)
+      .send({
+        openingBalance: 0,
+        openingBalanceDate: spDayString(spMidnightPlusDays(year, month, day, daysFromToday)),
+      })
+      .expect(200);
   };
 
   const createCategory = async (auth: Auth, name: string) =>
@@ -221,6 +241,7 @@ describe('Open card bills', () => {
   describe('bill of the previous period', () => {
     let auth: Auth;
     let cardId: string;
+    let checkingId: string;
     let due: { current: Date; next: Date; previous: Date };
 
     const unmarkPaid = (date: Date) =>
@@ -231,7 +252,7 @@ describe('Open card bills', () => {
 
     beforeAll(async () => {
       let userId: string;
-      ({ auth, userId } = await signUp('open-bills-previous'));
+      ({ auth, userId, checkingId } = await signUp('open-bills-previous'));
       const categoryId = await createCategory(auth, 'Anterior');
       cardId = await createCard(auth, 'Cartão Anterior');
       due = await dueDates(auth, userId);
@@ -256,6 +277,18 @@ describe('Open card bills', () => {
         total: 5000,
         payment: null,
       });
+    });
+
+    it('drops the overdue bill once the checking statement covers its due date', async () => {
+      await setCoverage(auth, checkingId, 0);
+      try {
+        const bill = await billOf(auth, cardId);
+
+        expect(bill?.dueDate).toBeTruthy();
+        expect(bill?.dueDate).not.toBe(due.previous.toISOString());
+      } finally {
+        await setCoverage(auth, checkingId, -400);
+      }
     });
 
     it('returns to the bill of the period once it is paid again', async () => {

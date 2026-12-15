@@ -7,6 +7,7 @@ import { isMonthlyIncome } from '@modules/recurring-transaction/helpers/salary-o
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { periodDateFor } from '../helpers/period-date';
 import { transactionRepository } from '../repositories/transaction.repository';
+import { SALARY_CHECKING_ONLY_MESSAGE } from '../transaction.constants';
 import type { SalaryRecurrenceDay, UpdateTransactionData } from '../transaction.types';
 import {
   validateCategoryExistsForUser,
@@ -53,6 +54,10 @@ export const updateTransactionUseCase = async (
       ? await resolveAccount(userId, updateData.accountId)
       : await accountRepository.findByIdAndUserId(existing.accountId, userId);
     if (!account) throw new NotFoundError('Conta não encontrada');
+    // Resultado do update: vale também quando só a conta muda numa entrada que já era o salário.
+    if (salary && account.type !== 'checking') {
+      throw new BadRequestError(SALARY_CHECKING_ONLY_MESSAGE);
+    }
     // Contrato: dia-semântica → instante canônico (meia-noite SP).
     const date = updateData.date ? parseTransactionDate(updateData.date) : existing.date;
 

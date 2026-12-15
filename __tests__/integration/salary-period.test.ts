@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { db } from '@infra/db';
 import { financialPeriods, transactions } from '@infra/db/schema';
-import { spDayString } from '@core/helpers/dates';
+import { spDayString, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { app } from '../../src/server';
 
 type Auth = { Authorization: string };
@@ -263,6 +263,39 @@ describe('Salary period', () => {
     expect(res.status).toBe(400);
   });
 
+  it('refuses to link or move a salary to an account that is not a checking account', async () => {
+    const card = await request(app)
+      .post('/accounts')
+      .set(auth)
+      .send({ type: 'credit_card', name: 'Cartão Edição', closingDay: 25, dueDay: 5 })
+      .expect(201);
+    const cardId = card.body.data.id as string;
+
+    const { externalId } = await importIncome(salaryId);
+    const { id } = await stored(externalId);
+    await update(id, { accountId: cardId }).expect(400);
+    expect(await stored(externalId)).toMatchObject({ recurringTransactionId: salaryId });
+
+    const onCard = await request(app)
+      .post('/transactions/create')
+      .set(auth)
+      .send({
+        type: 'income',
+        title: 'Estorno',
+        amount: 1000,
+        category: categoryId,
+        accountId: cardId,
+        date: '2026-10-04',
+      })
+      .expect(201);
+    await update(onCard.body.data.id, { recurringTransactionId: salaryId }).expect(400);
+
+    const loose = await importIncome();
+    const looseId = (await stored(loose.externalId)).id;
+    await update(looseId, { accountId: cardId, recurringTransactionId: salaryId }).expect(400);
+    await update(looseId, { accountId: cardId }).expect(200);
+  });
+
   it('does not give the suggestion to a line that will not become a transaction', async () => {
     await request(app)
       .post('/transactions/create')
@@ -331,5 +364,72 @@ ${line('p2', '617.27')}
       { amount: 944000, salaryOf, salarySuggested: true },
       { amount: 61727, salaryOf, salarySuggested: false },
     ]);
+  });
+});
+
+describe('Free balance window with the salary paid early', () => {
+  it('moves the window to the next salary once a linked income paid this one', async () => {
+    const owner = await request(app)
+      .post('/auth/sign-up')
+      .send({
+        name: 'salary-window',
+        email: `salary-window${Date.now()}@test.com`,
+        password: 'password123',
+      });
+    const auth = { Authorization: `Bearer ${owner.body.data.accessToken as string}` };
+    const [checking] = (await request(app).get('/accounts').set(auth)).body.data;
+    const category = await request(app)
+      .post('/categories/create')
+      .set(auth)
+      .send({ name: `Renda ${Date.now()}` });
+    const today = spMidnight(new Date());
+    const { year, month, day } = spParts(today);
+    const salaryDate = spMidnightPlusDays(year, month, day, 2);
+    const recurrence = await request(app)
+      .post('/recurring-transactions')
+      .set(auth)
+      .send({
+        type: 'income',
+        title: 'Salário',
+        amount: 600000,
+        categoryId: category.body.data.id,
+        frequency: 'monthly',
+        dayOfMonth: spParts(salaryDate).day,
+        startDate: salaryDate.toISOString(),
+      })
+      .expect(201);
+    const getFreeBalance = async () =>
+      (await request(app).get('/overview/forecast').set(auth).expect(200)).body.data.freeBalance;
+    const getUntil = async () => new Date((await getFreeBalance()).until);
+
+    const before = await getUntil();
+    expect(before.getTime()).toBe(salaryDate.getTime());
+
+    await request(app)
+      .post('/transactions/import')
+      .set(auth)
+      .send({
+        accountId: checking.id,
+        accountKey: '0001:salary-window',
+        through: today.toISOString(),
+        items: [
+          {
+            externalId: '0001:salary-window:1',
+            type: 'income',
+            title: 'Pix salário',
+            amount: 600000,
+            date: today.toISOString(),
+            categoryId: category.body.data.id,
+            recurringTransactionId: recurrence.body.data.id,
+          },
+        ],
+      })
+      .expect(201);
+
+    const after = await getUntil();
+    const twentyDays = spMidnightPlusDays(year, month, day, 22);
+    expect(after.getTime()).toBeGreaterThan(twentyDays.getTime());
+    // O Pix já está no saldo: a ocorrência paga não pode entrar de novo como renda prevista.
+    expect((await getFreeBalance()).components.otherIncome).toBe(0);
   });
 });

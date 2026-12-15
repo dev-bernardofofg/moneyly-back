@@ -74,6 +74,31 @@ describe('findSalary', () => {
     };
     expect(findSalary([future], now)?.date).toEqual(sp('2027-01-05'));
   });
+
+  describe('with an occurrence already paid', () => {
+    const paidDates = [sp('2026-12-05')];
+    const isPaid = ({ id }: SalaryCandidate, date: Date) =>
+      id === 'salary' && paidDates.some((paid) => paid.getTime() === date.getTime());
+
+    it('skips to the next occurrence', () => {
+      expect(findSalary([salary5000], now, isPaid)?.date).toEqual(sp('2027-01-05'));
+    });
+
+    it('skips every paid occurrence in a row', () => {
+      paidDates.push(sp('2027-01-05'));
+      expect(findSalary([salary5000], now, isPaid)?.date).toEqual(sp('2027-02-05'));
+      paidDates.pop();
+    });
+
+    it('keeps the occurrence when only another recurrence is paid', () => {
+      expect(findSalary([freelance500], now, isPaid)?.date).toEqual(sp('2026-11-20'));
+    });
+
+    it('returns null when no occurrence is left', () => {
+      const ending = { ...salary5000, totalInstallments: 1 };
+      expect(findSalary([ending], now, isPaid)).toBeNull();
+    });
+  });
 });
 
 describe('overtimeMonthForSalary', () => {

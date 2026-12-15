@@ -7,6 +7,7 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   like,
   lte,
@@ -32,6 +33,7 @@ import type {
   BillLineRow,
   CardPeriodTotal,
   ITransactionRepository,
+  LinkedTransactionRow,
   PeriodCategoryTotal,
   ReconcileCandidateRow,
   ReconcileScope,
@@ -223,6 +225,22 @@ export const transactionRepository = {
       .where(eq(transactions.userId, userId))
       .orderBy(desc(transactions.date))
       .limit(limit);
+  },
+
+  async findLinkedSince(userId: string, since: Date): Promise<LinkedTransactionRow[]> {
+    return db
+      .select({
+        recurringTransactionId: transactions.recurringTransactionId,
+        date: transactions.date,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          isNotNull(transactions.recurringTransactionId),
+          gte(transactions.date, since)
+        )
+      );
   },
 
   async sumCardBillByAccountAndCategory(
