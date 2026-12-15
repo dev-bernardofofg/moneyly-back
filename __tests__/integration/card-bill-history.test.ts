@@ -30,12 +30,17 @@ describe('Card bill history', () => {
     return { Authorization: `Bearer ${res.body.data.accessToken as string}` };
   };
 
-  const createCard = async (owner: Auth, name: string) =>
+  const createCard = async (
+    owner: Auth,
+    name: string,
+    closingDay = CLOSING_DAY,
+    dueDay = DUE_DAY
+  ) =>
     (
       await request(app)
         .post('/accounts')
         .set(owner)
-        .send({ type: 'credit_card', name, closingDay: CLOSING_DAY, dueDay: DUE_DAY })
+        .send({ type: 'credit_card', name, closingDay, dueDay })
         .expect(201)
     ).body.data.id as string;
 
@@ -141,7 +146,12 @@ describe('Card bill history', () => {
   });
 
   it('shows the open bill with the same total as the dashboard', async () => {
-    const cardId = await createCard(auth, 'Cartão Coerente');
+    // O dashboard abre no primeiro vencimento de hoje em diante, e o valor informado vai para a
+    // fatura que recebe uma compra de hoje. Os dois só coincidem com o fechamento depois de hoje e
+    // o vencimento logo a seguir; nos dias 30 e 31 não cabem dois dias depois, então ambos ficam antes.
+    const { day } = spParts(today);
+    const closingDay = day <= 29 ? day + 1 : day - 2;
+    const cardId = await createCard(auth, 'Cartão Coerente', closingDay, closingDay + 1);
     await request(app).put(`/accounts/${cardId}/open-bill`).set(auth).send({ amount: 80000 });
 
     const { bills } = (await history(auth, cardId).expect(200)).body.data;
