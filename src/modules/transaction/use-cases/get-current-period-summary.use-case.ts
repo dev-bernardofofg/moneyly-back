@@ -1,11 +1,13 @@
 import { format } from 'date-fns';
 import { NotFoundError } from '@core/errors';
+import { findCardIds } from '@modules/account';
 import { getCurrentFinancialPeriod } from '@modules/financial-period';
 import { userRepository } from '@modules/user';
 import {
   DEFAULT_FINANCIAL_DAY_END,
   DEFAULT_FINANCIAL_DAY_START,
 } from '@modules/user/user.constants';
+import { flowTotals } from '../helpers/flow-totals';
 import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
 
@@ -24,13 +26,11 @@ export const getCurrentPeriodSummaryUseCase = async (userId: string) => {
     endDate: currentPeriod.endDate,
   });
 
-  let realIncome = 0;
-  let totalExpense = 0;
+  const cardIds = await findCardIds(userId);
+  const { income: realIncome, expense: totalExpense } = flowTotals(txns, cardIds);
   const byCategory: Record<string, number> = {};
 
   for (const tx of txns) {
-    if (tx.type === 'income') realIncome += Number(tx.amount);
-    if (tx.type === 'expense') totalExpense += Number(tx.amount);
     byCategory[tx.category.id] = (byCategory[tx.category.id] || 0) + Number(tx.amount);
   }
 

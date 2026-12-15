@@ -1,4 +1,5 @@
 import { format } from 'date-fns';
+import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
 import type {
   CategoryChartItem,
@@ -7,14 +8,11 @@ import type {
   RecentTransactionItem,
 } from '../overview.types';
 
-export const calculateStats = (transactions: TransactionWithCategory[]) => {
-  const totalIncome = transactions
-    .filter((tx) => tx.type === 'income')
-    .reduce((sum, tx) => sum + Number(tx.amount), 0);
-
-  const totalExpense = transactions
-    .filter((tx) => tx.type === 'expense')
-    .reduce((sum, tx) => sum + Number(tx.amount), 0);
+export const calculateStats = (
+  transactions: TransactionWithCategory[],
+  cardIds: ReadonlySet<string>
+) => {
+  const { income: totalIncome, expense: totalExpense } = flowTotals(transactions, cardIds);
 
   const balance = totalIncome - totalExpense;
   const percentUsed =
@@ -47,19 +45,21 @@ export const getRecentTransactions = (
 };
 
 export const calculatePeriodChartData = (
-  transactions: TransactionWithCategory[]
+  transactions: TransactionWithCategory[],
+  cardIds: ReadonlySet<string>
 ): PeriodChartData => {
-  const categoryMap: Record<string, CategoryChartItem> = {};
-
+  const byCategory = new Map<string, TransactionWithCategory[]>();
   transactions.forEach((tx) => {
-    const { id, name } = tx.category;
-    if (!categoryMap[id]) categoryMap[id] = { name, income: 0, expense: 0 };
-    if (tx.type === 'income') {
-      categoryMap[id]!.income += Number(tx.amount);
-    } else {
-      categoryMap[id]!.expense += Number(tx.amount);
-    }
+    const rows = byCategory.get(tx.category.id);
+    if (rows) rows.push(tx);
+    else byCategory.set(tx.category.id, [tx]);
   });
+
+  const categoryMap: Record<string, CategoryChartItem> = {};
+  for (const [id, rows] of byCategory) {
+    const { income, expense } = flowTotals(rows, cardIds);
+    categoryMap[id] = { name: rows[0]!.category.name, income, expense };
+  }
 
   const data: CategoryChartItem[] = Object.values(categoryMap).map((vals) => ({
     name: vals.name,

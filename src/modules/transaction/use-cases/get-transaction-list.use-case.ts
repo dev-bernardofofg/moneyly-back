@@ -1,12 +1,13 @@
-import { sumAmounts } from '@core/helpers/amount';
+import { findCardIds } from '@modules/account';
+import { flowTotals } from '../helpers/flow-totals';
 import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
 import type { TransactionFilters } from '../transaction.types';
 
 export const getTransactionListUseCase = async (userId: string, filters: TransactionFilters) => {
   const txns = await transactionRepository.findByUserId(userId, filters);
-  const totalExpense = sumAmounts(txns.filter((tx) => tx.type === 'expense'));
-  const totalIncome = sumAmounts(txns.filter((tx) => tx.type === 'income'));
+  const cardIds = await findCardIds(userId);
+  const { income: totalIncome, expense: totalExpense } = flowTotals(txns, cardIds);
   const { percentUsed, alert } = computeSpendingStats(
     totalExpense,
     totalIncome,
