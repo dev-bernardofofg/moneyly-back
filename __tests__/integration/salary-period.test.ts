@@ -398,11 +398,9 @@ describe('Free balance window with the salary paid early', () => {
         startDate: salaryDate.toISOString(),
       })
       .expect(201);
-    const getUntil = async () =>
-      new Date(
-        (await request(app).get('/overview/forecast').set(auth).expect(200)).body.data.freeBalance
-          .until
-      );
+    const getFreeBalance = async () =>
+      (await request(app).get('/overview/forecast').set(auth).expect(200)).body.data.freeBalance;
+    const getUntil = async () => new Date((await getFreeBalance()).until);
 
     const before = await getUntil();
     expect(before.getTime()).toBe(salaryDate.getTime());
@@ -431,5 +429,7 @@ describe('Free balance window with the salary paid early', () => {
     const after = await getUntil();
     const twentyDays = spMidnightPlusDays(year, month, day, 22);
     expect(after.getTime()).toBeGreaterThan(twentyDays.getTime());
+    // O Pix já está no saldo: a ocorrência paga não pode entrar de novo como renda prevista.
+    expect((await getFreeBalance()).components.otherIncome).toBe(0);
   });
 });

@@ -12,7 +12,11 @@ import { projectedInstallments } from '@modules/transaction/use-cases/projected-
 import { requireUser } from '@modules/user';
 import { toPeriodBills } from '../helpers/card-bills';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
-import { getOccurrenceKey, materializedOccurrenceKeys } from '../helpers/occurrence-key';
+import {
+  getOccurrenceKey,
+  materializedOccurrenceKeys,
+  unpaidOccurrences,
+} from '../helpers/occurrence-key';
 import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
 import {
@@ -28,14 +32,21 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
 
   const today = spMidnight(new Date());
   // Entrada ligada paga até SALARY_MATCH_DAYS antes da ocorrência: quem já caiu não é futuro.
-  const { year, month, day } = spParts(today);
-  const linkedSince = spMidnightPlusDays(year, month, day, -SALARY_MATCH_DAYS);
-  const [accounts, recurrences, openBillRows, linked] = await Promise.all([
+  const [accounts, recurrences, openBillRows] = await Promise.all([
     listAccountsUseCase(userId),
     recurringTransactionRepository.findByUserId(userId),
     cardOpenBillRepository.findByUserId(userId),
-    transactionRepository.findLinkedSince(userId, linkedSince),
   ]);
+  // Previsão começa na cobertura de cada conta: o Pix pode ter caído antes dela, não só de hoje.
+  const earliest = Math.min(
+    today.getTime(),
+    ...accounts.map((account) => predictedAfter(account, today).getTime())
+  );
+  const { year, month, day } = spParts(new Date(earliest));
+  const linked = await transactionRepository.findLinkedSince(
+    userId,
+    spMidnightPlusDays(year, month, day, -SALARY_MATCH_DAYS)
+  );
 
   // Salário já pago por uma entrada ligada está no saldo: a janela segue para a próxima ocorrência.
   const paidOccurrences = materializedOccurrenceKeys(linked, recurrences);
@@ -56,12 +67,14 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const predicted = recurrences.flatMap((rec) => {
     const account = (rec.accountId && accountById.get(rec.accountId)) || defaultAccount;
 
-    return occurrencesBetween(rec, predictedAfter(account, today), windowEnd).map((date) => ({
-      type: rec.type,
-      amount: rec.amount,
-      date,
-      account,
-    }));
+    return unpaidOccurrences(rec, predictedAfter(account, today), windowEnd, paidOccurrences).map(
+      (date) => ({
+        type: rec.type,
+        amount: rec.amount,
+        date,
+        account,
+      })
+    );
   });
 
   // Cartão com informe conta a cobrança desde o dia do informe, mesmo antes da cobertura do cartão.

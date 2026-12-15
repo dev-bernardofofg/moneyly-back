@@ -281,12 +281,14 @@ describe('Open card bills', () => {
 
     it('drops the overdue bill once the checking statement covers its due date', async () => {
       await setCoverage(auth, checkingId, 0);
+      try {
+        const bill = await billOf(auth, cardId);
 
-      const bill = await billOf(auth, cardId);
-
-      expect(bill?.dueDate).toBeTruthy();
-      expect(bill?.dueDate).not.toBe(due.previous.toISOString());
-      await setCoverage(auth, checkingId, -400);
+        expect(bill?.dueDate).toBeTruthy();
+        expect(bill?.dueDate).not.toBe(due.previous.toISOString());
+      } finally {
+        await setCoverage(auth, checkingId, -400);
+      }
     });
 
     it('returns to the bill of the period once it is paid again', async () => {

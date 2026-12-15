@@ -1,5 +1,8 @@
 import { spMidnight } from '@core/helpers/dates';
-import { materializedOccurrenceKeys } from '@modules/overview/helpers/occurrence-key';
+import {
+  materializedOccurrenceKeys,
+  unpaidOccurrences,
+} from '@modules/overview/helpers/occurrence-key';
 
 const day = (value: string) => spMidnight(value);
 const salary = {
@@ -40,5 +43,46 @@ describe('materializedOccurrenceKeys', () => {
     );
 
     expect([...keys]).toEqual(['weekly:2027-01-04']);
+  });
+});
+
+describe('unpaidOccurrences', () => {
+  const recurrence = {
+    ...salary,
+    type: 'income',
+    dayOfWeek: null,
+    startDate: null,
+    totalInstallments: null,
+    executedInstallments: 0,
+  };
+  const from = day('2027-01-04');
+  const until = day('2027-03-01');
+
+  it('drops the occurrence a linked income already paid', () => {
+    const paid = materializedOccurrenceKeys(
+      [{ recurringTransactionId: 'salary', date: day('2027-01-04') }],
+      [salary]
+    );
+
+    expect(unpaidOccurrences(recurrence, from, until, paid)).toEqual([day('2027-02-06')]);
+  });
+
+  it('keeps every occurrence when nothing is paid', () => {
+    expect(unpaidOccurrences(recurrence, from, until, new Set())).toEqual([
+      day('2027-01-06'),
+      day('2027-02-06'),
+    ]);
+  });
+
+  it('drops the occurrence of January paid on December 30', () => {
+    const newYear = { ...recurrence, dayOfMonth: 2, nextExecution: day('2027-01-02') };
+    const paid = materializedOccurrenceKeys(
+      [{ recurringTransactionId: 'salary', date: day('2026-12-30') }],
+      [newYear]
+    );
+
+    expect(unpaidOccurrences(newYear, day('2026-12-30'), day('2027-02-10'), paid)).toEqual([
+      day('2027-02-02'),
+    ]);
   });
 });
