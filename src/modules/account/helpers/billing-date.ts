@@ -1,5 +1,7 @@
 import { spMidnightOf, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
+import type { FinancialPeriod, PeriodDays } from '@modules/financial-period/financial-period.types';
+import { getCurrentFinancialPeriod } from '@modules/financial-period/helpers/financial-period';
 
 /**
  * Vencimento da fatura que recebe uma compra. Compra no dia do fechamento ou depois cai
@@ -24,17 +26,16 @@ export function closingDateOf(due: Date, closingDay: number, dueDay: number): Da
 /** Vencimento da fatura que fecha no período. */
 export function dueClosingIn(
   { closingDay, dueDay }: Pick<Account, 'closingDay' | 'dueDay'>,
-  start: Date,
-  end: Date
+  { startDate }: Pick<FinancialPeriod, 'startDate'>,
+  { financialDayStart, financialDayEnd }: PeriodDays
 ): Date | null {
   if (!closingDay || !dueDay) return null;
-  const { year, month, day } = spParts(start);
-  // Período 5 a 5 divide o dia da virada com o próximo, que fica com o fechamento; 1 a 31 não.
-  const countsEndDay = spParts(end).day !== day;
+  const { year, month } = spParts(startDate);
   for (const offset of [0, 1]) {
-    const closing = spMidnightOf(year, month + offset, closingDay).getTime();
-    const beforeEnd = closing < end.getTime() || (countsEndDay && closing === end.getTime());
-    if (closing >= start.getTime() && beforeEnd) {
+    const closing = spMidnightOf(year, month + offset, closingDay);
+    // Mesma regra da escrita: fechamento depois do fim e antes do próximo início é deste período.
+    const period = getCurrentFinancialPeriod(financialDayStart, financialDayEnd, closing);
+    if (period.startDate.getTime() === startDate.getTime()) {
       const dueOffset = dueDay > closingDay ? offset : offset + 1;
       return spMidnightOf(year, month + dueOffset, dueDay);
     }
@@ -61,9 +62,8 @@ export function billingDateFor(
   account: Pick<Account, 'type' | 'closingDay' | 'dueDay'>,
   date: Date
 ): Date {
-  if (account.type === 'credit_card' && account.closingDay && account.dueDay) {
-    return invoiceDueDate(date, account.closingDay, account.dueDay);
-  }
+  const due = billDueDateFor(account, date);
+  if (due) return due;
   return date;
 }
 

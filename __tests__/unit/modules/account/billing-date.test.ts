@@ -1,4 +1,4 @@
-import { spMidnight, spMidnightOf } from '@core/helpers/dates';
+import { spDayString, spMidnight, spMidnightOf } from '@core/helpers/dates';
 import {
   billDueDateFor,
   billingDateFor,
@@ -11,7 +11,7 @@ import {
   nearestDueDate,
   nextDueDate,
 } from '@modules/account/helpers/billing-date';
-import { getFinancialPeriodForMonth } from '@modules/financial-period/helpers/financial-period';
+import { getCurrentFinancialPeriod } from '@modules/financial-period/helpers/financial-period';
 
 describe('invoiceDueDate', () => {
   it('bills a purchase before closing in the same cycle (due next month)', () => {
@@ -42,6 +42,17 @@ describe('billingDateFor', () => {
   it('keeps the transaction date for checking accounts', () => {
     const date = spMidnight('2026-09-10');
     expect(billingDateFor({ type: 'checking', closingDay: null, dueDay: null }, date)).toBe(date);
+  });
+
+  it('uses the bill due date for a card with closing and due day', () => {
+    const card = { type: 'credit_card' as const, closingDay: 25, dueDay: 5 };
+    expect(billingDateFor(card, spMidnight('2026-09-10'))).toEqual(spMidnight('2026-10-05'));
+  });
+
+  it('keeps the transaction date for a card without closing or due day', () => {
+    const date = spMidnight('2026-09-10');
+    const card = { type: 'credit_card' as const, closingDay: null, dueDay: 5 };
+    expect(billingDateFor(card, date)).toBe(date);
   });
 });
 
@@ -140,66 +151,124 @@ describe('closingDateOf', () => {
 });
 
 describe('dueClosingIn', () => {
-  const start = spMidnightOf(2026, 11, 5);
-  const end = spMidnightOf(2027, 0, 5);
+  const days = { financialDayStart: 5, financialDayEnd: 5 };
+  const period = { startDate: spMidnightOf(2026, 11, 5) };
 
   it('returns the due date of the bill closing inside the period', () => {
-    expect(dueClosingIn({ closingDay: 25, dueDay: 4 }, start, end)).toEqual(
+    expect(dueClosingIn({ closingDay: 25, dueDay: 4 }, period, days)).toEqual(
       spMidnightOf(2027, 0, 4)
     );
   });
 
   it('counts a closing on the turn day only in the period that starts on it', () => {
-    expect(dueClosingIn({ closingDay: 5, dueDay: 15 }, start, end)).toEqual(
-      spMidnightOf(2026, 11, 15)
+    const card = { closingDay: 5, dueDay: 15 };
+    expect(dueClosingIn(card, period, days)).toEqual(spMidnightOf(2026, 11, 15));
+    expect(dueClosingIn(card, { startDate: spMidnightOf(2027, 0, 5) }, days)).toEqual(
+      spMidnightOf(2027, 0, 15)
     );
   });
 
-  it('includes a closing on the last day when the next period starts on another day', () => {
+  it('includes a closing on day 31 in a 1 to 31 period', () => {
     expect(
       dueClosingIn(
         { closingDay: 31, dueDay: 10 },
-        spMidnightOf(2026, 11, 1),
-        spMidnightOf(2026, 11, 31)
+        { startDate: spMidnightOf(2026, 11, 1) },
+        { financialDayStart: 1, financialDayEnd: 31 }
       )
     ).toEqual(spMidnightOf(2027, 0, 10));
+  });
+
+  it('keeps a closing between the end day and the next start in the period', () => {
+    expect(
+      dueClosingIn({ closingDay: 4, dueDay: 15 }, period, {
+        financialDayStart: 5,
+        financialDayEnd: 3,
+      })
+    ).toEqual(spMidnightOf(2027, 0, 15));
   });
 
   it('returns null when no bill closes in the period', () => {
     expect(
       dueClosingIn(
-        { closingDay: 20, dueDay: 28 },
-        spMidnightOf(2026, 11, 1),
-        spMidnightOf(2026, 11, 10)
+        { closingDay: 31, dueDay: 10 },
+        { startDate: spMidnightOf(2027, 1, 28) },
+        { financialDayStart: 30, financialDayEnd: 30 }
       )
     ).toBeNull();
   });
 
   it('returns null for a card without closing or due day', () => {
-    expect(dueClosingIn({ closingDay: null, dueDay: 4 }, start, end)).toBeNull();
-    expect(dueClosingIn({ closingDay: 25, dueDay: null }, start, end)).toBeNull();
+    expect(dueClosingIn({ closingDay: null, dueDay: 4 }, period, days)).toBeNull();
+    expect(dueClosingIn({ closingDay: 25, dueDay: null }, period, days)).toBeNull();
   });
 });
 
 describe('dueClosingIn over consecutive periods', () => {
+  /** Quantos períodos devolvem cada um dos 12 fechamentos de 2027. */
+  function countReturns(startDay: number, endDay: number, closingDay: number) {
+    const card = { closingDay, dueDay: 10 };
+    const days = { financialDayStart: startDay, financialDayEnd: endDay };
+    // Dez/2026 a jan/2028: sobra um período de cada lado dos fechamentos conferidos.
+    const periods = Array.from({ length: 14 }, (_, index) =>
+      getCurrentFinancialPeriod(startDay, endDay, spMidnightOf(2027, index - 1, 15))
+    );
+    periods.slice(1).forEach((period, index) => {
+      expect(period.startDate.getTime()).toBeGreaterThan(periods[index]!.startDate.getTime());
+    });
+    const returned = periods.map((period) => {
+      const due = dueClosingIn(card, period, days);
+      if (!due) return null;
+      return closingDateOf(due, closingDay, card.dueDay).getTime();
+    });
+    return Array.from({ length: 12 }, (_, month) => {
+      const closing = spMidnightOf(2027, month, closingDay);
+      const times = returned.filter((time) => time === closing.getTime()).length;
+      return { closing: spDayString(closing), times };
+    });
+  }
+
   it.each([
-    [5, 5],
-    [1, 31],
-    [15, 14],
-  ])('gives each bill to exactly one period with periods %i to %i', (startDay, endDay) => {
-    for (const closingDay of [4, 5, 14, 15, 28, 31]) {
-      const dues = new Set<number>();
-      for (let month = 1; month <= 13; month++) {
-        const { startDate, endDate } = getFinancialPeriodForMonth(startDay, endDay, 2027, month);
-        const due = dueClosingIn({ closingDay, dueDay: 10 }, startDate, endDate)!;
-        const closing = closingDateOf(due, closingDay, 10).getTime();
-        expect(closing).toBeGreaterThanOrEqual(startDate.getTime());
-        expect(closing).toBeLessThanOrEqual(endDate.getTime());
-        dues.add(due.getTime());
-      }
-      expect(dues.size).toBe(13);
+    [5, 5, 4],
+    [5, 5, 28],
+    [5, 5, 31],
+    [1, 31, 4],
+    [1, 31, 28],
+    [1, 31, 31],
+    [5, 3, 4],
+    [5, 3, 28],
+    [5, 3, 31],
+    [1, 30, 4],
+    [1, 30, 28],
+    [1, 30, 31],
+    [29, 28, 4],
+    [29, 28, 28],
+    [30, 30, 4],
+    [30, 30, 28],
+    [31, 30, 4],
+    [31, 30, 28],
+  ])(
+    'gives each closing to exactly one period with days %i to %i, closing %i',
+    (startDay, endDay, closingDay) => {
+      const counts = countReturns(startDay, endDay, closingDay);
+      expect(counts.filter(({ times }) => times !== 1)).toEqual([]);
     }
-  });
+  );
+
+  // Limite conhecido: dois fechamentos no mesmo período, e só o primeiro é devolvido.
+  it.each([
+    [29, 28, ['2027-02-28']],
+    [30, 30, ['2027-02-28']],
+    [31, 30, ['2027-02-28', '2027-04-30', '2027-06-30', '2027-09-30', '2027-11-30']],
+  ])(
+    'returns only the first of two closings with days %i to %i, closing 31',
+    (startDay, endDay, dropped) => {
+      const counts = countReturns(startDay, endDay, 31);
+      expect(counts.filter(({ times }) => times > 1)).toEqual([]);
+      expect(counts.filter(({ times }) => times === 0).map(({ closing }) => closing)).toEqual(
+        dropped
+      );
+    }
+  );
 });
 
 describe('billDueDateFor', () => {
