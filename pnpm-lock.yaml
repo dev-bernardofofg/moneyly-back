@@ -29,9 +29,6 @@ importers:
       express-rate-limit:
         specifier: ^7.1.5
         version: 7.5.1(express@4.22.2)
-      express-slow-down:
-        specifier: ^2.0.1
-        version: 2.1.0(express@4.22.2)
       firebase-admin:
         specifier: ^14.2.0
         version: 14.2.0
@@ -2175,12 +2172,6 @@ packages:
     engines: {node: '>= 16'}
     peerDependencies:
       express: '>= 4.11'
-
-  express-slow-down@2.1.0:
-    resolution: {integrity: sha512-tQ/ItTDbGfo+fLS+jxu19vgYOgZk7wyOakuAsnzl8f7HmxG3ynWAoo136+oqB+rqHCk3QyM6VoXL03qA5a4gVQ==}
-    engines: {node: '>= 16'}
-    peerDependencies:
-      express: 4 || 5 || ^5.0.0-beta.1
 
   express@4.22.2:
     resolution: {integrity: sha512-IuL+Elrou2ZvCFHs18/CIzy2Nzvo25nZ1/D2eIZlz7c+QUayAcYoiM2BthCjs+EBHVpjYjcuLDAiCWgeIX3X1Q==}
@@ -5942,11 +5933,6 @@ snapshots:
   express-rate-limit@7.5.1(express@4.22.2):
     dependencies:
       express: 4.22.2
-
-  express-slow-down@2.1.0(express@4.22.2):
-    dependencies:
-      express: 4.22.2
-      express-rate-limit: 7.5.1(express@4.22.2)
 
   express@4.22.2:
     dependencies:
