@@ -1,5 +1,6 @@
 import { parseTransactionDate } from '@core/helpers/dates';
 import { BadRequestError, NotFoundError } from '@core/errors';
+import { billDueDateFor } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
@@ -65,11 +66,11 @@ export const updateTransactionUseCase = async (
     updateData.date = date;
     // O formulário sempre manda a data: sem mudança real o período gravado fica, senão um salário
     // cuja recorrência foi apagada voltaria ao período da própria data.
-    const moved =
-      date.getTime() !== existing.date.getTime() ||
-      account.id !== existing.accountId ||
-      link !== existing.recurringTransactionId;
-    if (moved) {
+    const rebilled =
+      date.getTime() !== existing.date.getTime() || account.id !== existing.accountId;
+    // Só data ou conta trocam a fatura: a gravada não se deduz de novo da data da linha.
+    if (rebilled) updateData.billDueDate = billDueDateFor(account, date);
+    if (rebilled || link !== existing.recurringTransactionId) {
       updateData.periodId = await financialPeriodService.findOrCreatePeriodForDate(
         userId,
         periodDateFor(account, date, salary)

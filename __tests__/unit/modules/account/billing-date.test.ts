@@ -7,6 +7,7 @@ import {
   dueDateInPeriod,
   invoiceDueDate,
   isBillClosed,
+  moveToDueDay,
   nearestClosedDueDate,
   nearestDueDate,
   nextDueDate,
@@ -287,5 +288,16 @@ describe('billDueDateFor', () => {
   it('returns null for a card without closing or due day', () => {
     expect(billDueDateFor({ type: 'credit_card', closingDay: null, dueDay: 4 }, date)).toBeNull();
     expect(billDueDateFor({ type: 'credit_card', closingDay: 25, dueDay: null }, date)).toBeNull();
+  });
+});
+
+describe('moveToDueDay', () => {
+  it('keeps the bill month and changes only the day', () => {
+    expect(moveToDueDay(spMidnight('2026-10-05'), 15)).toEqual(spMidnight('2026-10-15'));
+    expect(moveToDueDay(spMidnight('2026-10-28'), 2)).toEqual(spMidnight('2026-10-02'));
+  });
+
+  it('clamps to the last day of a short month', () => {
+    expect(moveToDueDay(spMidnight('2027-02-05'), 31)).toEqual(spMidnight('2027-02-28'));
   });
 });

@@ -52,6 +52,12 @@ export function billDueDateFor(
   return invoiceDueDate(date, account.closingDay, account.dueDay);
 }
 
+/** O mesmo mês de vencimento em outro dia: o cartão mudou o dia e a fatura continua a mesma. */
+export function moveToDueDay(due: Date, dueDay: number): Date {
+  const { year, month } = spParts(due);
+  return spMidnightOf(year, month, dueDay);
+}
+
 /** Fatura já fechada na data: uma compra nesse dia cairia num vencimento posterior. */
 export function isBillClosed(due: Date, date: Date, closingDay: number, dueDay: number): boolean {
   return invoiceDueDate(date, closingDay, dueDay).getTime() > due.getTime();

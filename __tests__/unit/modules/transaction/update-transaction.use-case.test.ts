@@ -1,4 +1,5 @@
 import { BadRequestError } from '@core/errors';
+import { spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
@@ -106,5 +107,62 @@ describe('updateTransactionUseCase salary link', () => {
     await updateTransactionUseCase(ID, USER_ID, { recurringTransactionId: null });
 
     expect(mockedTransactions.update).toHaveBeenCalled();
+  });
+});
+
+describe('updateTransactionUseCase bill', () => {
+  // Fatura gravada diferente da que a data daria: só mudança de data ou conta pode trocá-la.
+  const onCard = {
+    ...existing(null, CARD.id),
+    type: 'expense',
+    billDueDate: spMidnight('2026-10-05'),
+  };
+  const written = () => mockedTransactions.update.mock.calls[0]![2];
+
+  it('recalculates the bill when the date changes', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue(onCard as never);
+
+    await updateTransactionUseCase(ID, USER_ID, { date: spMidnight('2026-10-28') });
+
+    expect(written().billDueDate).toEqual(spMidnight('2026-12-05'));
+    expect(mockedPeriods.findOrCreatePeriodForDate).toHaveBeenCalledWith(
+      USER_ID,
+      spMidnight('2026-12-05')
+    );
+  });
+
+  it('gives a bill to a purchase moved to a card', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue(existing(null) as never);
+
+    await updateTransactionUseCase(ID, USER_ID, { accountId: CARD.id });
+
+    expect(written().billDueDate).toEqual(spMidnight('2026-11-05'));
+  });
+
+  it('clears the bill of a purchase moved to a checking account', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue(onCard as never);
+
+    await updateTransactionUseCase(ID, USER_ID, { accountId: CHECKING.id });
+
+    expect(written().billDueDate).toBeNull();
+  });
+
+  it('keeps the stored bill when date and account are resent unchanged', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue(onCard as never);
+
+    await updateTransactionUseCase(ID, USER_ID, { date: DATE, accountId: CARD.id });
+
+    expect(written()).not.toHaveProperty('billDueDate');
+  });
+
+  it('keeps the stored bill when only the recurrence link changes', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue({
+      ...onCard,
+      recurringTransactionId: SALARY_ID,
+    } as never);
+
+    await updateTransactionUseCase(ID, USER_ID, { recurringTransactionId: null });
+
+    expect(written()).not.toHaveProperty('billDueDate');
   });
 });

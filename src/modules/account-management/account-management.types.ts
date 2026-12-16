@@ -14,6 +14,7 @@ export interface OpenBill {
 
 export interface BillingDayGroup {
   date: Date;
+  billDueDate: Date | null;
   ids: string[];
 }
 

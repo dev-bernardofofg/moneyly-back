@@ -2,6 +2,9 @@
  * Testes unitários para TransactionService
  */
 
+import { spMidnight } from '@core/helpers/dates';
+import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
+import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { createTransactionUseCase } from '@modules/transaction/use-cases/create-transaction.use-case';
 import { updateTransactionUseCase } from '@modules/transaction/use-cases/update-transaction.use-case';
@@ -120,6 +123,39 @@ describe('TransactionService', () => {
           userId: mockUserId,
           date: expect.any(Date),
         })
+      );
+    });
+
+    it('stores the bill of a card purchase and keeps the period of its due date', async () => {
+      (resolveAccount as jest.Mock).mockResolvedValueOnce({
+        id: 'card-1',
+        type: 'credit_card',
+        closingDay: 25,
+        dueDay: 5,
+      });
+      (transactionRepository.create as jest.Mock).mockResolvedValue(mockCreatedTransaction);
+
+      await createTransactionUseCase(mockUserId, {
+        ...mockTransactionData,
+        date: spMidnight('2026-10-04'),
+      });
+
+      expect(transactionRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ billDueDate: spMidnight('2026-11-05') })
+      );
+      expect(financialPeriodService.findOrCreatePeriodForDate).toHaveBeenCalledWith(
+        mockUserId,
+        spMidnight('2026-11-05')
+      );
+    });
+
+    it('stores no bill for a checking account purchase', async () => {
+      (transactionRepository.create as jest.Mock).mockResolvedValue(mockCreatedTransaction);
+
+      await createTransactionUseCase(mockUserId, mockTransactionData);
+
+      expect(transactionRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ billDueDate: null })
       );
     });
 
