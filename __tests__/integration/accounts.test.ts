@@ -196,7 +196,7 @@ describe('Credit card billing period', () => {
     expect(purchase.date.slice(0, 10)).toBe('2026-09-10');
   });
 
-  it('moves card purchases when the closing day changes', async () => {
+  it('keeps a card purchase on its bill when the closing day changes', async () => {
     const purchase = await create({ date: '2026-08-12', accountId: cardId });
     expect(purchase.periodId).toBe(await periodOf('2026-09-05'));
 
@@ -207,10 +207,10 @@ describe('Credit card billing period', () => {
       .set(auth())
       .query({ page: 1, limit: 100, accountId: cardId })
       .expect(200);
-    const moved = res.body.data.find(
+    const kept = res.body.data.find(
       (transaction: { id: string }) => transaction.id === purchase.id
     );
-    expect(moved.periodId).toBe(await periodOf('2026-10-05'));
+    expect(kept.periodId).toBe(await periodOf('2026-09-05'));
   });
 
   it('recalculates the period when a transaction moves to the card', async () => {

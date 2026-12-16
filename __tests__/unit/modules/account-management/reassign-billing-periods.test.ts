@@ -1,6 +1,7 @@
 import { spDayString, spMidnight } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
 import { reassignBillingPeriods } from '@modules/account-management/helpers/reassign-billing-periods';
+import { billDueDateFor } from '@modules/account/helpers/billing-date';
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 
@@ -37,7 +38,7 @@ describe('reassignBillingPeriods', () => {
       row('installment', '2026-08-10', '2026-10-05'),
     ]);
 
-    await reassignBillingPeriods(USER_ID, card(25, 15));
+    await reassignBillingPeriods(USER_ID, card(25, 5), card(25, 15));
 
     expect(mockedTransactions.setBilling.mock.calls).toEqual([
       [USER_ID, ['installment'], billing('2026-10-15', '2026-10-15')],
@@ -45,14 +46,30 @@ describe('reassignBillingPeriods', () => {
   });
 
   it('keeps the stored bill when only the closing day changes', async () => {
+    // Pela data, a compra de 12/08 passaria para 05/10 com o fechamento 5.
     mockedTransactions.findDatesByAccountId.mockResolvedValue([
-      row('installment', '2026-08-10', '2026-10-05'),
+      row('purchase', '2026-08-12', '2026-09-05'),
     ]);
 
-    await reassignBillingPeriods(USER_ID, card(20, 5));
+    await reassignBillingPeriods(USER_ID, card(25, 5), card(5, 5));
 
     expect(mockedTransactions.setBilling.mock.calls).toEqual([
-      [USER_ID, ['installment'], billing('2026-10-05', '2026-10-05')],
+      [USER_ID, ['purchase'], billing('2026-09-05', '2026-09-05')],
+    ]);
+  });
+
+  it('puts a stored purchase and a new one of the same date on the same bill', async () => {
+    mockedTransactions.findDatesByAccountId.mockResolvedValue([
+      row('stored', '2026-09-10', '2026-10-05'),
+    ]);
+    const after = card(25, 28);
+
+    await reassignBillingPeriods(USER_ID, card(25, 5), after);
+
+    const newPurchaseBill = billDueDateFor(after, spMidnight('2026-09-10'));
+    expect(newPurchaseBill).toEqual(spMidnight('2026-09-28'));
+    expect(mockedTransactions.setBilling.mock.calls).toEqual([
+      [USER_ID, ['stored'], billing('2026-09-28', '2026-09-28')],
     ]);
   });
 
@@ -62,7 +79,7 @@ describe('reassignBillingPeriods', () => {
       row('installment', '2026-08-10', '2026-11-05'),
     ]);
 
-    await reassignBillingPeriods(USER_ID, card(25, 15));
+    await reassignBillingPeriods(USER_ID, card(25, 5), card(25, 15));
 
     expect(mockedTransactions.setBilling.mock.calls).toEqual([
       [USER_ID, ['legacy', 'installment'], billing('2026-11-15', '2026-11-15')],
@@ -72,7 +89,7 @@ describe('reassignBillingPeriods', () => {
   it('follows the row date and stores no bill on a card without closing day', async () => {
     mockedTransactions.findDatesByAccountId.mockResolvedValue([row('legacy', '2026-10-04', null)]);
 
-    await reassignBillingPeriods(USER_ID, card(null, 15));
+    await reassignBillingPeriods(USER_ID, card(25, 5), card(null, 15));
 
     expect(mockedTransactions.setBilling.mock.calls).toEqual([
       [USER_ID, ['legacy'], billing('2026-10-04', null)],

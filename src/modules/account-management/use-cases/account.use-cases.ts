@@ -176,8 +176,8 @@ export const updateAccountUseCase = async (
   const billingChanged =
     (data.closingDay !== undefined && data.closingDay !== account.closingDay) || dueDayChanged;
   if (billingChanged) {
-    await reassignBillingPeriods(userId, updated);
-    await moveOpenBills(userId, updated);
+    await reassignBillingPeriods(userId, account, updated);
+    await moveOpenBills(userId, account, updated);
   }
   return updated;
 };

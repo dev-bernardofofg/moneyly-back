@@ -52,10 +52,20 @@ export function billDueDateFor(
   return invoiceDueDate(date, account.closingDay, account.dueDay);
 }
 
-/** O mesmo mês de vencimento em outro dia: o cartão mudou o dia e a fatura continua a mesma. */
-export function moveToDueDay(due: Date, dueDay: number): Date {
-  const { year, month } = spParts(due);
-  return spMidnightOf(year, month, dueDay);
+/**
+ * Vencimento de uma fatura já gravada quando os dias do cartão mudam: ela segue sendo a que
+ * fecha no mesmo mês. Manter o mês do vencimento partiria o ciclo ao meio quando o dia do
+ * vencimento cruza o do fechamento.
+ */
+export function rebilledDueDate(
+  due: Date,
+  before: Pick<Account, 'closingDay' | 'dueDay'>,
+  after: Pick<Account, 'closingDay' | 'dueDay'>
+): Date | null {
+  if (!before.closingDay || !before.dueDay || !after.closingDay || !after.dueDay) return null;
+  const { year, month } = spParts(closingDateOf(due, before.closingDay, before.dueDay));
+  const dueMonth = after.dueDay > after.closingDay ? month : month + 1;
+  return spMidnightOf(year, dueMonth, after.dueDay);
 }
 
 /** Fatura já fechada na data: uma compra nesse dia cairia num vencimento posterior. */

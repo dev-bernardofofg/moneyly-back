@@ -1,18 +1,22 @@
 import { spDayString } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
 import { financialPeriodService } from '@modules/financial-period';
-import { billDueDateFor, moveToDueDay } from '@modules/account/helpers/billing-date';
+import { billDueDateFor, rebilledDueDate } from '@modules/account/helpers/billing-date';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import type { BillingDayGroup } from '../account-management.types';
 
-// Fechamento/vencimento mudou: a compra segue na fatura do mesmo mês, no dia novo do cartão.
-export const reassignBillingPeriods = async (userId: string, account: Account) => {
+// Fechamento/vencimento mudou: a compra gravada segue na fatura que fecha no mesmo mês.
+export const reassignBillingPeriods = async (
+  userId: string,
+  previous: Account,
+  account: Account
+) => {
   const rows = await transactionRepository.findDatesByAccountId(userId, account.id);
   const idsByBilling = new Map<string, BillingDayGroup>();
   for (const { id, date, billDueDate } of rows) {
-    let due: Date | null;
-    if (billDueDate && account.dueDay) due = moveToDueDay(billDueDate, account.dueDay);
-    else due = billDueDateFor(account, date);
+    let due: Date | null = null;
+    if (billDueDate) due = rebilledDueDate(billDueDate, previous, account);
+    if (!due) due = billDueDateFor(account, date);
     let periodDate = date;
     if (due) periodDate = due;
     // Linha sem fatura não se junta à que tem, mesmo caindo no mesmo dia.

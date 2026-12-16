@@ -7,10 +7,10 @@ import {
   dueDateInPeriod,
   invoiceDueDate,
   isBillClosed,
-  moveToDueDay,
   nearestClosedDueDate,
   nearestDueDate,
   nextDueDate,
+  rebilledDueDate,
 } from '@modules/account/helpers/billing-date';
 import { getCurrentFinancialPeriod } from '@modules/financial-period/helpers/financial-period';
 
@@ -291,13 +291,36 @@ describe('billDueDateFor', () => {
   });
 });
 
-describe('moveToDueDay', () => {
-  it('keeps the bill month and changes only the day', () => {
-    expect(moveToDueDay(spMidnight('2026-10-05'), 15)).toEqual(spMidnight('2026-10-15'));
-    expect(moveToDueDay(spMidnight('2026-10-28'), 2)).toEqual(spMidnight('2026-10-02'));
+describe('rebilledDueDate', () => {
+  const days = (closingDay: number, dueDay: number) => ({ closingDay, dueDay });
+  const rebilled = (due: string, before: [number, number], after: [number, number]) =>
+    rebilledDueDate(spMidnight(due), days(...before), days(...after));
+
+  it('keeps the due date when only the closing day changes on the same side of it', () => {
+    expect(rebilled('2026-09-05', [25, 5], [5, 5])).toEqual(spMidnight('2026-09-05'));
+  });
+
+  it('changes only the day when the due day changes', () => {
+    expect(rebilled('2026-10-05', [25, 5], [25, 15])).toEqual(spMidnight('2026-10-15'));
+  });
+
+  it('keeps the closing month when the due day crosses the closing day', () => {
+    expect(rebilled('2026-10-05', [25, 5], [25, 28])).toEqual(spMidnight('2026-09-28'));
+    expect(rebilled('2026-09-28', [25, 28], [25, 5])).toEqual(spMidnight('2026-10-05'));
+    expect(rebilled('2027-01-05', [25, 5], [25, 28])).toEqual(spMidnight('2026-12-28'));
+  });
+
+  it('keeps the closing month when the closing day crosses the due day', () => {
+    expect(rebilled('2026-09-05', [25, 5], [3, 5])).toEqual(spMidnight('2026-08-05'));
   });
 
   it('clamps to the last day of a short month', () => {
-    expect(moveToDueDay(spMidnight('2027-02-05'), 31)).toEqual(spMidnight('2027-02-28'));
+    expect(rebilled('2027-02-10', [1, 10], [1, 31])).toEqual(spMidnight('2027-02-28'));
+  });
+
+  it('has no bill when either side lacks a day', () => {
+    const due = spMidnight('2026-10-05');
+    expect(rebilledDueDate(due, days(25, 5), { closingDay: null, dueDay: 5 })).toBeNull();
+    expect(rebilledDueDate(due, { closingDay: 25, dueDay: null }, days(25, 5))).toBeNull();
   });
 });
