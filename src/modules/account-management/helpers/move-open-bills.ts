@@ -10,7 +10,10 @@ export const moveOpenBills = async (userId: string, previous: Account, card: Acc
     cardOpenBillRepository.findByUserId(userId),
     cardBillPaymentRepository.findByAccountIds(userId, [card.id]),
   ]);
-  const own = rows.filter((row) => row.accountId === card.id);
+  // Dois informes podem cair na mesma fatura nova: o replace grava em ordem, fica o mais recente.
+  const own = rows
+    .filter((row) => row.accountId === card.id)
+    .sort((a, b) => a.informedAt.getTime() - b.informedAt.getTime());
   // Fatura já paga está quitada: o valor informado dela não tem para onde ir.
   const paid = new Set(payments.map((payment) => payment.dueDate.getTime()));
   const moved = own

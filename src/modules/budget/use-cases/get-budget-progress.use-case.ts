@@ -1,4 +1,5 @@
-import { sumAmounts } from '@core/helpers/amount';
+import { findCardIds } from '@modules/account';
+import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import type { CategorizedFlowItem } from '@modules/transaction/transaction.types';
@@ -30,10 +31,12 @@ export const getBudgetProgressUseCase = async (
     ]);
     transactions = [...posted, ...unposted];
   }
+  const cardIds = await findCardIds(userId);
 
   return budgets.map((budget) => {
-    const categoryExpenses = sumAmounts(
-      transactions.filter((tx) => tx.type === 'expense' && tx.category.id === budget.category.id)
+    const { expense: categoryExpenses } = flowTotals(
+      transactions.filter((tx) => tx.category.id === budget.category.id),
+      cardIds
     );
 
     const monthlyLimit = Number(budget.monthlyLimit);

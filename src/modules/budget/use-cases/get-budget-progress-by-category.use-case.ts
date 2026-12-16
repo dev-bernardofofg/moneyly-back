@@ -1,4 +1,5 @@
-import { sumAmounts } from '@core/helpers/amount';
+import { findCardIds } from '@modules/account';
+import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import { financialPeriodService } from '@modules/financial-period';
@@ -23,14 +24,16 @@ export const getBudgetProgressByCategoryUseCase = async (
     return { percentage: 0, status: 'safe' };
   }
 
-  const [posted, unposted] = await Promise.all([
+  const [posted, unposted, cardIds] = await Promise.all([
     transactionRepository.findByPeriodId(userId, currentPeriod.id),
     cardUnposted(userId, currentPeriod),
+    findCardIds(userId),
   ]);
   const transactions = [...posted, ...unposted];
 
-  const categoryExpenses = sumAmounts(
-    transactions.filter((tx) => tx.type === 'expense' && tx.category.id === categoryId)
+  const { expense: categoryExpenses } = flowTotals(
+    transactions.filter((tx) => tx.category.id === categoryId),
+    cardIds
   );
 
   const percentage = Math.min(

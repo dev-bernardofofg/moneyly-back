@@ -13,8 +13,10 @@ import { transactionRepository } from '@modules/transaction/repositories/transac
 import { financialPeriodService } from '@modules/financial-period';
 import { validateBudgetExists } from '@modules/budget/validations/budget.validation';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
+import { findCardIds } from '@modules/account';
 import { HttpError } from '@core/errors/http-error';
 
+jest.mock('@modules/account', () => ({ findCardIds: jest.fn() }));
 jest.mock('@modules/budget/repositories/budget.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/budget/validations/budget.validation');
@@ -48,8 +50,16 @@ const budgetWithCat = (over: Record<string, unknown> = {}) => ({
 const expense = (amount: string, catId = 'cat-1') => ({
   id: 'tx',
   type: 'expense',
+  accountId: 'checking',
   amount,
   category: { id: catId, name: 'x' },
+});
+
+// Entrada no cartão é estorno e abate o gasto; entrada em conta corrente não.
+const income = (amount: string, accountId: string, catId = 'cat-1') => ({
+  ...expense(amount, catId),
+  type: 'income',
+  accountId,
 });
 
 beforeEach(() => {
@@ -57,6 +67,48 @@ beforeEach(() => {
   periodSvc.ensureCurrentPeriodExists.mockResolvedValue({ id: 'p1' } as never);
   periodSvc.getPeriodById.mockResolvedValue({ id: 'p1' } as never);
   mockedUnposted.mockResolvedValue([]);
+  jest.mocked(findCardIds).mockResolvedValue(new Set(['card']));
+});
+
+describe('card refunds in budgets', () => {
+  const rows = [expense('500'), income('200', 'card'), income('900', 'checking')];
+
+  it('listBudgetsUseCase nets the card refund from the spent', async () => {
+    budgetRepo.getBudgetWithCategory.mockResolvedValue([budgetWithCat()] as never);
+    txRepo.findByPeriodId.mockResolvedValue(rows as never);
+
+    const r = await listBudgetsUseCase(USER);
+
+    expect(findCardIds).toHaveBeenCalledWith(USER);
+    expect(r[0]).toMatchObject({ spent: 300, remaining: 700, percentage: 30 });
+  });
+
+  it('getBudgetProgressUseCase nets the card refund from the spent', async () => {
+    budgetRepo.getBudgetWithCategory.mockResolvedValue([budgetWithCat()] as never);
+    txRepo.findByPeriodId.mockResolvedValue(rows as never);
+
+    const r = await getBudgetProgressUseCase(USER);
+
+    expect(r[0]).toMatchObject({ spent: 300, remaining: 700, percentage: 30 });
+  });
+
+  it('getBudgetProgressByCategoryUseCase nets the card refund from the spent', async () => {
+    budgetRepo.findByCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
+    txRepo.findByPeriodId.mockResolvedValue(rows as never);
+
+    const r = await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
+
+    expect(r.percentage).toBeCloseTo(30);
+  });
+
+  it('a refund larger than the category spending leaves it at zero', async () => {
+    budgetRepo.getBudgetWithCategory.mockResolvedValue([budgetWithCat()] as never);
+    txRepo.findByPeriodId.mockResolvedValue([expense('100'), income('300', 'card')] as never);
+
+    const r = await listBudgetsUseCase(USER);
+
+    expect(r[0]).toMatchObject({ spent: 0, remaining: 1000, percentage: 0 });
+  });
 });
 
 // Parcela prevista da fatura que fecha no período, ainda sem compra lançada.

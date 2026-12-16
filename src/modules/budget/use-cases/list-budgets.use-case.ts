@@ -1,4 +1,5 @@
-import { sumAmounts } from '@core/helpers/amount';
+import { findCardIds } from '@modules/account';
+import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import { financialPeriodService } from '@modules/financial-period';
@@ -19,15 +20,17 @@ export const listBudgetsUseCase = async (userId: string, periodId?: string) => {
 
   const currentPeriod = period;
 
-  const [posted, unposted] = await Promise.all([
+  const [posted, unposted, cardIds] = await Promise.all([
     transactionRepository.findByPeriodId(userId, currentPeriod.id),
     cardUnposted(userId, currentPeriod),
+    findCardIds(userId),
   ]);
   const transactions = [...posted, ...unposted];
 
   return budgets.map((budget) => {
-    const spent = sumAmounts(
-      transactions.filter((tx) => tx.type === 'expense' && tx.category.id === budget.category.id)
+    const { expense: spent } = flowTotals(
+      transactions.filter((tx) => tx.category.id === budget.category.id),
+      cardIds
     );
 
     const monthlyLimit = Number(budget.monthlyLimit);
