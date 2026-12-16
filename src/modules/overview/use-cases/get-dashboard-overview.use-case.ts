@@ -1,5 +1,7 @@
 import { findCardIds } from '@modules/account';
 import type { TransactionWithCategory } from '@modules/transaction';
+import type { CardUnpostedRow, UnpostedPeriod } from '@modules/transaction/transaction.types';
+import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import {
   calculatePeriodChartData,
   calculateStats,
@@ -8,11 +10,15 @@ import {
 
 export const getDashboardOverviewUseCase = async (
   userId: string,
-  periodTransactions: TransactionWithCategory[]
+  periodTransactions: TransactionWithCategory[],
+  period?: UnpostedPeriod
 ) => {
-  const cardIds = await findCardIds(userId);
-  const stats = calculateStats(periodTransactions, cardIds);
-  const chart = calculatePeriodChartData(periodTransactions, cardIds);
+  let unpostedRead: Promise<CardUnpostedRow[]> = Promise.resolve([]);
+  if (period) unpostedRead = cardUnposted(userId, period);
+  const [unposted, cardIds] = await Promise.all([unpostedRead, findCardIds(userId)]);
+  const flows = [...periodTransactions, ...unposted];
+  const stats = calculateStats(flows, cardIds);
+  const chart = calculatePeriodChartData(flows, cardIds);
   const recentTransactions = getRecentTransactions(periodTransactions);
 
   return { stats, chart, recentTransactions };

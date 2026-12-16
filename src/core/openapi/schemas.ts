@@ -611,6 +611,8 @@ export const TransactionListSummarySchema = registry.register(
     totalIncome: z.number(),
     percentUsed: z.number().nullable(),
     alert: z.string().nullable(),
+    // Parte das faturas que fecham no período ainda sem compra lançada; já está em totalExpense.
+    cardUnposted: z.number(),
   })
 );
 

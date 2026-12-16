@@ -2079,13 +2079,17 @@
           "alert": {
             "type": "string",
             "nullable": true
+          },
+          "cardUnposted": {
+            "type": "number"
           }
         },
         "required": [
           "totalExpense",
           "totalIncome",
           "percentUsed",
-          "alert"
+          "alert",
+          "cardUnposted"
         ]
       },
       "Account": {

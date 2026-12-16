@@ -3,6 +3,7 @@ import { formatBrazilianDate, formatIsoDateSaoPaulo } from '@core/helpers/dates'
 import { ResponseHandler } from '@core/helpers/response-handler';
 import type { PaginationParams } from '@core/helpers/pagination.types';
 import { buildTransactionFilters } from './helpers/transaction-filters';
+import { CARD_UNPOSTED_TITLE } from './transaction.constants';
 import type { TransactionFilters, UpdateTransactionData } from './transaction.types';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import type { AuthRequest } from '@modules/auth/auth.types';
@@ -52,6 +53,7 @@ export const getTransactions = asyncHandler<AuthRequest>(async (req, res) => {
     totalIncome: summary.totalIncome,
     percentUsed: summary.percentUsed,
     alert: summary.alert,
+    cardUnposted: summary.cardUnposted,
   };
 
   if (pagination && paginatedResult) {
@@ -133,7 +135,7 @@ export const getMonthlySummary = asyncHandler<AuthRequest>(async (req, res) => {
 export const exportTransactionsCsv = asyncHandler<AuthRequest>(async (req, res) => {
   const filters = buildTransactionFilters(req.query);
 
-  const { transactions } = await getTransactionListUseCase(req.user.id, filters);
+  const { transactions, unposted } = await getTransactionListUseCase(req.user.id, filters);
 
   const headers = ['ID', 'Tipo', 'Título', 'Valor', 'Categoria', 'Descrição', 'Data'];
   const rows = transactions.map((tx) => [
@@ -145,6 +147,17 @@ export const exportTransactionsCsv = asyncHandler<AuthRequest>(async (req, res) 
     tx.description === null ? '' : tx.description,
     formatBrazilianDate(tx.date),
   ]);
+  for (const row of unposted) {
+    rows.push([
+      '',
+      'Despesa',
+      CARD_UNPOSTED_TITLE,
+      formatCents(row.amount),
+      row.category.name,
+      '',
+      '',
+    ]);
+  }
 
   const csv = [headers, ...rows]
     .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'))

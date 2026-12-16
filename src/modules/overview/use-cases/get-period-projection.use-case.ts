@@ -2,6 +2,7 @@ import { sumAmounts } from '@core/helpers/amount';
 import { NotFoundError } from '@core/errors';
 import { cardIdsOf } from '@modules/account/helpers/card-ids';
 import { accountRepository } from '@modules/account/repositories/account.repository';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { financialPeriodService, formatPeriodLabel } from '@modules/financial-period';
 import { isInPeriod } from '@modules/financial-period/helpers/financial-period';
 import { occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
@@ -9,10 +10,12 @@ import { recurringTransactionRepository } from '@modules/recurring-transaction/r
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { periodDateFor } from '@modules/transaction/helpers/period-date';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { requireUser } from '@modules/user';
 import { buildOpeningBalances } from '../helpers/carry-over';
+import { isChargeInformed, toInformedBills } from '../helpers/informed-bills';
 import { getOccurrenceKey, materializedOccurrenceKeys } from '../helpers/occurrence-key';
 import type { PeriodOccurrence } from '../overview.types';
 
@@ -28,20 +31,25 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
   const startDate = new Date(period.startDate);
   const endDate = new Date(period.endDate);
 
-  const [transactions, accounts, periodTransfers, recurrences] = await Promise.all([
-    transactionRepository.findByPeriodId(userId, period.id),
-    accountRepository.findAllByUserId(userId),
-    transferRepository.findInRange(userId, startDate, endDate),
-    recurringTransactionRepository.findByUserId(userId),
-  ]);
+  const [transactions, accounts, periodTransfers, recurrences, unposted, openBillRows] =
+    await Promise.all([
+      transactionRepository.findByPeriodId(userId, period.id),
+      accountRepository.findAllByUserId(userId),
+      transferRepository.findInRange(userId, startDate, endDate),
+      recurringTransactionRepository.findByUserId(userId),
+      cardUnposted(userId, period),
+      cardOpenBillRepository.findByUserId(userId),
+    ]);
 
   // Com saldo inicial informado, o que veio antes dele já está no saldo e não entra de novo.
   const balances = buildOpeningBalances(accounts, endDate);
   const counted = transactions.filter(balances.counts);
+  const cardIds = cardIdsOf(accounts);
+  const informed = toInformedBills(openBillRows, [...cardIds]);
 
   const { income: realizedIncome, expense: realizedExpense } = flowTotals(
-    counted,
-    cardIdsOf(accounts)
+    [...counted, ...unposted],
+    cardIds
   );
   // Transferência não é receita nem despesa; só pesa quando uma ponta caiu antes do saldo
   // inicial da conta (já estava nele). Normalmente soma zero.
@@ -65,6 +73,7 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
         if (materializedRecurrences.has(getOccurrenceKey(rec.id, date))) return false;
         // Cobrança no cartão conta no período em que a fatura dela fecha, como a compra lançada.
         if (account?.type === 'credit_card') {
+          if (isChargeInformed(informed, account, date)) return false;
           return isInPeriod({ startDate, endDate }, periodDateFor(account, date, null));
         }
         return date.getTime() >= startDate.getTime() && date.getTime() <= endDate.getTime();

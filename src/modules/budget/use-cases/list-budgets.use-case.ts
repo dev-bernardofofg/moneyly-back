@@ -1,5 +1,6 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import { financialPeriodService } from '@modules/financial-period';
 import { NotFoundError } from '@core/errors';
 import { PERCENT_BASE } from '../budget.constants';
@@ -18,7 +19,11 @@ export const listBudgetsUseCase = async (userId: string, periodId?: string) => {
 
   const currentPeriod = period;
 
-  const transactions = await transactionRepository.findByPeriodId(userId, currentPeriod.id);
+  const [posted, unposted] = await Promise.all([
+    transactionRepository.findByPeriodId(userId, currentPeriod.id),
+    cardUnposted(userId, currentPeriod),
+  ]);
+  const transactions = [...posted, ...unposted];
 
   return budgets.map((budget) => {
     const spent = sumAmounts(

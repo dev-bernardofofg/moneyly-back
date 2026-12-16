@@ -38,7 +38,8 @@ export const getDashboardOverview = asyncHandler<DashboardOverviewRequest>(async
 
   const { stats, chart, recentTransactions } = await getDashboardOverviewUseCase(
     userId,
-    transactions
+    transactions,
+    selectedPeriod
   );
 
   const previews = await getDashboardPreviewsUseCase(userId, startDay, endDay);

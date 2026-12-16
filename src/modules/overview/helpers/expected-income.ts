@@ -9,6 +9,7 @@ export const expectedIncomeForPeriod = async (userId: string, periodId?: string)
   const projection = await getPeriodProjectionUseCase(userId, periodId);
   return {
     periodId: projection.period.id,
+    periodStart: projection.period.startDate,
     income: projection.realized.income + projection.projected.recurringIncome,
   };
 };

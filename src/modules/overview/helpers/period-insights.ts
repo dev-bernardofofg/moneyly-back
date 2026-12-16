@@ -1,9 +1,28 @@
+import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
+import type { CardUnpostedRow } from '@modules/transaction/transaction.types';
 import type {
   BuildPeriodInsightsInput,
   CategoryPeriodAccumulator,
+  InsightPeriod,
   PeriodFlow,
 } from '../overview.types';
 import { deltaOf, signalOf } from './comparative-insights';
+
+/** Parte sem lançamento das faturas como mais uma soma por período e categoria do cartão. */
+export const toUnpostedTotals = (
+  periods: InsightPeriod[],
+  unposted: Map<string, CardUnpostedRow[]>
+): PeriodCategoryTotal[] =>
+  periods.flatMap(({ id }) =>
+    (unposted.get(id) || []).map(({ amount, category }) => ({
+      periodId: id,
+      type: 'expense' as const,
+      accountType: 'credit_card' as const,
+      categoryId: category.id,
+      categoryName: category.name,
+      total: amount,
+    }))
+  );
 
 /**
  * Tudo por período financeiro (periodId), não por data: compra no cartão conta no período em que
