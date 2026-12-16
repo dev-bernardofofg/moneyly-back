@@ -7,13 +7,11 @@ export function containing(periods: PeriodRange[], date: Date): PeriodRange | nu
   return found;
 }
 
-function anchorDayOf({ startDate, endDate }: PeriodRange): number {
-  const start = spParts(startDate);
-  // Início no último dia de um mês curto pode ser um 31 clampado: o fim ainda guarda o dia original
-  if (start.day === lastDayOfMonth(start.year, start.month)) {
-    return Math.max(start.day, spParts(endDate).day);
-  }
-  return start.day;
+function anchorDayOf(boundary: Date, otherBoundary: Date): number {
+  const { year, month, day } = spParts(boundary);
+  // Limite no último dia de um mês curto pode ser um 31 clampado: o outro ainda guarda o dia original
+  if (day === lastDayOfMonth(year, month)) return Math.max(day, spParts(otherBoundary).day);
+  return day;
 }
 
 function shiftMonth(boundary: Date, months: number, anchorDay: number): Date {
@@ -29,7 +27,7 @@ export function missingPeriods(periods: PeriodRange[], date: Date): PeriodRange[
   const created: PeriodRange[] = [];
 
   let startDate = last.endDate;
-  const forwardDay = anchorDayOf(last);
+  const forwardDay = anchorDayOf(last.endDate, last.startDate);
   while (date >= startDate) {
     const endDate = shiftMonth(startDate, 1, forwardDay);
     created.push({ startDate, endDate });
@@ -37,7 +35,7 @@ export function missingPeriods(periods: PeriodRange[], date: Date): PeriodRange[
   }
 
   let endDate = first.startDate;
-  const backwardDay = anchorDayOf(first);
+  const backwardDay = anchorDayOf(first.startDate, first.endDate);
   while (date < endDate) {
     const previousStart = shiftMonth(endDate, -1, backwardDay);
     created.unshift({ startDate: previousStart, endDate });

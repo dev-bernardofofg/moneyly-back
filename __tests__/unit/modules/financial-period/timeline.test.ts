@@ -89,10 +89,19 @@ describe('missingPeriods', () => {
     ]);
   });
 
-  it('keeps day 31 when the last stored period starts on a clamped day', () => {
-    const created = missingPeriods([range('2027-02-28', '2027-03-31')], spMidnight('2027-04-15'));
+  it.each([
+    ['31', '2026-12-31', ['01-31', '02-28', '03-31', '04-30', '05-31']],
+    ['30', '2026-12-30', ['01-30', '02-28', '03-30', '04-30', '05-30']],
+  ])('does not drift from day %s across repeated forward calls', (_day, start, ends) => {
+    let periods = [range(start, `2027-${ends[0]}`)];
 
-    expect(days(created)).toEqual([['2027-03-31', '2027-04-30']]);
+    for (const end of ends.slice(1)) {
+      const lastEnd = periods[periods.length - 1]!.endDate;
+      periods = [...periods, ...missingPeriods(periods, lastEnd)];
+      expect(spDayString(periods[periods.length - 1]!.endDate)).toBe(`2027-${end}`);
+    }
+
+    expect(periods).toHaveLength(ends.length);
   });
 
   it('keeps day 31 backward when the first stored period starts on a clamped day', () => {
@@ -104,12 +113,12 @@ describe('missingPeriods', () => {
     ]);
   });
 
-  it('keeps the start day of a manually closed period, without gap', () => {
+  it('projects forward from the chosen end day and backward from the start day', () => {
     const periods = [range('2026-11-10', '2026-12-23')];
 
-    expect(days(missingPeriods(periods, spMidnight('2027-01-15')))).toEqual([
-      ['2026-12-23', '2027-01-10'],
-      ['2027-01-10', '2027-02-10'],
+    expect(days(missingPeriods(periods, spMidnight('2027-01-25')))).toEqual([
+      ['2026-12-23', '2027-01-23'],
+      ['2027-01-23', '2027-02-23'],
     ]);
     expect(days(missingPeriods(periods, spMidnight('2026-10-15')))).toEqual([
       ['2026-10-10', '2026-11-10'],
