@@ -56,6 +56,8 @@ export const transactions = pgTable(
     externalId: text('external_id'),
     description: text('description'),
     date: timestamp('date').defaultNow().notNull(),
+    // Vencimento da fatura que recebeu a compra; nulo fora de cartão com fechamento e vencimento.
+    billDueDate: timestamp('bill_due_date'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },

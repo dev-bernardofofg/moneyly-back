@@ -7,4 +7,5 @@ export interface ICardBillPaymentRepository {
   markManual(key: CardBillPaymentKey): Promise<CardBillPayment>;
   markImported(key: CardBillPaymentKey): Promise<boolean>;
   remove(key: CardBillPaymentKey): Promise<boolean>;
+  replace(removed: CardBillPaymentKey[], added: CardBillPayment[]): Promise<void>;
 }

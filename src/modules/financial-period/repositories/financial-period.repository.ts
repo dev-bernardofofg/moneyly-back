@@ -32,14 +32,6 @@ export const financialPeriodRepository = {
       );
   },
 
-  async findActiveByUser(userId: string): Promise<FinancialPeriod[]> {
-    return db
-      .select()
-      .from(financialPeriods)
-      .where(and(eq(financialPeriods.userId, userId), eq(financialPeriods.isActive, true)))
-      .orderBy(financialPeriods.startDate);
-  },
-
   async deactivatePeriods(userId: string): Promise<void> {
     await db
       .update(financialPeriods)

@@ -16,7 +16,10 @@ export interface CategoryRef {
   name: string;
 }
 
-export type TransactionWithCategory = Omit<Transaction, 'categoryId' | 'userId' | 'externalId'> & {
+export type TransactionWithCategory = Omit<
+  Transaction,
+  'categoryId' | 'userId' | 'externalId' | 'billDueDate'
+> & {
   category: CategoryRef;
 };
 
@@ -33,6 +36,8 @@ export interface UpdateTransactionData {
   date?: Date;
   periodId?: string;
   accountId?: string;
+  // Calculado pelo use case junto com o período; o cliente não envia.
+  billDueDate?: Date | null;
   // null desfaz o vínculo com a recorrência de salário; undefined não mexe.
   recurringTransactionId?: string | null;
 }
@@ -241,6 +246,11 @@ export interface StatementSavingsRow extends StatementRow {
 export interface TransferMatch {
   transactionId: string;
   accountId: string;
+}
+
+export interface BillingData {
+  periodId: string;
+  billDueDate: Date | null;
 }
 
 export interface LinkImportedData {

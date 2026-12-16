@@ -7,7 +7,7 @@ import { assertAccountType, findStatementAccount } from '../helpers/statement-ac
 import { BadRequestError } from '@core/errors';
 import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
-import { nearestDueDate } from '@modules/account/helpers/billing-date';
+import { billDueDateFor, nearestDueDate } from '@modules/account/helpers/billing-date';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
@@ -279,6 +279,13 @@ export const confirmTransactionImportUseCase = async (
     salaryById.set(item.recurringTransactionId!, recurrence);
   }
 
+  // O PDF pode trazer o vencimento empurrado (fim de semana): a fatura fica no dia do cartão.
+  let statementDue: Date | null = null;
+  const { closingDay, dueDay } = account;
+  if (billDueDate && account.type === 'credit_card' && closingDay && dueDay) {
+    statementDue = nearestDueDate(dueDay, billDueDate);
+  }
+
   // Um período por dia de cobrança, não por linha: extratos têm dezenas de lançamentos no
   // mesmo dia (e numa fatura todas as compras vencem no mesmo dia).
   const periodByDay = new Map<string, string>();
@@ -300,6 +307,8 @@ export const confirmTransactionImportUseCase = async (
       periodId = await financialPeriodService.findOrCreatePeriodForDate(userId, billingDate);
       periodByDay.set(day, periodId);
     }
+    let itemBillDue = statementDue;
+    if (!billDueDate) itemBillDue = billDueDateFor(account, item.date);
     rows.push({
       userId,
       type: item.type,
@@ -309,6 +318,7 @@ export const confirmTransactionImportUseCase = async (
       description: null,
       date: item.date,
       periodId,
+      billDueDate: itemBillDue,
       recurringTransactionId,
       externalId: item.externalId,
       accountId: account.id,

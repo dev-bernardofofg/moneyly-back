@@ -12,6 +12,11 @@ export interface CreateFinancialPeriodData {
   isActive: boolean;
 }
 
+export interface PeriodDays {
+  financialDayStart: number;
+  financialDayEnd: number;
+}
+
 export interface UserPeriodDays {
   financialDayStart: number | null;
   financialDayEnd: number | null;

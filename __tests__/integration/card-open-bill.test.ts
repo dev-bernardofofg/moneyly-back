@@ -448,7 +448,7 @@ describe('Card open bill', () => {
       }
     );
 
-    it('moves the informed bill when only the closing day changes', async () => {
+    it('keeps the informed bill on its cycle when only the closing day changes', async () => {
       const accountId = await createCard('Cartão Fechamento');
       await db.insert(cardOpenBills).values({
         userId,
@@ -458,11 +458,11 @@ describe('Card open bill', () => {
         informedAt: spMidnight('2030-01-10'),
       });
 
-      // Com fechamento 5, o informe de 10/01 cai no ciclo seguinte, como as compras daquele dia.
+      // Fechava em janeiro e segue fechando em janeiro, como as compras gravadas nessa fatura.
       await updateCard(accountId, { closingDay: 5 });
 
       expect(await storedOpenBills()).toEqual([
-        expect.objectContaining({ dueDate: invoiceDueDate(spMidnight('2030-01-10'), 5, DUE_DAY) }),
+        expect.objectContaining({ dueDate: spMidnight('2030-02-05') }),
       ]);
     });
 
@@ -480,11 +480,10 @@ describe('Card open bill', () => {
       expect(await storedOpenBills()).toEqual([]);
     });
 
-    it('keeps the latest inform when two bills move to the same due date', async () => {
+    it('keeps each informed bill in its closing month when the due day crosses it', async () => {
       const accountId = await createCard('Cartão Fim do Mês', 31);
-      const movedDue = spMidnight('2030-03-15');
-      // Os dois informes caem no mesmo ciclo do fechamento 25. A mais recente entra primeiro:
-      // sem ordenar pelo informe, a antiga venceria.
+      const movedDues = [spMidnight('2030-02-15'), spMidnight('2030-03-15')];
+      // Uma fechou em 25/01 e a outra em 25/02: com vencimento 15, cada uma vence no mês seguinte.
       await db.insert(cardOpenBills).values([
         {
           userId,
@@ -504,16 +503,23 @@ describe('Card open bill', () => {
 
       await updateCard(accountId, { dueDay: 15 });
 
-      expect(await storedOpenBills()).toEqual([
-        expect.objectContaining({ dueDate: movedDue, amount: 20000 }),
-      ]);
+      const stored = await storedOpenBills();
+      expect(stored).toHaveLength(2);
+      expect(stored).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ dueDate: movedDues[0], amount: 10000 }),
+          expect.objectContaining({ dueDate: movedDues[1], amount: 20000 }),
+        ])
+      );
       const periods = await db
         .select()
         .from(financialPeriods)
         .where(eq(financialPeriods.userId, userId));
-      expect(
-        periods.some(({ startDate, endDate }) => startDate <= movedDue && movedDue <= endDate)
-      ).toBe(true);
+      for (const due of movedDues) {
+        expect(periods.some(({ startDate, endDate }) => startDate <= due && due <= endDate)).toBe(
+          true
+        );
+      }
     });
   });
 });

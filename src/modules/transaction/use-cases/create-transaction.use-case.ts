@@ -1,5 +1,6 @@
 import { parseTransactionDate } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
+import { billDueDateFor } from '@modules/account/helpers/billing-date';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { notifyTransactionCreated } from '@modules/notification';
@@ -26,6 +27,8 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
     recurringTransactionId = transaction.recurringTransactionId;
   }
 
+  const billDueDate = billDueDateFor(account, transactionDate);
+
   const newTransaction = await transactionRepository.create({
     userId,
     type: transaction.type,
@@ -35,6 +38,7 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
     description: transaction.description || null,
     date: transactionDate,
     periodId,
+    billDueDate,
     recurringTransactionId,
     accountId: account.id,
   });

@@ -22,6 +22,7 @@ import type {
   SavingsYield,
   UpdateAccountInput,
 } from '../account-management.types';
+import { moveBillPayments } from '../helpers/move-bill-payments';
 import { moveOpenBills } from '../helpers/move-open-bills';
 import { openBillOf } from '../helpers/open-bill';
 import { reassignBillingPeriods } from '../helpers/reassign-billing-periods';
@@ -176,8 +177,9 @@ export const updateAccountUseCase = async (
   const billingChanged =
     (data.closingDay !== undefined && data.closingDay !== account.closingDay) || dueDayChanged;
   if (billingChanged) {
-    await reassignBillingPeriods(userId, updated);
-    await moveOpenBills(userId, updated);
+    await reassignBillingPeriods(userId, account, updated);
+    await moveOpenBills(userId, account, updated);
+    await moveBillPayments(userId, account, updated);
   }
   return updated;
 };

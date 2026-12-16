@@ -26,7 +26,7 @@ import {
   INSTALLMENT_TITLE_LIKE,
   TRANSACTION_BASE_SELECT,
 } from '../transaction.constants';
-import type { LinkImportedData, TransactionWithCategory } from '../transaction.types';
+import type { BillingData, LinkImportedData, TransactionWithCategory } from '../transaction.types';
 import { buildTransactionConditions } from '../helpers/transaction-conditions';
 import type {
   AccountCategoryTotal,
@@ -328,14 +328,22 @@ export const transactionRepository = {
       .select({
         periodId: transactions.periodId,
         type: transactions.type,
+        accountType: accounts.type,
         categoryId: categories.id,
         categoryName: categories.name,
         total: sum(transactions.amount),
       })
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
+      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .where(and(eq(transactions.userId, userId), inArray(transactions.periodId, periodIds)))
-      .groupBy(transactions.periodId, transactions.type, categories.id, categories.name);
+      .groupBy(
+        transactions.periodId,
+        transactions.type,
+        accounts.type,
+        categories.id,
+        categories.name
+      );
     return rows.map((row) => ({ ...row, periodId: row.periodId!, total: Number(row.total) }));
   },
 
@@ -416,18 +424,22 @@ export const transactionRepository = {
   async findDatesByAccountId(
     userId: string,
     accountId: string
-  ): Promise<Pick<Transaction, 'id' | 'date'>[]> {
+  ): Promise<Pick<Transaction, 'id' | 'date' | 'billDueDate'>[]> {
     return db
-      .select({ id: transactions.id, date: transactions.date })
+      .select({
+        id: transactions.id,
+        date: transactions.date,
+        billDueDate: transactions.billDueDate,
+      })
       .from(transactions)
       .where(and(eq(transactions.userId, userId), eq(transactions.accountId, accountId)));
   },
 
-  async setPeriodId(userId: string, ids: string[], periodId: string): Promise<void> {
+  async setBilling(userId: string, ids: string[], data: BillingData): Promise<void> {
     if (ids.length === 0) return;
     await db
       .update(transactions)
-      .set({ periodId, updatedAt: new Date() })
+      .set({ ...data, updatedAt: new Date() })
       .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids)));
   },
 

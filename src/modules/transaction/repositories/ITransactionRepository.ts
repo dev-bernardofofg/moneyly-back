@@ -1,6 +1,11 @@
-import type { NewTransaction, Transaction } from '@infra/db/schema.types';
+import type { Account, NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
-import type { BillLine, LinkImportedData, TransactionWithCategory } from '../transaction.types';
+import type {
+  BillingData,
+  BillLine,
+  LinkImportedData,
+  TransactionWithCategory,
+} from '../transaction.types';
 
 export interface TransactionQueryFilters {
   category?: string;
@@ -82,8 +87,8 @@ export interface ITransactionRepository {
   findDatesByAccountId(
     userId: string,
     accountId: string
-  ): Promise<Pick<Transaction, 'id' | 'date'>[]>;
-  setPeriodId(userId: string, ids: string[], periodId: string): Promise<void>;
+  ): Promise<Pick<Transaction, 'id' | 'date' | 'billDueDate'>[]>;
+  setBilling(userId: string, ids: string[], data: BillingData): Promise<void>;
   createManyImported(
     rows: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>[]
   ): Promise<Transaction[]>;
@@ -102,6 +107,8 @@ export type TransferCandidate = Pick<
 export type PeriodCategoryTotal = {
   periodId: string;
   type: 'income' | 'expense';
+  /** Entrada em cartão é estorno: abate o gasto. */
+  accountType: Account['type'];
   categoryId: string;
   categoryName: string;
   total: number;
