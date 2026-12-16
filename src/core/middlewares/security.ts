@@ -1,7 +1,6 @@
 import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
-import slowDown from 'express-slow-down';
 import helmet from 'helmet';
 import { env } from '../config/env';
 import { CorsCallback } from './security.types';
@@ -28,13 +27,6 @@ export const apiRateLimit = rateLimit({
   legacyHeaders: false,
 });
 
-// Slow down para prevenir spam
-export const speedLimiter = slowDown({
-  windowMs: env.RATE_LIMIT_WINDOW_MS,
-  delayAfter: 50, // permitir 50 requisições sem delay
-  delayMs: () => 500, // adicionar 500ms de delay por requisição após o limite
-});
-
 // Configuração CORS segura
 export const corsOptions = {
   origin: function (origin: string | undefined, callback: CorsCallback) {
@@ -58,6 +50,10 @@ export const corsOptions = {
 
 // Middleware de segurança principal
 export const securityMiddleware = (app: express.Application) => {
+  // Atrás do proxy da Vercel o IP real vem em X-Forwarded-For. Sem isso o rate limit agrupa
+  // todos os usuários pelo IP do proxy.
+  app.set('trust proxy', 1);
+
   // Headers de segurança com Helmet
   app.use(
     helmet({
@@ -78,9 +74,6 @@ export const securityMiddleware = (app: express.Application) => {
 
   // Rate limiting geral
   app.use(apiRateLimit);
-
-  // Slow down
-  app.use(speedLimiter);
 
   // Remover headers que podem expor informações
   app.disable('x-powered-by');
