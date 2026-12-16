@@ -7,14 +7,16 @@
  * Faça backup antes de confirmar.
  *
  * ATENÇÃO: rodar só antes da fase 4. Depois dela o periodId do cartão é o período do fechamento:
- * rodar este modo de novo corrompe bill_due_date, e o --revert da fase 4 não desfaz o estrago.
+ * rodar este modo de novo corromperia bill_due_date, então ele se recusa a rodar quando acha
+ * compra já movida. Opção desconhecida (ex.: --periods, --revert) só mostra o uso.
  */
 import { and, eq, inArray, isNotNull, TransactionRollbackError } from 'drizzle-orm';
 import { formatBrazilianDate, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { db, disconnectDB } from '@infra/db';
 import { accounts, financialPeriods, transactions, users } from '@infra/db/schema';
-import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
+import { closingDateOf, dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import { DEFAULT_FINANCIAL_DAY_START } from '@modules/financial-period/financial-period.constants';
+import { isInPeriod } from '@modules/financial-period/helpers/financial-period';
 import type {
   BackfillCard,
   BackfillOptions,
@@ -27,11 +29,14 @@ import type {
   DbTransaction,
   DueGroup,
   RewrittenRow,
+  ScriptArgs,
 } from './backfill-bill-due-date.types';
 
 // Fim de semana empurra o vencimento do PDF em até esses dias.
 const MAX_PUSHED_DAYS = 3;
 const MONTH_LENGTHS = [28, 29, 30, 31];
+const USAGE = 'Uso: pnpm db:backfill-bill-due <email> [--confirm]';
+const FLAGS = ['--confirm'];
 
 // Para no segundo: já basta para a fatura ser ambígua.
 function duesInPeriod(dueDay: number, start: Date, end: Date): Date[] {
@@ -118,6 +123,31 @@ export function isDueNearPeriodStart(dueDay: number, startDay: number): boolean 
   });
 }
 
+function cardsWithDays(cards: BackfillCard[]) {
+  const days = new Map<string, { closingDay: number; dueDay: number }>();
+  for (const { id, closingDay, dueDay } of cards) {
+    if (closingDay && dueDay) days.set(id, { closingDay, dueDay });
+  }
+  return days;
+}
+
+/**
+ * Linhas no período do fechamento e fora do período do vencimento: a mudança de período já passou
+ * por elas.
+ */
+export function findMovedToClosing(rows: BackfillSourceRow[], cards: BackfillCard[]): string[] {
+  const byId = cardsWithDays(cards);
+  const moved: string[] = [];
+  for (const { id, accountId, startDate, endDate, billDueDate } of rows) {
+    const card = byId.get(accountId);
+    if (!card || !billDueDate || !startDate || !endDate) continue;
+    const period = { startDate, endDate };
+    const closing = closingDateOf(billDueDate, card.closingDay, card.dueDay);
+    if (isInPeriod(period, closing) && !isInPeriod(period, billDueDate)) moved.push(id);
+  }
+  return moved;
+}
+
 async function backfill(tx: DbTransaction, email: string): Promise<BackfillResult> {
   const [user] = await tx
     .select({ id: users.id, financialDayStart: users.financialDayStart })
@@ -166,6 +196,13 @@ async function backfill(tx: DbTransaction, email: string): Promise<BackfillResul
         )
       )
     );
+
+  const moved = findMovedToClosing(rows, cards);
+  if (moved.length > 0) {
+    throw new Error(
+      `Abortado: ${moved.length} compras de cartão já contam no período do fechamento, então o período não diz mais a fatura. Nada foi alterado.\n${moved.join('\n')}`
+    );
+  }
 
   const plan = resolveBackfill(rows, cards);
   const groups = new Map<number, DueGroup>();
@@ -258,11 +295,17 @@ function printResult({ cards, rows, plan, startDay }: BackfillResult): void {
   }
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const confirm = args.includes('--confirm');
+// Opção digitada errada (ou de outra fase, como --periods e --revert) não pode cair no modo de
+// preencher a fatura.
+export function parseArgs(args: string[]): ScriptArgs {
   const email = args.find((arg) => !arg.startsWith('--'));
-  if (!email) throw new Error('Uso: pnpm db:backfill-bill-due <email> [--confirm]');
+  const unknown = args.some((arg) => arg.startsWith('--') && !FLAGS.includes(arg));
+  if (!email || unknown) throw new Error(USAGE);
+  return { email, confirm: args.includes('--confirm') };
+}
+
+async function main() {
+  const { email, confirm } = parseArgs(process.argv.slice(2));
 
   console.log(`Banco: ${describeTarget()}`);
   const result = await backfillBillDueDate(email, { confirm });

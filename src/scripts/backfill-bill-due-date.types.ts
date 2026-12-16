@@ -71,3 +71,7 @@ export interface BackfillResult {
   plan: BackfillPlan;
   startDay: number;
 }
+
+export interface ScriptArgs extends BackfillOptions {
+  email: string;
+}

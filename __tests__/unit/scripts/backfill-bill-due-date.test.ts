@@ -1,7 +1,9 @@
 import { spMidnight } from '../../../src/core/helpers/dates';
 import {
+  findMovedToClosing,
   findRewritten,
   isDueNearPeriodStart,
+  parseArgs,
   resolveBackfill,
   summarizeBills,
 } from '../../../src/scripts/backfill-bill-due-date';
@@ -172,5 +174,57 @@ describe('isDueNearPeriodStart', () => {
 
   it('não marca o vencimento no próprio dia do início', () => {
     expect(isDueNearPeriodStart(15, 15)).toBe(false);
+  });
+});
+
+const period = (start: string, end: string) => ({
+  startDate: spMidnight(start),
+  endDate: spMidnight(end),
+});
+const november = period('2025-11-05', '2025-12-05');
+const december = period('2025-12-05', '2026-01-05');
+const january = period('2026-01-05', '2026-02-05');
+// Cartão 25/12: a fatura de 12/01 fecha em 25/12, no período anterior ao do vencimento.
+const billed = (data: Partial<BackfillSourceRow> = {}) =>
+  row({ ...january, billDueDate: spMidnight('2026-01-12'), ...data });
+
+describe('findMovedToClosing', () => {
+  it('acusa a linha que já conta no período do fechamento', () => {
+    expect(findMovedToClosing([billed(december)], [card()])).toEqual(['tx-1']);
+  });
+
+  it('não acusa a linha no período do vencimento nem a sem fatura', () => {
+    const rows = [billed(), row({ ...november })];
+
+    expect(findMovedToClosing(rows, [card()])).toEqual([]);
+  });
+
+  it('não acusa quando fechamento e vencimento caem no mesmo período', () => {
+    const rows = [billed({ billDueDate: spMidnight('2026-01-20') })];
+
+    expect(findMovedToClosing(rows, [card(20, 8)])).toEqual([]);
+  });
+
+  it('trata o dia da virada como do período que começa nele', () => {
+    // Fatura de 05/01 fecha em 25/12; a linha em 05/01 a 05/02 está no período do vencimento.
+    const rows = [billed({ billDueDate: spMidnight('2026-01-05') })];
+
+    expect(findMovedToClosing(rows, [card(5)])).toEqual([]);
+  });
+});
+
+describe('parseArgs', () => {
+  it('lê o email e o --confirm', () => {
+    expect(parseArgs(['a@b.com', '--confirm'])).toEqual({ email: 'a@b.com', confirm: true });
+  });
+
+  it.each([
+    [['--confirm']],
+    [['a@b.com', '--periods']],
+    [['a@b.com', '--periods', '--revert', '--confirm']],
+    [['a@b.com', '--revert', '--confirm']],
+    [['a@b.com', '--confirme']],
+  ])('recusa %j', (args) => {
+    expect(() => parseArgs(args)).toThrow('Uso:');
   });
 });
