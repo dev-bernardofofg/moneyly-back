@@ -15,7 +15,7 @@ export const getFinancialInsightsUseCase = async (userId: string, periodId?: str
 
   const start = new Date(period.startDate);
   // Por movimento, não por is_active: mudar os dias desativa os períodos e o histórico sumiria.
-  const stored = await financialPeriodRepository.findAllByUserWithTransactionCount(userId);
+  const stored = await financialPeriodRepository.findAllByUserWithTransactionCount(userId, true);
   const candidates = stored.filter(
     (candidate) => candidate.id !== period.id && new Date(candidate.startDate) < start
   );

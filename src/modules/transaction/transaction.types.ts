@@ -30,12 +30,18 @@ export interface CardUnpostedRow {
   category: CategoryRef;
 }
 
-export type UnpostedPeriod = Pick<StoredFinancialPeriod, 'id' | 'startDate'>;
+export type UnpostedPeriod = Pick<StoredFinancialPeriod, 'id' | 'startDate' | 'endDate'>;
 
 export interface CardBillClosing {
   periodId: string;
   accountId: string;
   due: Date;
+}
+
+export interface CardBillAttribution {
+  bill: CardBillClosing;
+  // Período que a escrita usaria com os dias atuais: vence outro de mesmo início.
+  isWritePeriod: boolean;
 }
 
 export type UnpostedProjection = Pick<

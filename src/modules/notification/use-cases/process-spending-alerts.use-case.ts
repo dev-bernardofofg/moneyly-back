@@ -29,7 +29,7 @@ export const processUserSpendingAlert = async (
   if (!user) return;
 
   const expected = await expectedIncomeForPeriod(userId, periodId);
-  const period = { id: expected.periodId, startDate: expected.periodStart };
+  const { period } = expected;
   const monthlyIncome = expected.income;
   if (monthlyIncome <= 0) return;
 

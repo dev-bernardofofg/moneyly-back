@@ -1,9 +1,38 @@
 import { getCurrentSaoPauloDate } from '@core/helpers/dates';
+import type { FinancialPeriod } from '@infra/db/schema.types';
 import { formatPeriodLabel, getCurrentFinancialPeriod } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import type { TransactionWithCategory } from '@modules/transaction';
 import { transactionRepository } from '@modules/transaction';
-import type { FinancialDays } from '../overview.types';
+import type { AvailablePeriod, FinancialDays } from '../overview.types';
+
+const toAvailablePeriod = (
+  period: Pick<FinancialPeriod, 'id' | 'startDate' | 'endDate'>,
+  transactionCount: number
+): AvailablePeriod => ({
+  id: period.id,
+  startDate: period.startDate,
+  endDate: period.endDate,
+  label: formatPeriodLabel(period.startDate, period.endDate),
+  transactionCount,
+});
+
+// Inativo e sem lançamento não vem na listagem, mas pode ter fatura que fecha nele.
+const findUnlistedPeriod = async (
+  userId: string,
+  financial?: FinancialDays,
+  periodId?: string
+): Promise<FinancialPeriod | undefined> => {
+  if (periodId) return financialPeriodRepository.findById(periodId, userId);
+  if (!financial) return undefined;
+  const { startDate, endDate } = getCurrentFinancialPeriod(financial.startDay, financial.endDay);
+  const stored = await financialPeriodRepository.findByUserAndDateRange(userId, startDate, endDate);
+  return stored.find(
+    (period) =>
+      period.startDate.getTime() === startDate.getTime() &&
+      period.endDate.getTime() === endDate.getTime()
+  );
+};
 
 export const getPeriodTransactionsUseCase = async (
   userId: string,
@@ -12,15 +41,9 @@ export const getPeriodTransactionsUseCase = async (
 ) => {
   const storedPeriods = await financialPeriodRepository.findAllByUserWithTransactionCount(userId);
 
-  const availablePeriods = storedPeriods.map((p) => ({
-    id: p.id,
-    startDate: p.startDate,
-    endDate: p.endDate,
-    label: formatPeriodLabel(p.startDate, p.endDate),
-    transactionCount: p.transactionCount,
-  }));
+  const availablePeriods = storedPeriods.map((p) => toAvailablePeriod(p, p.transactionCount));
 
-  let selectedPeriod: (typeof availablePeriods)[0] | undefined;
+  let selectedPeriod: AvailablePeriod | undefined;
 
   if (periodId) {
     selectedPeriod = availablePeriods.find((p) => p.id === periodId);
@@ -31,6 +54,15 @@ export const getPeriodTransactionsUseCase = async (
         p.startDate.getTime() === currentPeriod.startDate.getTime() &&
         p.endDate.getTime() === currentPeriod.endDate.getTime()
     );
+  }
+
+  if (!selectedPeriod) {
+    const unlisted = await findUnlistedPeriod(userId, financial, periodId);
+    if (unlisted) {
+      selectedPeriod = toAvailablePeriod(unlisted, 0);
+      availablePeriods.push(selectedPeriod);
+      availablePeriods.sort((a, b) => b.startDate.getTime() - a.startDate.getTime());
+    }
   }
 
   let transactions: TransactionWithCategory[];

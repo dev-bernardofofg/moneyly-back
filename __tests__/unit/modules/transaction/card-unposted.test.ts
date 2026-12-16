@@ -16,8 +16,16 @@ jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/use-cases/projected-installments.use-case');
 
 // Dias 5 a 5, cartão fecha 25 e vence 5: a fatura que fecha em 25/12 vence em 05/01.
-const december = { id: 'dec', startDate: spMidnight('2026-12-05') };
-const november = { id: 'nov', startDate: spMidnight('2026-11-05') };
+const december = {
+  id: 'dec',
+  startDate: spMidnight('2026-12-05'),
+  endDate: spMidnight('2027-01-05'),
+};
+const november = {
+  id: 'nov',
+  startDate: spMidnight('2026-11-05'),
+  endDate: spMidnight('2026-12-05'),
+};
 const due = spMidnight('2027-01-05');
 const novemberDue = spMidnight('2026-12-05');
 const card = (id: string) => ({ id, type: 'credit_card', closingDay: 25, dueDay: 5 });
@@ -141,6 +149,29 @@ describe('cardUnpostedByPeriod', () => {
     );
     expect(projectedInstallments).toHaveBeenCalledTimes(1);
     expect(cardOpenBillRepository.findByUserId).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a bill to the period the writes use when two periods share the start', async () => {
+    mockInformed([{ accountId: 'a', dueDate: due, amount: 1000 }]);
+    const stale = { ...december, id: 'stale', endDate: spMidnight('2026-12-31') };
+
+    const byPeriod = await cardUnpostedByPeriod('u', [stale, december]);
+
+    expect(byPeriod.get('stale')).toEqual([]);
+    expect(byPeriod.get('dec')).toEqual([
+      { accountId: 'a', type: 'expense', amount: 1000, category: UNPOSTED },
+    ]);
+  });
+
+  it('gives a bill to the first period when none is the one the writes use', async () => {
+    mockInformed([{ accountId: 'a', dueDate: due, amount: 1000 }]);
+    const first = { ...december, id: 'first', endDate: spMidnight('2026-12-31') };
+    const second = { ...december, id: 'second', endDate: spMidnight('2026-12-20') };
+
+    const byPeriod = await cardUnpostedByPeriod('u', [first, second]);
+
+    expect(byPeriod.get('first')).toHaveLength(1);
+    expect(byPeriod.get('second')).toEqual([]);
   });
 
   it('returns an empty list for every period without bills', async () => {

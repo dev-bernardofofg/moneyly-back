@@ -1,10 +1,12 @@
 import { sumAmounts } from '@core/helpers/amount';
 import type { Account } from '@infra/db/schema.types';
 import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
-import { dueClosingIn } from '@modules/account/helpers/billing-date';
+import { closingDateOf, dueClosingIn } from '@modules/account/helpers/billing-date';
 import type { PeriodDays } from '@modules/financial-period/financial-period.types';
+import { getCurrentFinancialPeriod } from '@modules/financial-period/helpers/financial-period';
 import { CARD_UNPOSTED_CATEGORY } from '../transaction.constants';
 import type {
+  CardBillAttribution,
   CardBillClosing,
   CardUnpostedRow,
   UnpostedFilters,
@@ -12,19 +14,40 @@ import type {
   UnpostedProjection,
 } from '../transaction.types';
 
-/** Fatura de cada cartão que fecha em cada período, pela mesma regra das faturas do período. */
+/**
+ * Fatura de cada cartão que fecha em cada período, pela mesma regra das faturas do período. Dois
+ * períodos guardados com o mesmo início casam com a mesma fatura: ela fica com o que a escrita
+ * usaria pelos dias atuais, ou com o primeiro.
+ */
 export const billsClosingIn = (
   cards: Pick<Account, 'id' | 'closingDay' | 'dueDay'>[],
   periods: UnpostedPeriod[],
   days: PeriodDays
-): CardBillClosing[] =>
-  periods.flatMap((period) =>
-    cards.flatMap((card) => {
+): CardBillClosing[] => {
+  const bills = new Map<string, CardBillAttribution>();
+  for (const card of cards) {
+    for (const period of periods) {
       const due = dueClosingIn(card, period, days);
-      if (!due) return [];
-      return [{ periodId: period.id, accountId: card.id, due }];
-    })
-  );
+      if (!due) continue;
+      const closing = closingDateOf(due, card.closingDay!, card.dueDay!);
+      const writes = getCurrentFinancialPeriod(
+        days.financialDayStart,
+        days.financialDayEnd,
+        closing
+      );
+      const isWritePeriod = period.endDate.getTime() === writes.endDate.getTime();
+      const key = `${card.id}:${due.getTime()}`;
+      const current = bills.get(key);
+      if (current && (current.isWritePeriod || !isWritePeriod)) continue;
+      bills.set(key, { bill: { periodId: period.id, accountId: card.id, due }, isWritePeriod });
+    }
+  }
+  return [...bills.values()].map(({ bill }) => bill);
+};
+
+/** "Não detalhado" não é categoria gravada: a coluna é uuid e a busca pelas linhas quebraria. */
+export const isUnpostedCategory = (category: string | undefined) =>
+  category === CARD_UNPOSTED_CATEGORY.id;
 
 /**
  * Total da fatura (o mesmo das faturas abertas) menos o lançado. Parcela prevista fica na

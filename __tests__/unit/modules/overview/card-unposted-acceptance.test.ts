@@ -166,6 +166,7 @@ describe('card part of the period spending', () => {
       startDate: spMidnight('2026-11-05'),
       endDate: spEndOfDay(spMidnight('2026-12-04')),
       transactionCount: 0,
+      isActive: false,
     };
     jest
       .mocked(financialPeriodRepository.findAllByUserWithTransactionCount)
@@ -187,6 +188,11 @@ describe('card part of the period spending', () => {
       ['dec', accountExpense + 90000],
     ]);
     expect(insights.spending.averageExpense).toBe(50000);
+    // Período inativo e sem lançamento também pode ter fatura.
+    expect(financialPeriodRepository.findAllByUserWithTransactionCount).toHaveBeenCalledWith(
+      'u',
+      true
+    );
     // Uma leitura das faturas para todos os períodos.
     expect(transactionRepository.sumCardBillByDue).toHaveBeenCalledTimes(1);
   });

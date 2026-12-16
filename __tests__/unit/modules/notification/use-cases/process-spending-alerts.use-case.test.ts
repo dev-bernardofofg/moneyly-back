@@ -30,7 +30,7 @@ const mockedIncome = expectedIncomeForPeriod as jest.MockedFunction<typeof expec
 
 const USER = '11111111-1111-1111-1111-111111111111';
 const PERIOD = { id: '22222222-2222-2222-2222-222222222222' };
-const PERIOD_START = spMidnight('2026-12-05');
+const PERIOD_DATES = { startDate: spMidnight('2026-12-05'), endDate: spMidnight('2027-01-05') };
 
 const expense = (amount: string) =>
   ({
@@ -45,7 +45,7 @@ beforeEach(() => {
   mockedPeriod.ensureCurrentPeriodExists.mockResolvedValue(PERIOD as never);
   mockedUser.findById.mockResolvedValue({ id: USER } as never);
   // Renda do período (entradas realizadas + recorrentes previstas), não mais o perfil.
-  mockedIncome.mockResolvedValue({ periodId: PERIOD.id, periodStart: PERIOD_START, income: 2000 });
+  mockedIncome.mockResolvedValue({ period: { ...PERIOD, ...PERIOD_DATES }, income: 2000 });
   jest.mocked(cardUnposted).mockResolvedValue([]);
   mockedRepo.findByDedupeKey.mockResolvedValue(null);
   mockedRepo.create.mockResolvedValue({} as never);
@@ -77,7 +77,7 @@ describe('processUserSpendingAlert', () => {
 
     await processUserSpendingAlert(USER);
 
-    expect(cardUnposted).toHaveBeenCalledWith(USER, { id: PERIOD.id, startDate: PERIOD_START });
+    expect(cardUnposted).toHaveBeenCalledWith(USER, { ...PERIOD, ...PERIOD_DATES });
     expect(mockedRepo.create.mock.calls[0]![0].dedupeKey).toBe(key('warning'));
   });
 
@@ -129,7 +129,7 @@ describe('processUserSpendingAlert', () => {
   });
 
   it('skips when the period has no income yet', async () => {
-    mockedIncome.mockResolvedValue({ periodId: PERIOD.id, periodStart: PERIOD_START, income: 0 });
+    mockedIncome.mockResolvedValue({ period: { ...PERIOD, ...PERIOD_DATES }, income: 0 });
 
     await processUserSpendingAlert(USER);
 

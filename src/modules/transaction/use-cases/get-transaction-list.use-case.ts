@@ -1,11 +1,15 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { findCardIds } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
-import { filterUnposted } from '../helpers/card-unposted';
+import { filterUnposted, isUnpostedCategory } from '../helpers/card-unposted';
 import { flowTotals } from '../helpers/flow-totals';
 import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
-import type { CardUnpostedRow, TransactionFilters } from '../transaction.types';
+import type {
+  CardUnpostedRow,
+  TransactionFilters,
+  TransactionWithCategory,
+} from '../transaction.types';
 import { cardUnposted } from './card-unposted.use-case';
 
 // Sem lançamento não tem data: só entra com filtro de período, e nunca como entrada.
@@ -20,8 +24,12 @@ const unpostedOf = async (
 };
 
 export const getTransactionListUseCase = async (userId: string, filters: TransactionFilters) => {
+  let postedRead: Promise<TransactionWithCategory[]> = Promise.resolve([]);
+  if (!isUnpostedCategory(filters.category)) {
+    postedRead = transactionRepository.findByUserId(userId, filters);
+  }
   const [txns, cardIds, unposted] = await Promise.all([
-    transactionRepository.findByUserId(userId, filters),
+    postedRead,
     findCardIds(userId),
     unpostedOf(userId, filters),
   ]);

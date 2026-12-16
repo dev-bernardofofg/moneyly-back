@@ -15,7 +15,8 @@ export interface IFinancialPeriodRepository {
   deactivatePeriods(userId: string): Promise<void>;
   findOrCreatePeriod(userId: string, startDate: Date, endDate: Date): Promise<FinancialPeriod>;
   findAllByUserWithTransactionCount(
-    userId: string
+    userId: string,
+    includeInactive?: boolean
   ): Promise<StoredFinancialPeriodWithTransactionCount[]>;
   findById(periodId: string, userId: string): Promise<FinancialPeriod | undefined>;
   findUserPeriodDays(userId: string): Promise<UserPeriodDays | undefined>;
