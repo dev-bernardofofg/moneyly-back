@@ -1,0 +1,74 @@
+import { spEndOfDay, spMidnight } from '@core/helpers/dates';
+import { accountRepository } from '@modules/account/repositories/account.repository';
+import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import { financialPeriodService } from '@modules/financial-period';
+import { getCardBillsUseCase } from '@modules/overview/use-cases/get-card-bills.use-case';
+import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
+
+jest.mock('@modules/account/repositories/account.repository');
+jest.mock('@modules/account/repositories/card-bill-payment.repository');
+jest.mock('@modules/account/repositories/card-open-bill.repository');
+jest.mock('@modules/financial-period');
+jest.mock('@modules/transaction/repositories/transaction.repository');
+jest.mock('@modules/transaction/use-cases/bill-total.use-case');
+jest.mock('@modules/transaction/use-cases/projected-installments.use-case');
+
+const card = (id: string, dueDay: number) => ({
+  id,
+  name: id,
+  type: 'credit_card',
+  closingDay: 25,
+  dueDay,
+  creditLimit: null,
+});
+const purchases = (accountId: string, total: number) => [
+  { accountId, categoryId: 'k', categoryName: 'Compras', total },
+];
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: spMidnight('2027-01-02') });
+  jest.resetAllMocks();
+  jest.mocked(financialPeriodService.ensureCurrentPeriodExists).mockResolvedValue({
+    id: 'period',
+    startDate: spMidnight('2027-01-01'),
+    endDate: spEndOfDay(spMidnight('2027-01-31')),
+  } as never);
+  jest
+    .mocked(accountRepository.findActiveByUserId)
+    .mockResolvedValue([card('a', 5), card('b', 10)] as never);
+  jest.mocked(cardBillPaymentRepository.findByAccountIds).mockResolvedValue([]);
+  jest.mocked(cardOpenBillRepository.findByUserId).mockResolvedValue([]);
+  jest.mocked(projectedInstallments).mockResolvedValue([]);
+  jest.mocked(transactionRepository.sumCardBillByDue).mockResolvedValue([]);
+});
+
+afterEach(() => jest.useRealTimers());
+
+describe('getCardBillsUseCase', () => {
+  it('reads the purchases of each card by the due date of its bill', async () => {
+    jest
+      .mocked(transactionRepository.sumCardBillByAccountAndCategory)
+      .mockImplementation(async (_userId, due, [accountId]) => {
+        if (due.getTime() === spMidnight('2027-01-05').getTime())
+          return purchases(accountId!, 1000);
+        return purchases(accountId!, 2000);
+      });
+
+    const result = await getCardBillsUseCase('u');
+
+    expect(transactionRepository.sumCardBillByAccountAndCategory).toHaveBeenCalledWith(
+      'u',
+      spMidnight('2027-01-05'),
+      ['a']
+    );
+    expect(transactionRepository.sumCardBillByAccountAndCategory).toHaveBeenCalledWith(
+      'u',
+      spMidnight('2027-01-10'),
+      ['b']
+    );
+    expect(result.total).toBe(3000);
+    expect(financialPeriodService.findOrCreatePeriodForDate).not.toHaveBeenCalled();
+  });
+});

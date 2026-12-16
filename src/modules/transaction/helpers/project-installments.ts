@@ -1,5 +1,4 @@
 import { spMidnightOf, spParts } from '@core/helpers/dates';
-import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import type { Account } from '@infra/db/schema.types';
 import type { BillLineRow } from '../repositories/ITransactionRepository';
 import {
@@ -20,11 +19,10 @@ export const toBillLines = (
   cards: Pick<Account, 'id' | 'dueDay'>[]
 ): BillLine[] => {
   const dueDays = new Map(cards.map(({ id, dueDay }) => [id, dueDay]));
-  return rows.flatMap(({ startDate, endDate, ...row }) => {
+  return rows.flatMap((row) => {
     const dueDay = dueDays.get(row.accountId);
     if (!dueDay) return [];
-    const due = dueDateInPeriod(dueDay, startDate, endDate);
-    return due ? [{ ...row, due, dueDay }] : [];
+    return [{ ...row, dueDay }];
   });
 };
 

@@ -7,10 +7,11 @@ import { accountRepository } from '@modules/account/repositories/account.reposit
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { financialPeriodService } from '@modules/financial-period';
+import type { AccountCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { billTotal } from '@modules/transaction/use-cases/bill-total.use-case';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
-import { toCardBillAmounts, toPeriodBills } from '../helpers/card-bills';
+import { toCardBillAmounts, toDueBills } from '../helpers/card-bills';
 import { checkingCoverage } from '../helpers/free-balance-dates';
 import { toMoney } from '../helpers/free-balance';
 import { applyInformedBills, toInformedBills } from '../helpers/informed-bills';
@@ -19,9 +20,9 @@ import type { BillAmount, CardBillsMode, LastPaidBill } from '../overview.types'
 
 /**
  * Faturas por cartão e categoria. No período atual, a que falta pagar em cada cartão (modo
- * `open`); nos demais, as que vencem no período (modo `period`). Compra no cartão já é gravada no
- * período do vencimento, então a soma das despesas desse período mais as parcelas previstas é o
- * que se conhece da fatura; o valor informado pelo usuário vale quando for maior.
+ * `open`); nos demais, as que vencem no período (modo `period`). As compras da fatura mais as
+ * parcelas previstas são o que se conhece dela; o valor informado pelo usuário vale quando for
+ * maior.
  */
 export const getCardBillsUseCase = async (userId: string, periodId?: string) => {
   const current = await financialPeriodService.ensureCurrentPeriodExists(userId);
@@ -41,15 +42,14 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
   // Um mês antes do período atual: a fatura anterior ainda pode estar sem pagar.
   const currentStart = spParts(current.startDate);
   const knownFrom = spMidnightOf(currentStart.year, currentStart.month - 1, currentStart.day);
-  const [totals, payments, openPeriods, openBillRows, installments] = await Promise.all([
-    transactionRepository.sumCardBillByAccountAndCategory(userId, period.id, cardIds),
+  const [payments, dueTotals, openBillRows, installments] = await Promise.all([
     cardBillPaymentRepository.findByAccountIds(userId, cardIds),
-    transactionRepository.sumCardBillByPeriod(userId, cardIds, knownFrom),
+    transactionRepository.sumCardBillByDue(userId, cardIds, knownFrom),
     cardOpenBillRepository.findByUserId(userId),
     projectedInstallments(userId, cards),
   ]);
   const informed = toInformedBills(openBillRows, cardIds);
-  const known = [...toPeriodBills(openPeriods, cards), ...installments];
+  const known = [...toDueBills(dueTotals), ...installments];
   const { bills: allBills } = applyInformedBills(known, [], informed);
   const isPaid = (accountId: string, dueDate: Date) =>
     payments.some(
@@ -101,11 +101,9 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
     const isThisBill = ({ accountId, due }: BillAmount) =>
       accountId === card.id && due.getTime() === dueDate?.getTime();
 
-    let rows = totals.filter((row) => row.accountId === card.id);
-    // Fatura adiantada: as compras dela estão no período do próprio vencimento.
-    if (dueDate && dueDate.getTime() !== periodDue?.getTime()) {
-      const duePeriodId = await financialPeriodService.findOrCreatePeriodForDate(userId, dueDate);
-      rows = await transactionRepository.sumCardBillByAccountAndCategory(userId, duePeriodId, [
+    let rows: AccountCategoryTotal[] = [];
+    if (dueDate) {
+      rows = await transactionRepository.sumCardBillByAccountAndCategory(userId, dueDate, [
         card.id,
       ]);
     }

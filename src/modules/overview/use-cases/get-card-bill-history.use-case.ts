@@ -15,7 +15,7 @@ import {
   toHistoryBills,
   toInstallmentItems,
 } from '../helpers/card-bill-history';
-import { toPeriodBills } from '../helpers/card-bills';
+import { toDueBills } from '../helpers/card-bills';
 import { toInformedBills } from '../helpers/informed-bills';
 import { previousDueOf } from '../helpers/open-bill';
 import { HISTORY_BILLS_BACK } from '../overview.constants';
@@ -36,16 +36,16 @@ export const getCardBillHistoryUseCase = async (
   // Um mês de folga antes da primeira coluna possível.
   const knownFrom = spMidnightOf(year, month - HISTORY_BILLS_BACK - 1, card.dueDay!);
 
-  const [rows, periodTotals, payments, openBillRows] = await Promise.all([
+  const [rows, dueTotals, payments, openBillRows] = await Promise.all([
     transactionRepository.findBillLines(userId, [card.id]),
-    transactionRepository.sumCardBillByPeriod(userId, [card.id], knownFrom),
+    transactionRepository.sumCardBillByDue(userId, [card.id], knownFrom),
     cardBillPaymentRepository.findByAccountIds(userId, [card.id]),
     cardOpenBillRepository.findByUserId(userId),
   ]);
 
   const posted = toInstallmentLines(toBillLines(rows, cards));
   const projected = projectCardInstallments(rows, cards);
-  const known = toPeriodBills(periodTotals, cards);
+  const known = toDueBills(dueTotals);
   const dues = historyDueDates(card, openDue, dueRangeOf(known).first, dueRangeOf(projected).last);
 
   return {

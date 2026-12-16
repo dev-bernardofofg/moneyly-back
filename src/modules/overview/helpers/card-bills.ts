@@ -1,10 +1,8 @@
 import { sumAmounts } from '@core/helpers/amount';
-import type { Account } from '@infra/db/schema.types';
 import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
-import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import type {
   AccountCategoryTotal,
-  CardPeriodTotal,
+  CardDueTotal,
 } from '@modules/transaction/repositories/ITransactionRepository';
 import type {
   BillAmount,
@@ -15,17 +13,8 @@ import type {
 } from '../overview.types';
 import { toMoney } from './free-balance';
 
-/** Somas por período viram faturas por vencimento. */
-export const toPeriodBills = (
-  rows: CardPeriodTotal[],
-  cards: Pick<Account, 'id' | 'dueDay'>[]
-): BillAmount[] => {
-  const dueDays = new Map(cards.map(({ id, dueDay }) => [id, dueDay]));
-  return rows.flatMap(({ accountId, startDate, endDate, total }) => {
-    const due = dueDateInPeriod(dueDays.get(accountId)!, startDate, endDate);
-    return due ? [{ accountId, due, amount: total }] : [];
-  });
-};
+export const toDueBills = (rows: CardDueTotal[]): BillAmount[] =>
+  rows.map(({ accountId, due, total }) => ({ accountId, due, amount: total }));
 
 const toCategories = (
   billed: AccountCategoryTotal[],

@@ -10,7 +10,7 @@ import { recurringTransactionRepository } from '@modules/recurring-transaction/r
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
 import { requireUser } from '@modules/user';
-import { toPeriodBills } from '../helpers/card-bills';
+import { toDueBills } from '../helpers/card-bills';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
 import {
   getOccurrenceKey,
@@ -100,17 +100,17 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   );
 
   const coverage = checkingCoverage(checking, today);
-  // Fatura vencida depois da cobertura pode ser de período já encerrado.
-  const periodsEndingFrom = coverage.getTime() < today.getTime() ? coverage : today;
+  // Fatura vencida depois da cobertura ainda está em aberto.
+  const dueFrom = coverage.getTime() < today.getTime() ? coverage : today;
 
-  const [openPeriods, payments, installments] = await Promise.all([
-    transactionRepository.sumCardBillByPeriod(userId, cardIds, periodsEndingFrom),
+  const [dueTotals, payments, installments] = await Promise.all([
+    transactionRepository.sumCardBillByDue(userId, cardIds, dueFrom),
     cardBillPaymentRepository.findByAccountIds(userId, cardIds),
     projectedInstallments(userId, cards),
   ]);
 
   // Parcela prevista é valor conhecido: entra antes do informado, para não somar por cima.
-  const imported = [...toPeriodBills(openPeriods, cards), ...installments];
+  const imported = [...toDueBills(dueTotals), ...installments];
 
   const isPaid = (accountId: string, due: Date) =>
     payments.some((row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime());

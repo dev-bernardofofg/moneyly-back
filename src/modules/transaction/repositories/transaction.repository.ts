@@ -17,7 +17,7 @@ import {
   sum,
 } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { accounts, categories, financialPeriods, transactions } from '@infra/db/schema';
+import { accounts, categories, transactions } from '@infra/db/schema';
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
@@ -31,7 +31,7 @@ import { buildTransactionConditions } from '../helpers/transaction-conditions';
 import type {
   AccountCategoryTotal,
   BillLineRow,
-  CardPeriodTotal,
+  CardDueTotal,
   ITransactionRepository,
   LinkedTransactionRow,
   PeriodCategoryTotal,
@@ -184,8 +184,8 @@ export const transactionRepository = {
     scope: ReconcileScope
   ): Promise<ReconcileCandidateRow[]> {
     const conditions = [eq(transactions.userId, userId), eq(transactions.accountId, accountId)];
-    if ('periodId' in scope) {
-      conditions.push(eq(transactions.periodId, scope.periodId));
+    if ('billDueDate' in scope) {
+      conditions.push(eq(transactions.billDueDate, scope.billDueDate));
     } else {
       conditions.push(gte(transactions.date, scope.start), lte(transactions.date, scope.end));
     }
@@ -245,7 +245,7 @@ export const transactionRepository = {
 
   async sumCardBillByAccountAndCategory(
     userId: string,
-    periodId: string,
+    billDueDate: Date,
     accountIds: string[]
   ): Promise<AccountCategoryTotal[]> {
     if (accountIds.length === 0) return [];
@@ -261,7 +261,7 @@ export const transactionRepository = {
       .where(
         and(
           eq(transactions.userId, userId),
-          eq(transactions.periodId, periodId),
+          eq(transactions.billDueDate, billDueDate),
           inArray(transactions.accountId, accountIds)
         )
       )
@@ -364,35 +364,33 @@ export const transactionRepository = {
     return Number(row.total);
   },
 
-  async sumCardBillByPeriod(
+  async sumCardBillByDue(
     userId: string,
     accountIds: string[],
-    periodsEndingFrom: Date
-  ): Promise<CardPeriodTotal[]> {
+    from: Date
+  ): Promise<CardDueTotal[]> {
     if (accountIds.length === 0) return [];
     const rows = await db
       .select({
         accountId: transactions.accountId,
-        startDate: financialPeriods.startDate,
-        endDate: financialPeriods.endDate,
+        due: transactions.billDueDate,
         total: sql<string>`sum(case when ${transactions.type} = 'expense' then ${transactions.amount} else -${transactions.amount} end)`,
       })
       .from(transactions)
-      .innerJoin(financialPeriods, eq(transactions.periodId, financialPeriods.id))
       .where(
         and(
           eq(transactions.userId, userId),
           inArray(transactions.accountId, accountIds),
-          gte(financialPeriods.endDate, periodsEndingFrom)
+          gte(transactions.billDueDate, from)
         )
       )
-      .groupBy(transactions.accountId, financialPeriods.startDate, financialPeriods.endDate);
-    return rows.map((row) => ({ ...row, total: Number(row.total) }));
+      .groupBy(transactions.accountId, transactions.billDueDate);
+    return rows.map((row) => ({ ...row, due: row.due!, total: Number(row.total) }));
   },
 
   async findBillLines(userId: string, accountIds: string[]): Promise<BillLineRow[]> {
     if (accountIds.length === 0) return [];
-    return db
+    const rows = await db
       .select({
         accountId: transactions.accountId,
         externalId: transactions.externalId,
@@ -400,16 +398,15 @@ export const transactionRepository = {
         amount: transactions.amount,
         categoryId: categories.id,
         categoryName: categories.name,
-        startDate: financialPeriods.startDate,
-        endDate: financialPeriods.endDate,
+        due: transactions.billDueDate,
       })
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
-      .innerJoin(financialPeriods, eq(transactions.periodId, financialPeriods.id))
       .where(
         and(
           eq(transactions.userId, userId),
           inArray(transactions.accountId, accountIds),
+          isNotNull(transactions.billDueDate),
           // Estorno com marca de parcela não é compra a projetar.
           eq(transactions.type, 'expense'),
           // Fatura em PDF vem inteira (define a última fatura); do resto, só o que pode ser parcela.
@@ -419,6 +416,7 @@ export const transactionRepository = {
           )
         )
       );
+    return rows.map((row) => ({ ...row, due: row.due! }));
   },
 
   async findDatesByAccountId(

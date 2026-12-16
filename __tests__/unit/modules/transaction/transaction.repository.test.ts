@@ -1,0 +1,77 @@
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { spMidnight } from '@core/helpers/dates';
+import { db } from '@infra/db';
+import { financialPeriods, transactions } from '@infra/db/schema';
+import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+
+jest.mock('@infra/db', () => ({ db: { select: jest.fn() } }));
+
+const due = spMidnight('2027-01-05');
+
+// Sem banco: guarda o que a query pediu e devolve as linhas informadas.
+const mockQuery = (rows: object[] = []) => {
+  const query = {
+    from: jest.fn(),
+    innerJoin: jest.fn(),
+    where: jest.fn(),
+    groupBy: jest.fn(),
+    then: (resolve: (value: object[]) => unknown) => Promise.resolve(rows).then(resolve),
+  };
+  for (const step of [query.from, query.innerJoin, query.where, query.groupBy]) {
+    step.mockReturnValue(query);
+  }
+  jest.mocked(db.select).mockReturnValue(query as never);
+  return query;
+};
+
+const whereOf = (query: ReturnType<typeof mockQuery>) =>
+  new PgDialect().sqlToQuery(query.where.mock.calls[0]![0] as SQL);
+
+const joinedTables = (query: ReturnType<typeof mockQuery>) =>
+  query.innerJoin.mock.calls.map(([table]) => table);
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('transactionRepository bill reads', () => {
+  it('sums one bill by its own column, whatever the period of the row', async () => {
+    const query = mockQuery();
+
+    await transactionRepository.sumCardBillByAccountAndCategory('u', due, ['c']);
+
+    const { sql, params } = whereOf(query);
+    expect(sql).toContain('"transactions"."bill_due_date" = ');
+    expect(sql).not.toContain('period_id');
+    expect(params).toContain(due.toISOString());
+  });
+
+  it('groups the bills from a due date on by the column, without reading the period', async () => {
+    const query = mockQuery([{ accountId: 'c', due, total: '1500' }]);
+
+    const rows = await transactionRepository.sumCardBillByDue('u', ['c'], due);
+
+    expect(rows).toEqual([{ accountId: 'c', due, total: 1500 }]);
+    expect(whereOf(query).sql).toContain('"transactions"."bill_due_date" >= ');
+    expect(query.groupBy).toHaveBeenCalledWith(transactions.accountId, transactions.billDueDate);
+    expect(joinedTables(query)).not.toContain(financialPeriods);
+  });
+
+  it('reads the bill lines that have a bill, without reading the period', async () => {
+    const query = mockQuery();
+
+    await transactionRepository.findBillLines('u', ['c']);
+
+    expect(whereOf(query).sql).toContain('"transactions"."bill_due_date" is not null');
+    expect(joinedTables(query)).not.toContain(financialPeriods);
+  });
+
+  it('takes the reconcile candidates of a bill from the column', async () => {
+    const query = mockQuery();
+
+    await transactionRepository.findReconcileCandidates('u', 'c', { billDueDate: due });
+
+    const { sql } = whereOf(query);
+    expect(sql).toContain('"transactions"."bill_due_date" = ');
+    expect(sql).not.toContain('period_id');
+  });
+});
