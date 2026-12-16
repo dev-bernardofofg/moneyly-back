@@ -13,9 +13,16 @@ export const getFinancialInsightsUseCase = async (userId: string, periodId?: str
   if (!period) throw new NotFoundError('Período não encontrado');
 
   const start = new Date(period.startDate);
-  const earlier = (await financialPeriodRepository.findActiveByUser(userId)).filter(
-    (candidate) => candidate.id !== period.id && new Date(candidate.startDate) < start
-  );
+  // Por movimento, não por is_active: mudar os dias desativa os períodos e o histórico sumiria.
+  const stored = await financialPeriodRepository.findAllByUserWithTransactionCount(userId);
+  const earlier = stored
+    .filter(
+      (candidate) =>
+        candidate.id !== period.id &&
+        candidate.transactionCount > 0 &&
+        new Date(candidate.startDate) < start
+    )
+    .reverse();
   const periods = [...earlier, period].slice(-HISTORY_SIZE).map((item) => ({
     id: item.id,
     startDate: new Date(item.startDate),
