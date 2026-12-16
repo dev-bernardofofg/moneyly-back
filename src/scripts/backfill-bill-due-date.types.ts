@@ -1,4 +1,8 @@
+import type { FinancialPeriod, PeriodDays } from '@modules/financial-period/financial-period.types';
+
 export type { DbTransaction } from './convert-savings-moves.types';
+
+export type { FinancialPeriod, PeriodDays };
 
 export interface BackfillOptions {
   confirm: boolean;
@@ -65,9 +69,57 @@ export interface RewrittenRow {
   billDueDate: Date;
 }
 
+export interface BackfillSource {
+  userId: string;
+  cards: BackfillSourceCard[];
+  rows: BackfillSourceRow[];
+  days: PeriodDays;
+}
+
 export interface BackfillResult {
   cards: BackfillSourceCard[];
   rows: BackfillSourceRow[];
   plan: BackfillPlan;
   startDay: number;
+}
+
+export interface ScriptArgs extends BackfillOptions {
+  email: string;
+  periods: boolean;
+  revert: boolean;
+}
+
+export interface PeriodOptions extends BackfillOptions {
+  revert: boolean;
+}
+
+// Data da fatura que decide o período da linha.
+export type PeriodTarget = 'closing' | 'billDue';
+
+export interface PeriodMove {
+  id: string;
+  period: FinancialPeriod;
+}
+
+export interface PeriodPlan {
+  moves: PeriodMove[];
+  // Linhas de cartão sem fatura gravada: ficam onde estão.
+  skipped: string[];
+}
+
+export interface PeriodGroup {
+  period: FinancialPeriod;
+  ids: string[];
+}
+
+export interface PeriodTotal {
+  period: FinancialPeriod;
+  before: number;
+  after: number;
+}
+
+export interface PeriodMoveResult {
+  cards: BackfillSourceCard[];
+  rows: BackfillSourceRow[];
+  plan: PeriodPlan;
 }

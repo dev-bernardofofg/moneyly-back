@@ -6,9 +6,9 @@ import type {
 import { deltaOf, signalOf } from './comparative-insights';
 
 /**
- * Tudo por período financeiro (periodId), não por data: compra no cartão conta no período da
- * fatura, igual no Saldo Livre. A média usa só os períodos anteriores com movimento, para o
- * começo do histórico (sem lançamentos) não puxar a média para baixo.
+ * Tudo por período financeiro (periodId), não por data: compra no cartão conta no período em que
+ * a fatura fecha. A média usa só os períodos anteriores com movimento, para o começo do histórico
+ * (sem lançamentos) não puxar a média para baixo.
  */
 export function buildPeriodInsights({
   periods,

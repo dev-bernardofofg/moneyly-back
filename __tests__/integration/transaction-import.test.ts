@@ -223,7 +223,7 @@ describe('Transaction import', () => {
     expect(item!.status).toBe('new');
   });
 
-  it('imports card rows into the invoice period', async () => {
+  it('imports card rows into the period the bill closes', async () => {
     const card = await request(app)
       .post('/accounts')
       .set('Authorization', `Bearer ${token}`)
@@ -237,7 +237,7 @@ describe('Transaction import', () => {
     const reference = await request(app)
       .post('/transactions/create')
       .set('Authorization', `Bearer ${token}`)
-      .send({ type: 'expense', title: 'Ref', amount: 1, category: categoryId, date: '2026-10-05' })
+      .send({ type: 'expense', title: 'Ref', amount: 1, category: categoryId, date: '2026-09-25' })
       .expect(201);
     const list = await request(app)
       .get('/transactions/')

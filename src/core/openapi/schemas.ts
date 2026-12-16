@@ -275,7 +275,7 @@ export const DashboardOverviewSchema = registry.register(
 
 const signal = z.enum(['up', 'down', 'stable']);
 
-// Tudo por período financeiro (periodId): compra no cartão conta no período da fatura.
+// Tudo por período financeiro (periodId): compra no cartão conta no período do fechamento.
 export const FinancialInsightsSchema = registry.register(
   'FinancialInsights',
   z.object({
@@ -501,7 +501,7 @@ export const CardBillsSchema = registry.register(
   'CardBills',
   z.object({
     periodId: z.string().uuid(),
-    // open: a fatura que falta pagar em cada cartão (período atual). period: as que vencem nele.
+    // open: a fatura que falta pagar em cada cartão (período atual). period: as que fecham nele.
     mode: z.enum(['open', 'period']),
     total: z.number(),
     bills: z.array(

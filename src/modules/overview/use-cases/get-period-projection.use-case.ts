@@ -1,12 +1,13 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { NotFoundError } from '@core/errors';
-import { billingDateFor } from '@modules/account/helpers/billing-date';
 import { cardIdsOf } from '@modules/account/helpers/card-ids';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { financialPeriodService, formatPeriodLabel } from '@modules/financial-period';
+import { isInPeriod } from '@modules/financial-period/helpers/financial-period';
 import { occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
+import { periodDateFor } from '@modules/transaction/helpers/period-date';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
@@ -61,13 +62,12 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
 
     return occurrencesBetween(rec, now, afterEnd)
       .filter((date) => {
-        // Cobrança no cartão pertence ao período da fatura, não ao dia da cobrança.
-        const periodDate = account ? billingDateFor(account, date) : date;
-        return (
-          periodDate.getTime() >= startDate.getTime() &&
-          periodDate.getTime() <= endDate.getTime() &&
-          !materializedRecurrences.has(getOccurrenceKey(rec.id, date))
-        );
+        if (materializedRecurrences.has(getOccurrenceKey(rec.id, date))) return false;
+        // Cobrança no cartão conta no período em que a fatura dela fecha, como a compra lançada.
+        if (account?.type === 'credit_card') {
+          return isInPeriod({ startDate, endDate }, periodDateFor(account, date, null));
+        }
+        return date.getTime() >= startDate.getTime() && date.getTime() <= endDate.getTime();
       })
       .map((date) => ({
         recurringTransactionId: rec.id,

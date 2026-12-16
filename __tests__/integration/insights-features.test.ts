@@ -70,7 +70,7 @@ describe('Insights features (F1/F3/F4/F5)', () => {
         .expect(404);
     });
 
-    it('sums the period by category, card purchases in the invoice period', async () => {
+    it('sums the period by category, card purchases in the closing period', async () => {
       const category = await request(app)
         .post('/categories/create')
         .set(auth())
@@ -87,13 +87,13 @@ describe('Insights features (F1/F3/F4/F5)', () => {
           .send({ type: 'expense', title: 'Gasto', category: category.body.data.id, ...body })
           .expect(201);
 
-      // Compra de 10/09 no cartão vence em 05/10: conta no período de outubro, não no de setembro.
+      // Compra de 10/09 no cartão fecha em 25/09 e vence em 05/10: conta no período de setembro.
       const purchase = await spend({
         amount: 4000,
         date: '2026-09-10',
         accountId: card.body.data.id,
       });
-      await spend({ amount: 1000, date: '2026-10-05' });
+      await spend({ amount: 1000, date: '2026-09-25' });
 
       const r = await request(app)
         .get('/overview/insights')

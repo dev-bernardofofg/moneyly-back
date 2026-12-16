@@ -47,6 +47,12 @@ export function getCurrentFinancialPeriod(
   return { startDate, endDate };
 }
 
+/** O dia é deste período pela regra da escrita, usando os dias que o próprio período guarda. */
+export function isInPeriod({ startDate, endDate }: FinancialPeriod, date: Date): boolean {
+  const period = getCurrentFinancialPeriod(spParts(startDate).day, spParts(endDate).day, date);
+  return period.startDate.getTime() === startDate.getTime();
+}
+
 /**
  * Período financeiro de um mês específico (month 1-12) no calendário SP.
  */

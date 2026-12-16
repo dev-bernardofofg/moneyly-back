@@ -24,7 +24,7 @@ export const updateTransactionUseCase = async (
     await validateCategoryExistsForUser(updateData.categoryId, userId);
   }
 
-  // Data, conta e vínculo de salário definem juntos o período (cartão usa o vencimento da fatura;
+  // Data, conta e vínculo de salário definem juntos o período (cartão usa o fechamento da fatura;
   // salário, a ocorrência que ele paga): mudar qualquer um recalcula com o valor atual dos outros.
   const linkChanged = updateData.recurringTransactionId !== undefined;
   if (updateData.date || updateData.accountId || updateData.type || linkChanged) {
@@ -70,7 +70,9 @@ export const updateTransactionUseCase = async (
       date.getTime() !== existing.date.getTime() || account.id !== existing.accountId;
     // Só data ou conta trocam a fatura: a gravada não se deduz de novo da data da linha.
     if (rebilled) updateData.billDueDate = billDueDateFor(account, date);
-    if (rebilled || link !== existing.recurringTransactionId) {
+    // No cartão o vínculo não muda o período, e recalcular pela data trocaria a fatura gravada.
+    const relinked = link !== existing.recurringTransactionId && account.type !== 'credit_card';
+    if (rebilled || relinked) {
       updateData.periodId = await financialPeriodService.findOrCreatePeriodForDate(
         userId,
         periodDateFor(account, date, salary)

@@ -1,7 +1,11 @@
 import { spDayString } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
 import { financialPeriodService } from '@modules/financial-period';
-import { billDueDateFor, rebilledDueDate } from '@modules/account/helpers/billing-date';
+import {
+  billDueDateFor,
+  closingDateOf,
+  rebilledDueDate,
+} from '@modules/account/helpers/billing-date';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import type { BillingDayGroup } from '../account-management.types';
 
@@ -18,7 +22,7 @@ export const reassignBillingPeriods = async (
     if (billDueDate) due = rebilledDueDate(billDueDate, previous, account);
     if (!due) due = billDueDateFor(account, date);
     let periodDate = date;
-    if (due) periodDate = due;
+    if (due) periodDate = closingDateOf(due, account.closingDay!, account.dueDay!);
     // Linha sem fatura não se junta à que tem, mesmo caindo no mesmo dia.
     const key = `${spDayString(periodDate)}:${Boolean(due)}`;
     let group = idsByBilling.get(key);

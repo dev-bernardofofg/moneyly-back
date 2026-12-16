@@ -1,6 +1,6 @@
 import type { Account } from '@infra/db/schema.types';
 import { financialPeriodService } from '@modules/financial-period';
-import { rebilledDueDate } from '@modules/account/helpers/billing-date';
+import { closingDateOf, rebilledDueDate } from '@modules/account/helpers/billing-date';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 
@@ -23,7 +23,8 @@ export const moveOpenBills = async (userId: string, previous: Account, card: Acc
       dueDate: rebilledDueDate(dueDate, previous, card)!,
     }));
   for (const { dueDate } of moved) {
-    await financialPeriodService.findOrCreatePeriodForDate(userId, dueDate);
+    const closing = closingDateOf(dueDate, card.closingDay!, card.dueDay!);
+    await financialPeriodService.findOrCreatePeriodForDate(userId, closing);
   }
   await cardOpenBillRepository.replace(own, moved);
 };

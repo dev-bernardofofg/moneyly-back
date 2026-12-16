@@ -57,8 +57,9 @@ describe('moveOpenBills', () => {
       informed('2026-02-15', '2026-01-27', 10000),
     ]);
     expect(mockedPeriods.findOrCreatePeriodForDate.mock.calls).toEqual([
-      [USER_ID, spMidnight('2026-03-15')],
-      [USER_ID, spMidnight('2026-02-15')],
+      // Período do fechamento de cada fatura, não o do vencimento.
+      [USER_ID, spMidnight('2026-02-25')],
+      [USER_ID, spMidnight('2026-01-25')],
     ]);
   });
 

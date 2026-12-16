@@ -62,7 +62,7 @@ describe('Card bill PDF import', () => {
     ).body.data.id;
   });
 
-  it('puts every row of the bill in the period of its due date', async () => {
+  it('puts every row of the bill in the period it closes', async () => {
     const preview = await request(app)
       .post('/transactions/import/preview')
       .set(auth())

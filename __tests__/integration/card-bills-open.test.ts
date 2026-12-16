@@ -13,7 +13,7 @@ import {
 } from '@core/helpers/dates';
 import { db } from '@infra/db';
 import { financialPeriods } from '@infra/db/schema';
-import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
+import { closingDateOf, dueDateInPeriod } from '@modules/account/helpers/billing-date';
 import { app } from '../../src/server';
 
 const CLOSING_DAY = 25;
@@ -191,11 +191,12 @@ describe('Open card bills', () => {
       });
     });
 
-    it('keeps the bills that were due in a past period', async () => {
+    it('keeps the bill that closed in a past period', async () => {
       await addToBill(auth, cardId, due.previous, 5000, categoryId);
       await markPaid(auth, cardId, due.previous);
+      const closing = closingDateOf(due.previous, CLOSING_DAY, DUE_DAY);
       const past = (await periodsOf(userId)).find(
-        ({ startDate, endDate }) => startDate <= due.previous && due.previous <= endDate
+        ({ startDate, endDate }) => startDate <= closing && closing <= endDate
       )!;
 
       expect((await getBills(auth, past.id)).mode).toBe('period');

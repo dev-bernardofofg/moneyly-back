@@ -73,7 +73,7 @@ export function isBillClosed(due: Date, date: Date, closingDay: number, dueDay: 
   return invoiceDueDate(date, closingDay, dueDay).getTime() > due.getTime();
 }
 
-/** Data que define o período financeiro: vencimento da fatura no cartão, a própria data na conta. */
+/** Data de caixa: vencimento da fatura no cartão, a própria data na conta. O período é periodDateFor. */
 export function billingDateFor(
   account: Pick<Account, 'type' | 'closingDay' | 'dueDay'>,
   date: Date

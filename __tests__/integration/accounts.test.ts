@@ -189,16 +189,16 @@ describe('Credit card billing period', () => {
     cardId = card.body.data.id;
   });
 
-  it('puts a card purchase in the period of the invoice due date', async () => {
+  it('puts a card purchase in the period its bill closes', async () => {
     const purchase = await create({ date: '2026-09-10', accountId: cardId });
 
-    expect(purchase.periodId).toBe(await periodOf('2026-10-05'));
+    expect(purchase.periodId).toBe(await periodOf('2026-09-25'));
     expect(purchase.date.slice(0, 10)).toBe('2026-09-10');
   });
 
   it('keeps a card purchase on its bill when the closing day changes', async () => {
     const purchase = await create({ date: '2026-08-12', accountId: cardId });
-    expect(purchase.periodId).toBe(await periodOf('2026-09-05'));
+    expect(purchase.periodId).toBe(await periodOf('2026-08-25'));
 
     await request(app).put(`/accounts/${cardId}`).set(auth()).send({ closingDay: 5 }).expect(200);
 
@@ -210,7 +210,7 @@ describe('Credit card billing period', () => {
     const kept = res.body.data.find(
       (transaction: { id: string }) => transaction.id === purchase.id
     );
-    expect(kept.periodId).toBe(await periodOf('2026-09-05'));
+    expect(kept.periodId).toBe(await periodOf('2026-08-05'));
   });
 
   it('recalculates the period when a transaction moves to the card', async () => {
@@ -222,7 +222,8 @@ describe('Credit card billing period', () => {
       .send({ accountId: cardId })
       .expect(200);
 
-    expect(res.body.data.periodId).toBe(await periodOf('2026-10-05'));
+    // O teste anterior deixou o fechamento no dia 5.
+    expect(res.body.data.periodId).toBe(await periodOf('2026-09-05'));
   });
 });
 
@@ -230,7 +231,7 @@ describe('GET /overview/card-bills', () => {
   let token: string;
   const auth = () => ({ Authorization: `Bearer ${token}` });
 
-  it('groups the bill due in the period by card and category', async () => {
+  it('groups the bill that closes in the period by card and category', async () => {
     token = await signUp('bills');
     const food = await request(app)
       .post('/categories/create')
@@ -254,12 +255,12 @@ describe('GET /overview/card-bills', () => {
         .send({ type: 'expense', title: 'Compra', amount, category, date, accountId })
         .expect(201);
 
-    // Compras de setembro (antes do fechamento 25) vencem em 05/10.
+    // Compras de setembro (antes do fechamento 25) fecham em 25/09 e vencem em 05/10.
     await spend(food.body.data.id, 40, '2026-09-10', cardId);
     await spend(food.body.data.id, 10, '2026-09-11', cardId);
     await spend(ride.body.data.id, 25, '2026-09-12', cardId);
     // Conta corrente não entra nas faturas.
-    const reference = await spend(food.body.data.id, 99, '2026-10-05');
+    const reference = await spend(food.body.data.id, 99, '2026-09-25');
 
     const res = await request(app)
       .get('/overview/card-bills')

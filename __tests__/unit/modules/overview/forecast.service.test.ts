@@ -154,45 +154,51 @@ describe('getPeriodProjectionUseCase', () => {
     expect(r.realized.expense).toBe(200);
   });
 
-  it('projects a card recurrence into the period of its invoice due date', async () => {
+  const projectOnCard = async (closingDay: number, dates: string[]) => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
     jest.setSystemTime(new Date('2026-10-10T15:00:00.000Z'));
-    const now = new Date();
     const card = {
       id: '99999999-9999-9999-9999-999999999999',
       type: 'credit_card',
       isDefault: false,
-      closingDay: 15,
-      dueDay: 18,
+      closingDay,
+      dueDay: 10,
       openingBalance: 0,
       openingBalanceDate: null,
     };
     (accountRepository.findAllByUserId as jest.Mock).mockResolvedValueOnce([card]);
-    mockedPeriodSvc.ensureCurrentPeriodExists.mockResolvedValue(periodAround(now) as never);
+    // Período de 5 a 5: o último dia já abre o seguinte.
+    mockedPeriodSvc.ensureCurrentPeriodExists.mockResolvedValue({
+      ...periodAround(new Date()),
+      startDate: spMidnight('2026-10-05'),
+      endDate: spMidnight('2026-11-05'),
+    } as never);
     mockedTxRepo.findByPeriodId.mockResolvedValue([] as never);
-    mockedRecRepo.findByUserId.mockResolvedValue([
-      // Fatura vence 18/10.
-      recurrence({
-        id: 'before-closing',
-        accountId: card.id,
-        frequency: 'yearly',
-        nextExecution: new Date('2026-10-12T03:00:00.000Z'),
-      }),
-      // Fatura vence 18/11.
-      recurrence({
-        id: 'after-closing',
-        accountId: card.id,
-        frequency: 'yearly',
-        nextExecution: new Date('2026-10-16T03:00:00.000Z'),
-      }),
-    ] as never);
+    mockedRecRepo.findByUserId.mockResolvedValue(
+      dates.map((date) =>
+        recurrence({
+          id: date,
+          accountId: card.id,
+          frequency: 'yearly',
+          nextExecution: spMidnight(date),
+        })
+      ) as never
+    );
 
     const r = await getPeriodProjectionUseCase(USER);
     jest.useRealTimers();
 
-    expect(r.projected.occurrences.map((o) => o.recurringTransactionId)).toEqual([
-      'before-closing',
-    ]);
+    return r.projected.occurrences.map((o) => o.recurringTransactionId);
+  };
+
+  it('projects a card recurrence into the period its bill closes', async () => {
+    // Fecha 12/10 (vence em novembro, fora do período) e 12/11.
+    expect(await projectOnCard(12, ['2026-10-11', '2026-10-13'])).toEqual(['2026-10-11']);
+  });
+
+  it('leaves to the next period a bill closing on the turn day', async () => {
+    // Cobrança de 20/10 num cartão que fecha no dia 5: a fatura fecha em 05/11.
+    expect(await projectOnCard(5, ['2026-10-20'])).toEqual([]);
   });
 
   it('invents no occurrence for a recurrence that starts after the period', async () => {

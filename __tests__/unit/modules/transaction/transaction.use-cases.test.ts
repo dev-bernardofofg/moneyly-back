@@ -126,7 +126,7 @@ describe('TransactionService', () => {
       );
     });
 
-    it('stores the bill of a card purchase and keeps the period of its due date', async () => {
+    it('stores the bill of a card purchase and uses the period its bill closes', async () => {
       (resolveAccount as jest.Mock).mockResolvedValueOnce({
         id: 'card-1',
         type: 'credit_card',
@@ -145,7 +145,7 @@ describe('TransactionService', () => {
       );
       expect(financialPeriodService.findOrCreatePeriodForDate).toHaveBeenCalledWith(
         mockUserId,
-        spMidnight('2026-11-05')
+        spMidnight('2026-10-25')
       );
     });
 

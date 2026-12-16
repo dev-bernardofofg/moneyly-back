@@ -78,10 +78,10 @@ describe('confirmTransactionImportUseCase bill', () => {
     });
 
     expect(row.billDueDate).toEqual(spMidnight('2026-10-05'));
-    // O período segue como antes: pelo vencimento do arquivo.
+    // Conta no fechamento da fatura gravada (05/10), não no da data da compra.
     expect(mockedPeriods.findOrCreatePeriodForDate).toHaveBeenCalledWith(
       USER_ID,
-      spMidnight('2026-10-07')
+      spMidnight('2026-09-25')
     );
   });
 
@@ -89,6 +89,10 @@ describe('confirmTransactionImportUseCase bill', () => {
     const row = await confirm(CARD, { date: spMidnight('2026-10-04') });
 
     expect(row.billDueDate).toEqual(spMidnight('2026-11-05'));
+    expect(mockedPeriods.findOrCreatePeriodForDate).toHaveBeenCalledWith(
+      USER_ID,
+      spMidnight('2026-10-25')
+    );
   });
 
   it('stores no bill on a checking account', async () => {
@@ -107,6 +111,10 @@ describe('confirmTransactionImportUseCase bill', () => {
     );
 
     expect(row.billDueDate).toBeNull();
+    expect(mockedPeriods.findOrCreatePeriodForDate).toHaveBeenCalledWith(
+      USER_ID,
+      spMidnight('2026-10-04')
+    );
   });
 });
 
