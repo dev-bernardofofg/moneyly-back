@@ -1,13 +1,11 @@
 import { spMidnight } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
-import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { billTotal, settleableBillTotal } from '@modules/transaction/use-cases/bill-total.use-case';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
 
 jest.mock('@modules/account/repositories/card-open-bill.repository');
-jest.mock('@modules/financial-period');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/use-cases/projected-installments.use-case');
 
@@ -26,7 +24,6 @@ const mockProjected = (rows: object[]) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(financialPeriodService.findOrCreatePeriodForDate).mockResolvedValue('period');
   mockTransactions([]);
   mockOpenBills([]);
   mockProjected([]);
@@ -44,6 +41,14 @@ describe('billTotal', () => {
 
     expect(await billTotal('u', card, due)).toBe(20000);
     expect(projectedInstallments).toHaveBeenCalledWith('u', [card]);
+  });
+
+  it('reads the purchases of the bill by its due date', async () => {
+    await billTotal('u', card, due);
+
+    expect(transactionRepository.sumCardBillByAccountAndCategory).toHaveBeenCalledWith('u', due, [
+      'c',
+    ]);
   });
 
   it('sums the purchases without an informed amount', async () => {

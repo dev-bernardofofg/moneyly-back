@@ -93,6 +93,16 @@ export function dueDateInPeriod(dueDay: number, start: Date, end: Date): Date | 
   return null;
 }
 
+// Fatura de um PDF: o arquivo pode trazer o vencimento empurrado (fim de semana), e ela fica no
+// dia do cartão. Gravação e conciliação têm de chegar à mesma data.
+export function statementDueOf(
+  { type, closingDay, dueDay }: Pick<Account, 'type' | 'closingDay' | 'dueDay'>,
+  fileDue: Date
+): Date | null {
+  if (type !== 'credit_card' || !closingDay || !dueDay) return null;
+  return nearestDueDate(dueDay, fileDue);
+}
+
 /** Vencimento mais próximo da data: é a fatura que um pagamento nesse dia quita. */
 export function nearestDueDate(dueDay: number, date: Date): Date {
   const { year, month } = spParts(date);

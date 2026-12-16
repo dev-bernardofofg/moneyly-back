@@ -1,5 +1,5 @@
 import { spMidnight } from '@core/helpers/dates';
-import { toCardBillAmounts } from '@modules/overview/helpers/card-bills';
+import { toCardBillAmounts, toDueBills } from '@modules/overview/helpers/card-bills';
 
 const due = spMidnight('2027-01-05');
 const informedAt = spMidnight('2026-12-13');
@@ -54,5 +54,13 @@ describe('toCardBillAmounts', () => {
 
     expect(result.total).toBe(90000);
     expect(result.informed).toEqual({ amount: 80000, informedAt: informedAt.toISOString() });
+  });
+});
+
+describe('toDueBills', () => {
+  it('keeps each sum in the bill the column points to', () => {
+    expect(toDueBills([{ accountId: 'c', due, total: 1500 }])).toEqual([
+      { accountId: 'c', due, amount: 1500 },
+    ]);
   });
 });

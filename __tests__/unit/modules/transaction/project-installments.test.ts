@@ -3,6 +3,7 @@ import {
   groupSeries,
   projectCardInstallments,
   projectInstallments,
+  toBillLines,
   toInstallmentLines,
 } from '@modules/transaction/helpers/project-installments';
 
@@ -215,8 +216,7 @@ describe('projectInstallments', () => {
       amount: 10000,
       categoryId: 'k',
       categoryName: 'Compras',
-      startDate: spMidnight(`${month}-01`),
-      endDate: spMidnight(`${month}-28`),
+      due: due(month),
     });
 
     it('does not project the installment that an OFX file already brought', () => {
@@ -254,6 +254,26 @@ describe('projectInstallments', () => {
         total: 3,
       },
     ]);
+  });
+});
+
+describe('toBillLines', () => {
+  const row = {
+    accountId: 'c',
+    externalId: null,
+    title: 'Loja',
+    amount: 10000,
+    categoryId: 'k',
+    categoryName: 'Compras',
+    due: due('2027-03'),
+  };
+
+  it('takes the bill of the row and the due day of its card', () => {
+    expect(toBillLines([row], [{ id: 'c', dueDay: 5 }])).toEqual([{ ...row, dueDay: 5 }]);
+  });
+
+  it('drops the row of a card without due day', () => {
+    expect(toBillLines([row], [{ id: 'c', dueDay: null }])).toEqual([]);
   });
 });
 

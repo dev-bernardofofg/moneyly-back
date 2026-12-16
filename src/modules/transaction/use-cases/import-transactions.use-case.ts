@@ -7,7 +7,11 @@ import { assertAccountType, findStatementAccount } from '../helpers/statement-ac
 import { BadRequestError } from '@core/errors';
 import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
-import { billDueDateFor, nearestDueDate } from '@modules/account/helpers/billing-date';
+import {
+  billDueDateFor,
+  nearestDueDate,
+  statementDueOf,
+} from '@modules/account/helpers/billing-date';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
@@ -123,12 +127,12 @@ export const previewTransactionImportUseCase = async (
 
   const times = statement.transactions.map((transaction) => transaction.date.getTime());
   const externalIds = statement.transactions.map((transaction) => transaction.externalId);
-  const billDueDate = isBill(statement) ? statement.dueDate : null;
-  // Fatura no cartão: o que já existe no período dela é candidato, venha de onde vier a data.
+  let statementDue: Date | null = null;
+  if (isBill(statement)) statementDue = statementDueOf(account, statement.dueDate);
+  // Fatura no cartão: o que já está nela é candidato, venha de onde vier a data.
   let scope: ReconcileScope;
-  if (billDueDate && account.type === 'credit_card') {
-    const periodId = await financialPeriodService.findOrCreatePeriodForDate(userId, billDueDate);
-    scope = { periodId };
+  if (statementDue) {
+    scope = { billDueDate: statementDue };
   } else {
     scope = {
       start: new Date(Math.min(...times) - RECONCILE_MARGIN_MS),
@@ -171,7 +175,7 @@ export const previewTransactionImportUseCase = async (
   const matches = reconcile(
     pendingRows,
     candidates.filter((candidate) => !linkedIds.has(candidate.id)),
-    { samePeriod: 'periodId' in scope }
+    { samePeriod: 'billDueDate' in scope }
   );
   const transferMatches = await findTransferMatches(
     userId,
@@ -279,12 +283,8 @@ export const confirmTransactionImportUseCase = async (
     salaryById.set(item.recurringTransactionId!, recurrence);
   }
 
-  // O PDF pode trazer o vencimento empurrado (fim de semana): a fatura fica no dia do cartão.
   let statementDue: Date | null = null;
-  const { closingDay, dueDay } = account;
-  if (billDueDate && account.type === 'credit_card' && closingDay && dueDay) {
-    statementDue = nearestDueDate(dueDay, billDueDate);
-  }
+  if (billDueDate) statementDue = statementDueOf(account, billDueDate);
 
   // Um período por dia de cobrança, não por linha: extratos têm dezenas de lançamentos no
   // mesmo dia (e numa fatura todas as compras vencem no mesmo dia).

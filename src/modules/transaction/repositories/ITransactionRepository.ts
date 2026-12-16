@@ -21,7 +21,7 @@ export interface TransactionDateRange {
   endDate: Date;
 }
 
-export type ReconcileScope = { periodId: string } | { start: Date; end: Date };
+export type ReconcileScope = { billDueDate: Date } | { start: Date; end: Date };
 
 export interface ITransactionRepository {
   create(data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>): Promise<Transaction>;
@@ -63,7 +63,7 @@ export interface ITransactionRepository {
   findLinkedSince(userId: string, since: Date): Promise<LinkedTransactionRow[]>;
   sumCardBillByAccountAndCategory(
     userId: string,
-    periodId: string,
+    billDueDate: Date,
     accountIds: string[]
   ): Promise<AccountCategoryTotal[]>;
   findTransferCandidates(
@@ -78,11 +78,7 @@ export interface ITransactionRepository {
   ): Promise<TransferCandidateWithAccountType | null>;
   sumByPeriodAndCategory(userId: string, periodIds: string[]): Promise<PeriodCategoryTotal[]>;
   sumSignedSince(userId: string, accountId: string, since: Date): Promise<number>;
-  sumCardBillByPeriod(
-    userId: string,
-    accountIds: string[],
-    periodsEndingFrom: Date
-  ): Promise<CardPeriodTotal[]>;
+  sumCardBillByDue(userId: string, accountIds: string[], from: Date): Promise<CardDueTotal[]>;
   findBillLines(userId: string, accountIds: string[]): Promise<BillLineRow[]>;
   findDatesByAccountId(
     userId: string,
@@ -113,11 +109,11 @@ export type PeriodCategoryTotal = {
   categoryName: string;
   total: number;
 };
-export type CardPeriodTotal = { accountId: string; startDate: Date; endDate: Date; total: number };
+export type CardDueTotal = { accountId: string; due: Date; total: number };
 export type BillLineRow = Pick<
   BillLine,
   'accountId' | 'title' | 'amount' | 'categoryId' | 'categoryName'
-> & { externalId: string | null; startDate: Date; endDate: Date };
+> & { externalId: string | null; due: Date };
 export type AccountCategoryTotal = {
   accountId: string;
   categoryId: string;
