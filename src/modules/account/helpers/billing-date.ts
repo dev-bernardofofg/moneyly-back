@@ -13,6 +13,44 @@ export function invoiceDueDate(purchase: Date, closingDay: number, dueDay: numbe
   return spMidnightOf(year, dueMonth, dueDay);
 }
 
+/** Fechamento da fatura que vence em `due`: o inverso de invoiceDueDate. */
+export function closingDateOf(due: Date, closingDay: number, dueDay: number): Date {
+  const { year, month } = spParts(due);
+  // O mês sai dos dias do cartão: o dia de `due` pode ter sido cortado no fim do mês.
+  const closingMonth = dueDay > closingDay ? month : month - 1;
+  return spMidnightOf(year, closingMonth, closingDay);
+}
+
+/** Vencimento da fatura que fecha no período. */
+export function dueClosingIn(
+  { closingDay, dueDay }: Pick<Account, 'closingDay' | 'dueDay'>,
+  start: Date,
+  end: Date
+): Date | null {
+  if (!closingDay || !dueDay) return null;
+  const { year, month, day } = spParts(start);
+  // Período 5 a 5 divide o dia da virada com o próximo, que fica com o fechamento; 1 a 31 não.
+  const countsEndDay = spParts(end).day !== day;
+  for (const offset of [0, 1]) {
+    const closing = spMidnightOf(year, month + offset, closingDay).getTime();
+    const beforeEnd = closing < end.getTime() || (countsEndDay && closing === end.getTime());
+    if (closing >= start.getTime() && beforeEnd) {
+      const dueOffset = dueDay > closingDay ? offset : offset + 1;
+      return spMidnightOf(year, month + dueOffset, dueDay);
+    }
+  }
+  return null;
+}
+
+/** Vencimento gravado na compra: só cartão com fechamento e vencimento tem fatura. */
+export function billDueDateFor(
+  account: Pick<Account, 'type' | 'closingDay' | 'dueDay'>,
+  date: Date
+): Date | null {
+  if (account.type !== 'credit_card' || !account.closingDay || !account.dueDay) return null;
+  return invoiceDueDate(date, account.closingDay, account.dueDay);
+}
+
 /** Fatura já fechada na data: uma compra nesse dia cairia num vencimento posterior. */
 export function isBillClosed(due: Date, date: Date, closingDay: number, dueDay: number): boolean {
   return invoiceDueDate(date, closingDay, dueDay).getTime() > due.getTime();
