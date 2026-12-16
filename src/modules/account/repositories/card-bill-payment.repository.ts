@@ -42,4 +42,20 @@ export const cardBillPaymentRepository = {
     const rows = await db.delete(cardBillPayments).where(byKey(key)).returning();
     return rows.length > 0;
   },
+
+  // Tudo ou nada: apaga antes de gravar porque a data nova de um pagamento pode ser a antiga de outro.
+  async replace(removed: CardBillPaymentKey[], added: CardBillPayment[]): Promise<void> {
+    await db.transaction(async (tx) => {
+      for (const key of removed) await tx.delete(cardBillPayments).where(byKey(key));
+      for (const row of added) {
+        await tx
+          .insert(cardBillPayments)
+          .values(row)
+          .onConflictDoUpdate({
+            target: [cardBillPayments.accountId, cardBillPayments.dueDate],
+            set: { source: row.source, paidAt: row.paidAt },
+          });
+      }
+    });
+  },
 } satisfies ICardBillPaymentRepository;

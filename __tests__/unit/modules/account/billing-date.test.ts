@@ -318,6 +318,12 @@ describe('rebilledDueDate', () => {
     expect(rebilled('2027-02-10', [1, 10], [1, 31])).toEqual(spMidnight('2027-02-28'));
   });
 
+  it('reads the old closing of a day beyond the end of a short month', () => {
+    // Fecha 31: o fechamento de fevereiro é o dia 28, e a fatura de 05/03 é a dele.
+    expect(rebilled('2027-03-05', [31, 5], [31, 10])).toEqual(spMidnight('2027-03-10'));
+    expect(rebilled('2027-03-05', [29, 5], [29, 10])).toEqual(spMidnight('2027-03-10'));
+  });
+
   it('has no bill when either side lacks a day', () => {
     const due = spMidnight('2026-10-05');
     expect(rebilledDueDate(due, days(25, 5), { closingDay: null, dueDay: 5 })).toBeNull();
