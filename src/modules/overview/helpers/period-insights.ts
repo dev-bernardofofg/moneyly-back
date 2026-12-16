@@ -21,12 +21,16 @@ export function buildPeriodInsights({
   for (const row of totals) {
     let entry = flows.get(row.periodId);
     if (!entry) entry = { income: 0, expense: 0 };
-    entry[row.type] += row.total;
+    // Entrada em cartão é estorno: abate o gasto, não é dinheiro que entrou (igual ao flowTotals).
+    if (row.type === 'income' && row.accountType === 'credit_card') entry.expense -= row.total;
+    else entry[row.type] += row.total;
     flows.set(row.periodId, entry);
   }
   const flowOf = (id: string): PeriodFlow => {
     const flow = flows.get(id);
     if (!flow) return { income: 0, expense: 0 };
+    // Estorno maior que o gasto: a sobra conta como entrada, a saída não fica negativa.
+    if (flow.expense < 0) return { income: flow.income - flow.expense, expense: 0 };
     return flow;
   };
 
@@ -50,13 +54,16 @@ export function buildPeriodInsights({
 
   const byCategory = new Map<string, CategoryPeriodAccumulator>();
   for (const row of totals) {
-    if (row.type !== 'expense') continue;
+    const isRefund = row.type === 'income' && row.accountType === 'credit_card';
+    if (row.type !== 'expense' && !isRefund) continue;
+    let amount = row.total;
+    if (isRefund) amount = -row.total;
     const isSelected = row.periodId === selectedId;
     if (!isSelected && !previousIds.has(row.periodId)) continue;
     let entry = byCategory.get(row.categoryId);
     if (!entry) entry = { name: row.categoryName, amount: 0, previousTotal: 0 };
-    if (isSelected) entry.amount += row.total;
-    else entry.previousTotal += row.total;
+    if (isSelected) entry.amount += amount;
+    else entry.previousTotal += amount;
     byCategory.set(row.categoryId, entry);
   }
 

@@ -328,14 +328,22 @@ export const transactionRepository = {
       .select({
         periodId: transactions.periodId,
         type: transactions.type,
+        accountType: accounts.type,
         categoryId: categories.id,
         categoryName: categories.name,
         total: sum(transactions.amount),
       })
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
+      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .where(and(eq(transactions.userId, userId), inArray(transactions.periodId, periodIds)))
-      .groupBy(transactions.periodId, transactions.type, categories.id, categories.name);
+      .groupBy(
+        transactions.periodId,
+        transactions.type,
+        accounts.type,
+        categories.id,
+        categories.name
+      );
     return rows.map((row) => ({ ...row, periodId: row.periodId!, total: Number(row.total) }));
   },
 

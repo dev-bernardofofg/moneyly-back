@@ -12,8 +12,16 @@ const row = (
   periodId: string,
   type: 'income' | 'expense',
   categoryId: string,
-  total: number
-): PeriodCategoryTotal => ({ periodId, type, categoryId, categoryName: categoryId, total });
+  total: number,
+  accountType: PeriodCategoryTotal['accountType'] = 'checking'
+): PeriodCategoryTotal => ({
+  periodId,
+  type,
+  accountType,
+  categoryId,
+  categoryName: categoryId,
+  total,
+});
 
 // p0 sem movimento (antes do usuário começar), p1 e p2 com histórico, p3 selecionado.
 const periods = [period('p0', 5), period('p1', 6), period('p2', 7), period('p3', 8)];
@@ -48,6 +56,19 @@ describe('buildPeriodInsights', () => {
       signal: 'up',
       periodsCompared: 2,
     });
+  });
+
+  it('takes a card refund off the expense and its category, not as income', () => {
+    const r = buildPeriodInsights({
+      periods,
+      selectedId: 'p3',
+      totals: [...totals, row('p3', 'income', 'mercado', 50000, 'credit_card')],
+      upcomingExpense: 0,
+      isOpen: false,
+    });
+
+    expect(r.spending).toMatchObject({ income: 500000, expense: 110000 });
+    expect(r.categories.find((c) => c.categoryId === 'mercado')).toMatchObject({ amount: 100000 });
   });
 
   it('adds the upcoming bills to the projection only while the period is open', () => {

@@ -1,4 +1,4 @@
-import type { NewTransaction, Transaction } from '@infra/db/schema.types';
+import type { Account, NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import type { BillLine, LinkImportedData, TransactionWithCategory } from '../transaction.types';
 
@@ -102,6 +102,8 @@ export type TransferCandidate = Pick<
 export type PeriodCategoryTotal = {
   periodId: string;
   type: 'income' | 'expense';
+  /** Entrada em cartão é estorno: abate o gasto. */
+  accountType: Account['type'];
   categoryId: string;
   categoryName: string;
   total: number;
