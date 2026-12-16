@@ -1,6 +1,7 @@
 import { spMidnight } from '../../../src/core/helpers/dates';
 import {
   findRewritten,
+  isDueNearPeriodStart,
   resolveBackfill,
   summarizeBills,
 } from '../../../src/scripts/backfill-bill-due-date';
@@ -151,5 +152,25 @@ describe('findRewritten', () => {
         billDueDate: spMidnight('2026-01-12'),
       },
     ]);
+  });
+});
+
+describe('isDueNearPeriodStart', () => {
+  const nearDays = (startDay: number) =>
+    Array.from({ length: 31 }, (_, index) => index + 1).filter((dueDay) =>
+      isDueNearPeriodStart(dueDay, startDay)
+    );
+
+  it('marca de um a três dias antes do início do período', () => {
+    expect(nearDays(5)).toEqual([2, 3, 4]);
+    expect(nearDays(10)).toEqual([7, 8, 9]);
+  });
+
+  it('dá a volta no mês, contando os meses curtos', () => {
+    expect(nearDays(1)).toEqual([26, 27, 28, 29, 30, 31]);
+  });
+
+  it('não marca o vencimento no próprio dia do início', () => {
+    expect(isDueNearPeriodStart(15, 15)).toBe(false);
   });
 });

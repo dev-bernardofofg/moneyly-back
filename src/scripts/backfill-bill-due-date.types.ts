@@ -69,4 +69,5 @@ export interface BackfillResult {
   cards: BackfillSourceCard[];
   rows: BackfillSourceRow[];
   plan: BackfillPlan;
+  startDay: number;
 }

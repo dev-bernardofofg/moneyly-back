@@ -5,12 +5,16 @@
  * Uso: pnpm db:backfill-bill-due <email> [--confirm]
  * Sem --confirm a gravação roda e é desfeita: mostra os totais e as linhas sem solução.
  * Faça backup antes de confirmar.
+ *
+ * ATENÇÃO: rodar só antes da fase 4. Depois dela o periodId do cartão é o período do fechamento:
+ * rodar este modo de novo corrompe bill_due_date, e o --revert da fase 4 não desfaz o estrago.
  */
 import { and, eq, inArray, isNotNull, TransactionRollbackError } from 'drizzle-orm';
 import { formatBrazilianDate, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { db, disconnectDB } from '@infra/db';
 import { accounts, financialPeriods, transactions, users } from '@infra/db/schema';
 import { dueDateInPeriod } from '@modules/account/helpers/billing-date';
+import { DEFAULT_FINANCIAL_DAY_START } from '@modules/financial-period/financial-period.constants';
 import type {
   BackfillCard,
   BackfillOptions,
@@ -24,6 +28,10 @@ import type {
   DueGroup,
   RewrittenRow,
 } from './backfill-bill-due-date.types';
+
+// Fim de semana empurra o vencimento do PDF em até esses dias.
+const MAX_PUSHED_DAYS = 3;
+const MONTH_LENGTHS = [28, 29, 30, 31];
 
 // Para no segundo: já basta para a fatura ser ambígua.
 function duesInPeriod(dueDay: number, start: Date, end: Date): Date[] {
@@ -101,8 +109,20 @@ export function findRewritten(
   return rewritten;
 }
 
+/** Vencimento tão perto da virada que a data empurrada do PDF cai no período seguinte. */
+export function isDueNearPeriodStart(dueDay: number, startDay: number): boolean {
+  return MONTH_LENGTHS.some((length) => {
+    let gap = Math.min(startDay, length) - Math.min(dueDay, length);
+    if (gap < 0) gap += length;
+    return gap >= 1 && gap <= MAX_PUSHED_DAYS;
+  });
+}
+
 async function backfill(tx: DbTransaction, email: string): Promise<BackfillResult> {
-  const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
+  const [user] = await tx
+    .select({ id: users.id, financialDayStart: users.financialDayStart })
+    .from(users)
+    .where(eq(users.email, email));
   if (!user) throw new Error(`Usuário não encontrado: ${email}`);
 
   // Cartão arquivado entra: as compras antigas dele também têm fatura.
@@ -158,10 +178,16 @@ async function backfill(tx: DbTransaction, email: string): Promise<BackfillResul
     group.ids.push(id);
   }
   for (const { billDueDate, ids } of groups.values()) {
-    await tx.update(transactions).set({ billDueDate }).where(inArray(transactions.id, ids));
+    await tx
+      .update(transactions)
+      .set({ billDueDate })
+      .where(and(eq(transactions.userId, user.id), inArray(transactions.id, ids)));
   }
 
-  return { cards, rows, plan };
+  let startDay = DEFAULT_FINANCIAL_DAY_START;
+  if (user.financialDayStart) startDay = user.financialDayStart;
+
+  return { cards, rows, plan, startDay };
 }
 
 export async function backfillBillDueDate(
@@ -190,7 +216,7 @@ function describeTarget(): string {
 
 const money = (cents: number) => (cents / 100).toFixed(2);
 
-function printResult({ cards, rows, plan }: BackfillResult): void {
+function printResult({ cards, rows, plan, startDay }: BackfillResult): void {
   const cardNames = new Map(cards.map(({ id, name }) => [id, name]));
   const rowsById = new Map(rows.map((row) => [row.id, row]));
   const describeRow = (id: string) => {
@@ -219,6 +245,16 @@ function printResult({ cards, rows, plan }: BackfillResult): void {
     let current = 'vazio';
     if (billDueDate) current = formatBrazilianDate(billDueDate);
     console.log(`  ${reason} · ${describeRow(id)} · atual: ${current}`);
+  }
+
+  for (const { name, dueDay } of cards) {
+    if (!dueDay || !isDueNearPeriodStart(dueDay, startDay)) continue;
+    console.log(
+      `ATENÇÃO: ${name} vence dia ${dueDay}, até ${MAX_PUSHED_DAYS} dias antes do início do seu período (dia ${startDay}). ` +
+        'Fatura importada em PDF com o vencimento empurrado pelo fim de semana pode ser gravada no mês seguinte, ' +
+        'e linhas que estavam vazias não aparecem em "Linhas que trocam de fatura". ' +
+        'Compare os totais deste cartão com as faturas do banco antes de usar --confirm.'
+    );
   }
 }
 
