@@ -4,6 +4,8 @@ import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { userRepository } from '@modules/user';
 import { expectedIncomeForPeriod } from '@modules/overview/helpers/expected-income';
+import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
+import { spMidnight } from '@core/helpers/dates';
 
 jest.mock('@modules/notification/repositories/notification.repository');
 jest.mock('@modules/notification/services/push.service', () => ({
@@ -14,6 +16,7 @@ jest.mock('@modules/account/repositories/account.repository', () => ({
   accountRepository: { findAllByUserId: jest.fn().mockResolvedValue([]) },
 }));
 jest.mock('@modules/transaction/repositories/transaction.repository');
+jest.mock('@modules/transaction/use-cases/card-unposted.use-case');
 jest.mock('@modules/user');
 jest.mock('@modules/overview/helpers/expected-income', () => ({
   expectedIncomeForPeriod: jest.fn(),
@@ -27,6 +30,7 @@ const mockedIncome = expectedIncomeForPeriod as jest.MockedFunction<typeof expec
 
 const USER = '11111111-1111-1111-1111-111111111111';
 const PERIOD = { id: '22222222-2222-2222-2222-222222222222' };
+const PERIOD_DATES = { startDate: spMidnight('2026-12-05'), endDate: spMidnight('2027-01-05') };
 
 const expense = (amount: string) =>
   ({
@@ -41,7 +45,8 @@ beforeEach(() => {
   mockedPeriod.ensureCurrentPeriodExists.mockResolvedValue(PERIOD as never);
   mockedUser.findById.mockResolvedValue({ id: USER } as never);
   // Renda do período (entradas realizadas + recorrentes previstas), não mais o perfil.
-  mockedIncome.mockResolvedValue({ periodId: PERIOD.id, income: 2000 });
+  mockedIncome.mockResolvedValue({ period: { ...PERIOD, ...PERIOD_DATES }, income: 2000 });
+  jest.mocked(cardUnposted).mockResolvedValue([]);
   mockedRepo.findByDedupeKey.mockResolvedValue(null);
   mockedRepo.create.mockResolvedValue({} as never);
   mockedRepo.deleteByDedupeKeys.mockResolvedValue(0);
@@ -60,6 +65,20 @@ describe('processUserSpendingAlert', () => {
     expect(arg.dedupeKey).toBe(key('attention'));
     expect(arg.message).toContain('75%');
     expect(mockedRepo.deleteByDedupeKeys).toHaveBeenCalledWith([key('warning'), key('exceeded')]);
+  });
+
+  it('counts the unposted part of the card bill that closes in the period', async () => {
+    mockedTx.findByPeriodId.mockResolvedValue([expense('1000')]);
+    jest
+      .mocked(cardUnposted)
+      .mockResolvedValue([
+        { accountId: 'card', type: 'expense', amount: 800, category: { id: 'x', name: 'x' } },
+      ]);
+
+    await processUserSpendingAlert(USER);
+
+    expect(cardUnposted).toHaveBeenCalledWith(USER, { ...PERIOD, ...PERIOD_DATES });
+    expect(mockedRepo.create.mock.calls[0]![0].dedupeKey).toBe(key('warning'));
   });
 
   it('creates warning notification at 90%', async () => {
@@ -110,7 +129,7 @@ describe('processUserSpendingAlert', () => {
   });
 
   it('skips when the period has no income yet', async () => {
-    mockedIncome.mockResolvedValue({ periodId: PERIOD.id, income: 0 });
+    mockedIncome.mockResolvedValue({ period: { ...PERIOD, ...PERIOD_DATES }, income: 0 });
 
     await processUserSpendingAlert(USER);
 

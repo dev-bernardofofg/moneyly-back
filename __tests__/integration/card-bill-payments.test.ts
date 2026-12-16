@@ -3,7 +3,8 @@
  */
 
 import request from 'supertest';
-import { spMidnight } from '@core/helpers/dates';
+import { spDayString, spMidnight } from '@core/helpers/dates';
+import { invoiceDueDate } from '@modules/account/helpers/billing-date';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { app } from '../../src/server';
 
@@ -327,7 +328,8 @@ describe('Card credit limit', () => {
     await request(app)
       .post(`/accounts/${cardId}/bill-payment`)
       .set(auth())
-      .send({ dueDate: new Date(bill.dueDate).toISOString().slice(0, 10) })
+      // A das compras: no período atual a tela pode mostrar antes a anterior, sem valor.
+      .send({ dueDate: spDayString(invoiceDueDate(spMidnight(new Date()), 28, 10)) })
       .expect(200);
     expect((await billOf()).limit).toEqual({ total: 100000, used: 0, available: 100000 });
   });

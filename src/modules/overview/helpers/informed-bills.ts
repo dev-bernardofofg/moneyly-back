@@ -1,6 +1,7 @@
 import { sumAmounts } from '@core/helpers/amount';
-import type { CardOpenBill } from '@infra/db/schema.types';
+import type { Account, CardOpenBill } from '@infra/db/schema.types';
 import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
+import { billDueDateFor } from '@modules/account/helpers/billing-date';
 import type {
   AppliedInformedBills,
   BillAmount,
@@ -10,6 +11,25 @@ import type {
 } from '../overview.types';
 
 const billKey = ({ accountId, due }: BillAmount) => `${accountId}:${due.getTime()}`;
+
+/** Cobrança até o dia do informe já está no valor informado da fatura dela. */
+export const isCoveredByInformed = (row: InformedBill, date: Date) =>
+  date.getTime() <= row.informedAt.getTime();
+
+/** Cobrança no cartão que o valor informado da fatura dela já inclui (mesmo corte do Saldo Livre). */
+export const isChargeInformed = (
+  informed: InformedBill[],
+  card: Pick<Account, 'id' | 'type' | 'closingDay' | 'dueDay'>,
+  date: Date
+) => {
+  const due = billDueDateFor(card, date);
+  if (!due) return false;
+  const row = informed.find(
+    (bill) => bill.accountId === card.id && bill.due.getTime() === due.getTime()
+  );
+  if (!row) return false;
+  return isCoveredByInformed(row, date);
+};
 
 // Cartão removido continua com linhas na tabela: só os ativos contam.
 export const toInformedBills = (rows: CardOpenBill[], cardIds: string[]): InformedBill[] =>
@@ -37,7 +57,7 @@ export const applyInformedBills = (
   const added = predicted.filter((bill) => {
     const row = informedByKey.get(billKey(bill));
     if (!row) return bill.date.getTime() > bill.covered.getTime();
-    return bill.date.getTime() > row.informedAt.getTime();
+    return !isCoveredByInformed(row, bill.date);
   });
 
   return { bills: [...replaced, ...untouched, ...added], informedUsed };

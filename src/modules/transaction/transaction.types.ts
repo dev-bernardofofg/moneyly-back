@@ -1,5 +1,9 @@
 import type { z } from 'zod';
-import type { RecurringTransaction, Transaction } from '@infra/db/schema.types';
+import type {
+  FinancialPeriod as StoredFinancialPeriod,
+  RecurringTransaction,
+  Transaction,
+} from '@infra/db/schema.types';
 import type { confirmImportSchema } from './schemas/transaction-import.schema';
 
 export type TransactionType = 'income' | 'expense';
@@ -15,6 +19,37 @@ export interface CategoryRef {
   id: string;
   name: string;
 }
+
+export type CategorizedFlowItem = FlowItem & { category: CategoryRef };
+
+// Parte da fatura que fecha no período e ainda não tem compra lançada.
+export interface CardUnpostedRow {
+  accountId: string;
+  type: 'expense';
+  amount: number;
+  category: CategoryRef;
+}
+
+export type UnpostedPeriod = Pick<StoredFinancialPeriod, 'id' | 'startDate' | 'endDate'>;
+
+export interface CardBillClosing {
+  periodId: string;
+  accountId: string;
+  due: Date;
+}
+
+export interface CardBillAttribution {
+  bill: CardBillClosing;
+  // Período que a escrita usaria com os dias atuais: vence outro de mesmo início.
+  isWritePeriod: boolean;
+}
+
+export type UnpostedProjection = Pick<
+  ProjectedInstallment,
+  'categoryId' | 'categoryName' | 'amount'
+>;
+
+export type UnpostedFilters = Pick<TransactionFilters, 'accountId' | 'category'>;
 
 export type TransactionWithCategory = Omit<
   Transaction,

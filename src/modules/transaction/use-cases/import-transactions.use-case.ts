@@ -9,6 +9,7 @@ import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
 import {
   billDueDateFor,
+  closingDateOf,
   nearestDueDate,
   statementDueOf,
 } from '@modules/account/helpers/billing-date';
@@ -286,8 +287,8 @@ export const confirmTransactionImportUseCase = async (
   let statementDue: Date | null = null;
   if (billDueDate) statementDue = statementDueOf(account, billDueDate);
 
-  // Um período por dia de cobrança, não por linha: extratos têm dezenas de lançamentos no
-  // mesmo dia (e numa fatura todas as compras vencem no mesmo dia).
+  // Um período por dia que o decide, não por linha: extratos têm dezenas de lançamentos no
+  // mesmo dia (e numa fatura todas as compras fecham no mesmo dia).
   const periodByDay = new Map<string, string>();
   const rows = [];
   for (const item of transactionItems) {
@@ -297,14 +298,15 @@ export const confirmTransactionImportUseCase = async (
       recurringTransactionId = item.recurringTransactionId;
       salary = salaryById.get(recurringTransactionId)!;
     }
-    const billingDate =
-      billDueDate && account.type === 'credit_card'
-        ? billDueDate
-        : periodDateFor(account, item.date, salary);
-    const day = spDayString(billingDate);
+    // Linha de fatura em PDF conta no fechamento dela: a data pode ser a da compra parcelada.
+    let periodDate: Date;
+    if (statementDue)
+      periodDate = closingDateOf(statementDue, account.closingDay!, account.dueDay!);
+    else periodDate = periodDateFor(account, item.date, salary);
+    const day = spDayString(periodDate);
     let periodId = periodByDay.get(day);
     if (!periodId) {
-      periodId = await financialPeriodService.findOrCreatePeriodForDate(userId, billingDate);
+      periodId = await financialPeriodService.findOrCreatePeriodForDate(userId, periodDate);
       periodByDay.set(day, periodId);
     }
     let itemBillDue = statementDue;

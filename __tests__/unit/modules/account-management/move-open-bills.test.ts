@@ -53,12 +53,28 @@ describe('moveOpenBills', () => {
     await moveOpenBills(USER_ID, card(25, 31), card(25, 15));
 
     expect(written()).toEqual([
-      informed('2026-03-15', '2026-02-10', 20000),
       informed('2026-02-15', '2026-01-27', 10000),
+      informed('2026-03-15', '2026-02-10', 20000),
     ]);
     expect(mockedPeriods.findOrCreatePeriodForDate.mock.calls).toEqual([
-      [USER_ID, spMidnight('2026-03-15')],
-      [USER_ID, spMidnight('2026-02-15')],
+      // Período do fechamento de cada fatura, não o do vencimento.
+      [USER_ID, spMidnight('2026-01-25')],
+      [USER_ID, spMidnight('2026-02-25')],
+    ]);
+  });
+
+  it('writes the newest informed amount last when two land on the same bill', async () => {
+    mockedOpenBills.findByUserId.mockResolvedValue([
+      informed('2026-02-10', '2026-01-28', 30000),
+      informed('2026-02-12', '2026-01-20', 10000),
+    ] as never);
+
+    await moveOpenBills(USER_ID, card(25, 10), card(25, 15));
+
+    // O replace grava em ordem com upsert: o último informe da mesma fatura prevalece.
+    expect(written()).toEqual([
+      informed('2026-02-15', '2026-01-20', 10000),
+      informed('2026-02-15', '2026-01-28', 30000),
     ]);
   });
 

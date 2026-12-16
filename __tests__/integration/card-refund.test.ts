@@ -11,10 +11,10 @@ import { app } from '../../src/server';
 
 type Auth = { Authorization: string };
 
-// Período de 5 a 5; cartão fecha dia 25 e vence dia 5: a compra de 10/10 cai na fatura de 05/11,
-// mesmo período do lançamento de 10/11 na conta corrente.
+// Período de 5 a 5; cartão fecha dia 25 e vence dia 5: a compra de 10/10 fecha em 25/10, mesmo
+// período do lançamento de 30/10 na conta corrente.
 const CARD_DAY = '2026-10-10';
-const CHECKING_DAY = '2026-11-10';
+const CHECKING_DAY = '2026-10-30';
 const TOTALS = { income: 50000, expense: 12000 };
 
 describe('Card refund', () => {

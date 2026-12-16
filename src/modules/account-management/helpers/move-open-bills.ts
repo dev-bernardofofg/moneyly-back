@@ -1,6 +1,6 @@
 import type { Account } from '@infra/db/schema.types';
 import { financialPeriodService } from '@modules/financial-period';
-import { rebilledDueDate } from '@modules/account/helpers/billing-date';
+import { closingDateOf, rebilledDueDate } from '@modules/account/helpers/billing-date';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 
@@ -10,7 +10,10 @@ export const moveOpenBills = async (userId: string, previous: Account, card: Acc
     cardOpenBillRepository.findByUserId(userId),
     cardBillPaymentRepository.findByAccountIds(userId, [card.id]),
   ]);
-  const own = rows.filter((row) => row.accountId === card.id);
+  // Dois informes podem cair na mesma fatura nova: o replace grava em ordem, fica o mais recente.
+  const own = rows
+    .filter((row) => row.accountId === card.id)
+    .sort((a, b) => a.informedAt.getTime() - b.informedAt.getTime());
   // Fatura já paga está quitada: o valor informado dela não tem para onde ir.
   const paid = new Set(payments.map((payment) => payment.dueDate.getTime()));
   const moved = own
@@ -23,7 +26,8 @@ export const moveOpenBills = async (userId: string, previous: Account, card: Acc
       dueDate: rebilledDueDate(dueDate, previous, card)!,
     }));
   for (const { dueDate } of moved) {
-    await financialPeriodService.findOrCreatePeriodForDate(userId, dueDate);
+    const closing = closingDateOf(dueDate, card.closingDay!, card.dueDay!);
+    await financialPeriodService.findOrCreatePeriodForDate(userId, closing);
   }
   await cardOpenBillRepository.replace(own, moved);
 };

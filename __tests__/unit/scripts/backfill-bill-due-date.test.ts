@@ -4,6 +4,8 @@ import {
   findRewritten,
   isDueNearPeriodStart,
   parseArgs,
+  resolvePeriodMoves,
+  summarizePeriods,
   resolveBackfill,
   summarizeBills,
 } from '../../../src/scripts/backfill-bill-due-date';
@@ -184,9 +186,59 @@ const period = (start: string, end: string) => ({
 const november = period('2025-11-05', '2025-12-05');
 const december = period('2025-12-05', '2026-01-05');
 const january = period('2026-01-05', '2026-02-05');
+const days = { financialDayStart: 5, financialDayEnd: 5 };
 // Cartão 25/12: a fatura de 12/01 fecha em 25/12, no período anterior ao do vencimento.
 const billed = (data: Partial<BackfillSourceRow> = {}) =>
   row({ ...january, billDueDate: spMidnight('2026-01-12'), ...data });
+
+describe('resolvePeriodMoves', () => {
+  it('move para o período do fechamento', () => {
+    expect(resolvePeriodMoves([billed()], [card()], days, 'closing')).toEqual({
+      moves: [{ id: 'tx-1', period: december }],
+      skipped: [],
+    });
+  });
+
+  it('com --revert devolve o período do vencimento', () => {
+    const rows = [billed(december)];
+
+    expect(resolvePeriodMoves(rows, [card()], days, 'billDue')).toEqual({
+      moves: [{ id: 'tx-1', period: january }],
+      skipped: [],
+    });
+  });
+
+  it('não move quem já está no período certo, nem deduz pela date', () => {
+    const rows = [billed({ ...december, date: spMidnight('2025-03-01') })];
+
+    expect(resolvePeriodMoves(rows, [card()], days, 'closing').moves).toEqual([]);
+  });
+
+  it('lista a linha sem fatura e ignora a conta que não é cartão', () => {
+    const rows = [row({ id: 'empty' }), billed({ id: 'other', accountId: 'checking' })];
+
+    expect(resolvePeriodMoves(rows, [card()], days, 'closing')).toEqual({
+      moves: [],
+      skipped: ['empty'],
+    });
+  });
+});
+
+describe('summarizePeriods', () => {
+  it('mostra o total de cada período antes e depois, abatendo o estorno', () => {
+    const rows = [
+      billed({ id: 'a', amount: 5000 }),
+      billed({ id: 'b', amount: 1200, type: 'income' }),
+      billed({ id: 'kept', amount: 700, ...december, billDueDate: spMidnight('2026-01-12') }),
+    ];
+    const plan = resolvePeriodMoves(rows, [card()], days, 'closing');
+
+    expect(summarizePeriods(rows, [card()], plan)).toEqual([
+      { period: december, before: 700, after: 4500 },
+      { period: january, before: 3800, after: 0 },
+    ]);
+  });
+});
 
 describe('findMovedToClosing', () => {
   it('acusa a linha que já conta no período do fechamento', () => {
@@ -214,17 +266,19 @@ describe('findMovedToClosing', () => {
 });
 
 describe('parseArgs', () => {
-  it('lê o email e o --confirm', () => {
-    expect(parseArgs(['a@b.com', '--confirm'])).toEqual({ email: 'a@b.com', confirm: true });
+  it('lê o email e os modos', () => {
+    expect(parseArgs(['a@b.com', '--periods', '--revert', '--confirm'])).toEqual({
+      email: 'a@b.com',
+      confirm: true,
+      periods: true,
+      revert: true,
+    });
   });
 
-  it.each([
-    [['--confirm']],
-    [['a@b.com', '--periods']],
-    [['a@b.com', '--periods', '--revert', '--confirm']],
-    [['a@b.com', '--revert', '--confirm']],
-    [['a@b.com', '--confirme']],
-  ])('recusa %j', (args) => {
-    expect(() => parseArgs(args)).toThrow('Uso:');
-  });
+  it.each([[['--confirm']], [['a@b.com', '--period']], [['a@b.com', '--revert']]])(
+    'recusa %j',
+    (args) => {
+      expect(() => parseArgs(args)).toThrow('Uso:');
+    }
+  );
 });

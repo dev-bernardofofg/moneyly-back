@@ -25,6 +25,10 @@ export const INSTALLMENT_TITLE_LIKE = '%parcela%';
 export const SAVINGS_DEPOSIT_TITLE = 'Dinheiro guardado';
 export const SAVINGS_WITHDRAW_TITLE = 'Dinheiro resgatado';
 
+// Excedente do valor informado da fatura: não tem compra, então não tem categoria.
+export const CARD_UNPOSTED_CATEGORY = { id: 'card-unposted', name: 'Não detalhado' };
+export const CARD_UNPOSTED_TITLE = 'Previsto e informado no cartão, ainda sem lançamento';
+
 export const SALARY_CHECKING_ONLY_MESSAGE = 'Salário só entra em conta corrente';
 
 export const WRONG_ACCOUNT_TYPE = {

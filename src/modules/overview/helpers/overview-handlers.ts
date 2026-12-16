@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
+import type { CategorizedFlowItem } from '@modules/transaction/transaction.types';
 import type {
   CategoryChartItem,
   ChartCategory,
@@ -9,7 +10,7 @@ import type {
 } from '../overview.types';
 
 export const calculateStats = (
-  transactions: TransactionWithCategory[],
+  transactions: CategorizedFlowItem[],
   cardIds: ReadonlySet<string>
 ) => {
   const { income: totalIncome, expense: totalExpense } = flowTotals(transactions, cardIds);
@@ -45,10 +46,10 @@ export const getRecentTransactions = (
 };
 
 export const calculatePeriodChartData = (
-  transactions: TransactionWithCategory[],
+  transactions: CategorizedFlowItem[],
   cardIds: ReadonlySet<string>
 ): PeriodChartData => {
-  const byCategory = new Map<string, TransactionWithCategory[]>();
+  const byCategory = new Map<string, CategorizedFlowItem[]>();
   transactions.forEach((tx) => {
     const rows = byCategory.get(tx.category.id);
     if (rows) rows.push(tx);

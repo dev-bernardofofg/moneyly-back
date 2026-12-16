@@ -1,5 +1,8 @@
-import { sumAmounts } from '@core/helpers/amount';
+import { findCardIds } from '@modules/account';
+import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
+import type { CategorizedFlowItem } from '@modules/transaction/transaction.types';
 import { financialPeriodService } from '@modules/financial-period';
 import { requireUser } from '@modules/user';
 import { PERCENT_BASE, PERCENTAGE_DECIMALS_FACTOR } from '../budget.constants';
@@ -20,11 +23,20 @@ export const getBudgetProgressUseCase = async (
       : financialPeriodService.ensureCurrentPeriodExists(userId),
   ]);
 
-  const transactions = period ? await transactionRepository.findByPeriodId(userId, period.id) : [];
+  let transactions: CategorizedFlowItem[] = [];
+  if (period) {
+    const [posted, unposted] = await Promise.all([
+      transactionRepository.findByPeriodId(userId, period.id),
+      cardUnposted(userId, period),
+    ]);
+    transactions = [...posted, ...unposted];
+  }
+  const cardIds = await findCardIds(userId);
 
   return budgets.map((budget) => {
-    const categoryExpenses = sumAmounts(
-      transactions.filter((tx) => tx.type === 'expense' && tx.category.id === budget.category.id)
+    const { expense: categoryExpenses } = flowTotals(
+      transactions.filter((tx) => tx.category.id === budget.category.id),
+      cardIds
     );
 
     const monthlyLimit = Number(budget.monthlyLimit);

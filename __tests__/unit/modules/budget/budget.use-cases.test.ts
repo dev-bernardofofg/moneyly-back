@@ -12,11 +12,15 @@ import { budgetRepository } from '@modules/budget/repositories/budget.repository
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { financialPeriodService } from '@modules/financial-period';
 import { validateBudgetExists } from '@modules/budget/validations/budget.validation';
+import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
+import { findCardIds } from '@modules/account';
 import { HttpError } from '@core/errors/http-error';
 
+jest.mock('@modules/account', () => ({ findCardIds: jest.fn() }));
 jest.mock('@modules/budget/repositories/budget.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/budget/validations/budget.validation');
+jest.mock('@modules/transaction/use-cases/card-unposted.use-case');
 jest.mock('@modules/financial-period', () => ({
   ensurePeriodExists: jest.fn((_req: unknown, _res: unknown, next: () => void) => next()),
   financialPeriodService: {
@@ -32,6 +36,7 @@ const budgetRepo = budgetRepository as jest.Mocked<typeof budgetRepository>;
 const txRepo = transactionRepository as jest.Mocked<typeof transactionRepository>;
 const periodSvc = financialPeriodService as jest.Mocked<typeof financialPeriodService>;
 const mockedValidateBudgetExists = validateBudgetExists as jest.Mock;
+const mockedUnposted = jest.mocked(cardUnposted);
 
 const USER = 'user-123';
 
@@ -45,14 +50,73 @@ const budgetWithCat = (over: Record<string, unknown> = {}) => ({
 const expense = (amount: string, catId = 'cat-1') => ({
   id: 'tx',
   type: 'expense',
+  accountId: 'checking',
   amount,
   category: { id: catId, name: 'x' },
+});
+
+// Entrada no cartão é estorno e abate o gasto; entrada em conta corrente não.
+const income = (amount: string, accountId: string, catId = 'cat-1') => ({
+  ...expense(amount, catId),
+  type: 'income',
+  accountId,
 });
 
 beforeEach(() => {
   jest.clearAllMocks();
   periodSvc.ensureCurrentPeriodExists.mockResolvedValue({ id: 'p1' } as never);
   periodSvc.getPeriodById.mockResolvedValue({ id: 'p1' } as never);
+  mockedUnposted.mockResolvedValue([]);
+  jest.mocked(findCardIds).mockResolvedValue(new Set(['card']));
+});
+
+describe('card refunds in budgets', () => {
+  const rows = [expense('500'), income('200', 'card'), income('900', 'checking')];
+
+  it('listBudgetsUseCase nets the card refund from the spent', async () => {
+    budgetRepo.getBudgetWithCategory.mockResolvedValue([budgetWithCat()] as never);
+    txRepo.findByPeriodId.mockResolvedValue(rows as never);
+
+    const r = await listBudgetsUseCase(USER);
+
+    expect(findCardIds).toHaveBeenCalledWith(USER);
+    expect(r[0]).toMatchObject({ spent: 300, remaining: 700, percentage: 30 });
+  });
+
+  it('getBudgetProgressUseCase nets the card refund from the spent', async () => {
+    budgetRepo.getBudgetWithCategory.mockResolvedValue([budgetWithCat()] as never);
+    txRepo.findByPeriodId.mockResolvedValue(rows as never);
+
+    const r = await getBudgetProgressUseCase(USER);
+
+    expect(r[0]).toMatchObject({ spent: 300, remaining: 700, percentage: 30 });
+  });
+
+  it('getBudgetProgressByCategoryUseCase nets the card refund from the spent', async () => {
+    budgetRepo.findByCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
+    txRepo.findByPeriodId.mockResolvedValue(rows as never);
+
+    const r = await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
+
+    expect(r.percentage).toBeCloseTo(30);
+  });
+
+  it('a refund larger than the category spending leaves it at zero', async () => {
+    budgetRepo.getBudgetWithCategory.mockResolvedValue([budgetWithCat()] as never);
+    txRepo.findByPeriodId.mockResolvedValue([expense('100'), income('300', 'card')] as never);
+
+    const r = await listBudgetsUseCase(USER);
+
+    expect(r[0]).toMatchObject({ spent: 0, remaining: 1000, percentage: 0 });
+  });
+});
+
+// Parcela prevista da fatura que fecha no período, ainda sem compra lançada.
+const unpostedRow = (amount: number, catId = 'cat-1') => ({
+  accountId: 'card',
+  type: 'expense' as const,
+  amount,
+  category: { id: catId, name: 'x' },
 });
 
 describe('createBudgetUseCase', () => {
@@ -96,6 +160,17 @@ describe('listBudgetsUseCase', () => {
       percentage: 40,
       status: 'safe',
     });
+  });
+
+  it('counts the unposted part of the card bill in its category', async () => {
+    budgetRepo.getBudgetWithCategory.mockResolvedValue([budgetWithCat()] as never);
+    txRepo.findByPeriodId.mockResolvedValue([expense('250')] as never);
+    mockedUnposted.mockResolvedValue([unpostedRow(200), unpostedRow(900, 'card-unposted')]);
+
+    const r = await listBudgetsUseCase(USER);
+
+    expect(mockedUnposted).toHaveBeenCalledWith(USER, { id: 'p1' });
+    expect(r[0]).toMatchObject({ spent: 450, remaining: 550 });
   });
 
   it('uses getPeriodById when periodId provided', async () => {
@@ -178,6 +253,18 @@ describe('getBudgetProgressUseCase', () => {
   });
 });
 
+describe('getBudgetProgressUseCase with the card bill', () => {
+  it('counts the unposted part of the card bill in its category', async () => {
+    budgetRepo.getBudgetWithCategory.mockResolvedValue([budgetWithCat()] as never);
+    txRepo.findByPeriodId.mockResolvedValue([expense('100')] as never);
+    mockedUnposted.mockResolvedValue([unpostedRow(300)]);
+
+    const r = await getBudgetProgressUseCase(USER);
+
+    expect(r[0]).toMatchObject({ spent: 400, remaining: 600 });
+  });
+});
+
 describe('getBudgetProgressByCategory', () => {
   it('no budget → safe 0%', async () => {
     budgetRepo.findByCategoryId.mockResolvedValue(null);
@@ -197,5 +284,15 @@ describe('getBudgetProgressByCategory', () => {
 
     expect(r.percentage).toBeCloseTo(95);
     expect(r.status).toBe('warning');
+  });
+
+  it('counts the unposted part of the card bill in its category', async () => {
+    budgetRepo.findByCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
+    txRepo.findByPeriodId.mockResolvedValue([expense('500')] as never);
+    mockedUnposted.mockResolvedValue([unpostedRow(250), unpostedRow(900, 'other')]);
+
+    const r = await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
+
+    expect(r.percentage).toBeCloseTo(75);
   });
 });

@@ -68,8 +68,10 @@ export const financialPeriodRepository = {
     return existing;
   },
 
+  // Inativo sem lançamento fica de fora por padrão; a fatura informada ainda pode cair nele.
   async findAllByUserWithTransactionCount(
-    userId: string
+    userId: string,
+    includeInactive = false
   ): Promise<StoredFinancialPeriodWithTransactionCount[]> {
     const periods = await db
       .select()
@@ -93,7 +95,7 @@ export const financialPeriodRepository = {
         if (counted != null) transactionCount = counted;
         return { ...p, transactionCount };
       })
-      .filter((p) => p.isActive || p.transactionCount > 0);
+      .filter((p) => includeInactive || p.isActive || p.transactionCount > 0);
   },
 
   async findById(periodId: string, userId: string): Promise<FinancialPeriod | undefined> {

@@ -16,7 +16,7 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
   const transactionDate = parseTransactionDate(transaction.date);
 
   const account = await resolveAccount(userId, transaction.accountId);
-  // Cartão: o período é o do vencimento da fatura, não o da compra.
+  // Cartão: o período é o do fechamento da fatura, não o da compra.
   const periodId = await financialPeriodService.findOrCreatePeriodForDate(
     userId,
     periodDateFor(account, transactionDate, null)

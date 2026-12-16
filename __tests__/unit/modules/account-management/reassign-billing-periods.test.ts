@@ -41,7 +41,7 @@ describe('reassignBillingPeriods', () => {
     await reassignBillingPeriods(USER_ID, card(25, 5), card(25, 15));
 
     expect(mockedTransactions.setBilling.mock.calls).toEqual([
-      [USER_ID, ['installment'], billing('2026-10-15', '2026-10-15')],
+      [USER_ID, ['installment'], billing('2026-09-25', '2026-10-15')],
     ]);
   });
 
@@ -54,7 +54,7 @@ describe('reassignBillingPeriods', () => {
     await reassignBillingPeriods(USER_ID, card(25, 5), card(5, 5));
 
     expect(mockedTransactions.setBilling.mock.calls).toEqual([
-      [USER_ID, ['purchase'], billing('2026-09-05', '2026-09-05')],
+      [USER_ID, ['purchase'], billing('2026-08-05', '2026-09-05')],
     ]);
   });
 
@@ -69,7 +69,7 @@ describe('reassignBillingPeriods', () => {
     const newPurchaseBill = billDueDateFor(after, spMidnight('2026-09-10'));
     expect(newPurchaseBill).toEqual(spMidnight('2026-09-28'));
     expect(mockedTransactions.setBilling.mock.calls).toEqual([
-      [USER_ID, ['stored'], billing('2026-09-28', '2026-09-28')],
+      [USER_ID, ['stored'], billing('2026-09-25', '2026-09-28')],
     ]);
   });
 
@@ -82,7 +82,7 @@ describe('reassignBillingPeriods', () => {
     await reassignBillingPeriods(USER_ID, card(25, 5), card(25, 15));
 
     expect(mockedTransactions.setBilling.mock.calls).toEqual([
-      [USER_ID, ['legacy', 'installment'], billing('2026-11-15', '2026-11-15')],
+      [USER_ID, ['legacy', 'installment'], billing('2026-10-25', '2026-11-15')],
     ]);
   });
 

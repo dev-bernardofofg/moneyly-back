@@ -18,7 +18,7 @@ import {
   recurringTransactions,
   transactions,
 } from '@infra/db/schema';
-import { invoiceDueDate } from '@modules/account/helpers/billing-date';
+import { closingDateOf, invoiceDueDate } from '@modules/account/helpers/billing-date';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { nextDay } from '@modules/overview/helpers/free-balance-dates';
 import { app } from '../../src/server';
@@ -76,14 +76,15 @@ describe('Card open bill', () => {
     return freeBalance.components.cardBills + freeBalance.committedAfter;
   };
 
-  // Fatura do cartão no período em que cai o vencimento da fatura aberta.
+  // Fatura do cartão no período em que a fatura aberta fecha.
   const getCardBill = async (accountId: string) => {
     const periods = await db
       .select()
       .from(financialPeriods)
       .where(eq(financialPeriods.userId, userId));
+    const closing = closingDateOf(dueDate, CLOSING_DAY, DUE_DAY);
     const period = periods.find(
-      ({ startDate, endDate }) => startDate <= dueDate && dueDate <= endDate
+      ({ startDate, endDate }) => startDate <= closing && closing <= endDate
     );
     const res = await request(app)
       .get('/overview/card-bills')
@@ -126,8 +127,9 @@ describe('Card open bill', () => {
       .select()
       .from(financialPeriods)
       .where(eq(financialPeriods.userId, userId));
+    const closing = closingDateOf(dueDate, CLOSING_DAY, DUE_DAY);
     expect(
-      periods.some(({ startDate, endDate }) => startDate <= dueDate && dueDate <= endDate)
+      periods.some(({ startDate, endDate }) => startDate <= closing && closing <= endDate)
     ).toBe(true);
   });
 
@@ -320,9 +322,16 @@ describe('Card open bill', () => {
       expect(await openBillsTotal()).toBe(10000);
     });
 
-    it('shows the informed amount on the card bills of the due period', async () => {
+    it('shows the informed amount on the card bills of the closing period', async () => {
       const accountId = await createCard('Cartão Limite', DUE_DAY, 500000);
       await informOpenBill(accountId, 80000).expect(200);
+      // No período atual a anterior, ainda por vencer e sem valor, viria antes da informada.
+      const { year, month } = spParts(dueDate);
+      await request(app)
+        .post(`/accounts/${accountId}/bill-payment`)
+        .set(auth())
+        .send({ dueDate: spDayString(spMidnightOf(year, month - 1, DUE_DAY)) })
+        .expect(200);
 
       expect(await getCardBill(accountId)).toMatchObject({
         total: 80000,
@@ -516,9 +525,10 @@ describe('Card open bill', () => {
         .from(financialPeriods)
         .where(eq(financialPeriods.userId, userId));
       for (const due of movedDues) {
-        expect(periods.some(({ startDate, endDate }) => startDate <= due && due <= endDate)).toBe(
-          true
-        );
+        const closing = closingDateOf(due, CLOSING_DAY, 15);
+        expect(
+          periods.some(({ startDate, endDate }) => startDate <= closing && closing <= endDate)
+        ).toBe(true);
       }
     });
   });

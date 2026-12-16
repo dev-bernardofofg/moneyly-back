@@ -13,6 +13,7 @@ import {
   DEFAULT_NEXT_PERIODS,
   MID_MONTH_ANCHOR_DAY,
 } from './financial-period.constants';
+import type { PeriodDays } from './financial-period.types';
 
 export const financialPeriodService = {
   async ensureCurrentPeriodExists(userId: string): Promise<FinancialPeriod> {
@@ -53,14 +54,20 @@ export const financialPeriodService = {
     return stored.id;
   },
 
-  async findOrCreatePeriodRowForDate(userId: string, date: Date): Promise<FinancialPeriod> {
+  // Dias do usuário já com o padrão: a mesma regra para gravar o período e para achar o fechamento.
+  async getEffectivePeriodDays(userId: string): Promise<PeriodDays> {
     const days = await getPeriodDays(userId);
+    let financialDayStart = DEFAULT_FINANCIAL_DAY_START;
+    if (days.financialDayStart != null) financialDayStart = days.financialDayStart;
+    let financialDayEnd = DEFAULT_FINANCIAL_DAY_END;
+    if (days.financialDayEnd != null) financialDayEnd = days.financialDayEnd;
+    return { financialDayStart, financialDayEnd };
+  },
+
+  async findOrCreatePeriodRowForDate(userId: string, date: Date): Promise<FinancialPeriod> {
+    const { financialDayStart, financialDayEnd } = await this.getEffectivePeriodDays(userId);
     // getCurrentFinancialPeriod extrai o dia SP do instante internamente.
-    const period = getCurrentFinancialPeriod(
-      days.financialDayStart == null ? DEFAULT_FINANCIAL_DAY_START : days.financialDayStart,
-      days.financialDayEnd == null ? DEFAULT_FINANCIAL_DAY_END : days.financialDayEnd,
-      date
-    );
+    const period = getCurrentFinancialPeriod(financialDayStart, financialDayEnd, date);
     const stored = await financialPeriodRepository.findOrCreatePeriod(
       userId,
       period.startDate,

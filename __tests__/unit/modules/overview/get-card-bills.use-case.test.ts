@@ -71,4 +71,25 @@ describe('getCardBillsUseCase', () => {
     expect(result.total).toBe(3000);
     expect(financialPeriodService.findOrCreatePeriodForDate).not.toHaveBeenCalled();
   });
+
+  it('shows the bills that close in another period', async () => {
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue({
+      id: 'previous',
+      startDate: spMidnight('2026-12-05'),
+      endDate: spMidnight('2027-01-05'),
+    } as never);
+    jest
+      .mocked(financialPeriodService.getEffectivePeriodDays)
+      .mockResolvedValue({ financialDayStart: 5, financialDayEnd: 5 });
+    jest.mocked(transactionRepository.sumCardBillByAccountAndCategory).mockResolvedValue([]);
+
+    const result = await getCardBillsUseCase('u', 'previous');
+
+    // Fecham em 25/12: a que vence em 05/12 fechou no período anterior.
+    expect(result.mode).toBe('period');
+    expect(result.bills.map((bill) => [bill.accountId, bill.dueDate])).toEqual([
+      ['a', spMidnight('2027-01-05')],
+      ['b', spMidnight('2027-01-10')],
+    ]);
+  });
 });

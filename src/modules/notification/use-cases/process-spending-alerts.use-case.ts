@@ -4,6 +4,7 @@ import { getBudgetStatus } from '@modules/budget';
 import { expectedIncomeForPeriod } from '@modules/overview/helpers/expected-income';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import { userRepository } from '@modules/user';
 import { notificationRepository } from '../repositories/notification.repository';
 import { spendingDedupeKey, statusesAbove } from '../helpers/spending-alerts';
@@ -28,13 +29,16 @@ export const processUserSpendingAlert = async (
   if (!user) return;
 
   const expected = await expectedIncomeForPeriod(userId, periodId);
-  const period = { id: expected.periodId };
+  const { period } = expected;
   const monthlyIncome = expected.income;
   if (monthlyIncome <= 0) return;
 
-  const transactions = await transactionRepository.findByPeriodId(userId, period.id);
-  const cardIds = await findCardIds(userId);
-  const { expense: totalExpense } = flowTotals(transactions, cardIds);
+  const [transactions, unposted, cardIds] = await Promise.all([
+    transactionRepository.findByPeriodId(userId, period.id),
+    cardUnposted(userId, period),
+    findCardIds(userId),
+  ]);
+  const { expense: totalExpense } = flowTotals([...transactions, ...unposted], cardIds);
 
   const percentage =
     Math.round((totalExpense / monthlyIncome) * PERCENT_ROUNDING_FACTOR) / PERCENT_BASE;

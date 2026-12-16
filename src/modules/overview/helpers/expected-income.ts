@@ -8,7 +8,11 @@ import { getPeriodProjectionUseCase } from '../use-cases/get-period-projection.u
 export const expectedIncomeForPeriod = async (userId: string, periodId?: string) => {
   const projection = await getPeriodProjectionUseCase(userId, periodId);
   return {
-    periodId: projection.period.id,
+    period: {
+      id: projection.period.id,
+      startDate: projection.period.startDate,
+      endDate: projection.period.endDate,
+    },
     income: projection.realized.income + projection.projected.recurringIncome,
   };
 };

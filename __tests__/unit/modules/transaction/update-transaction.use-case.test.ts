@@ -127,7 +127,7 @@ describe('updateTransactionUseCase bill', () => {
     expect(written().billDueDate).toEqual(spMidnight('2026-12-05'));
     expect(mockedPeriods.findOrCreatePeriodForDate).toHaveBeenCalledWith(
       USER_ID,
-      spMidnight('2026-12-05')
+      spMidnight('2026-11-25')
     );
   });
 
@@ -164,5 +164,8 @@ describe('updateTransactionUseCase bill', () => {
     await updateTransactionUseCase(ID, USER_ID, { recurringTransactionId: null });
 
     expect(written()).not.toHaveProperty('billDueDate');
+    // O período do cartão sai da fatura gravada: recalcular pela data a trocaria.
+    expect(written()).not.toHaveProperty('periodId');
+    expect(mockedPeriods.findOrCreatePeriodForDate).not.toHaveBeenCalled();
   });
 });

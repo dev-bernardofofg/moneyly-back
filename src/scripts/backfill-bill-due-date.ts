@@ -1,33 +1,48 @@
 /**
- * Preenche o vencimento da fatura (bill_due_date) das compras de cartão de UM usuário.
- * A fatura sai do período gravado na linha, nunca da data da compra.
+ * Dados de fatura das compras de cartão de UM usuário. A fatura nunca sai da data da compra.
  *
- * Uso: pnpm db:backfill-bill-due <email> [--confirm]
- * Sem --confirm a gravação roda e é desfeita: mostra os totais e as linhas sem solução.
- * Faça backup antes de confirmar.
+ * Uso: pnpm db:backfill-bill-due <email> [--periods [--revert]] [--confirm]
+ * Sem opção: preenche o vencimento da fatura (bill_due_date) a partir do período gravado na linha.
+ * --periods: move o periodId para o período em que a fatura fecha. Rodar depois de publicar a fase 4.
+ * --periods --revert: devolve o periodId ao período do vencimento da fatura.
+ * Sem --confirm a gravação roda e é desfeita: só mostra o resultado. Faça backup antes de confirmar.
  *
- * ATENÇÃO: rodar só antes da fase 4. Depois dela o periodId do cartão é o período do fechamento:
- * rodar este modo de novo corromperia bill_due_date, então ele se recusa a rodar quando acha
- * compra já movida. Opção desconhecida (ex.: --periods, --revert) só mostra o uso.
+ * Depois que os períodos mudam, o modo sem opção se recusa a rodar: o periodId já não diz qual é
+ * a fatura, e usá-lo corromperia o bill_due_date.
  */
 import { and, eq, inArray, isNotNull, TransactionRollbackError } from 'drizzle-orm';
 import { formatBrazilianDate, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { db, disconnectDB } from '@infra/db';
 import { accounts, financialPeriods, transactions, users } from '@infra/db/schema';
 import { closingDateOf, dueDateInPeriod } from '@modules/account/helpers/billing-date';
-import { DEFAULT_FINANCIAL_DAY_START } from '@modules/financial-period/financial-period.constants';
-import { isInPeriod } from '@modules/financial-period/helpers/financial-period';
+import {
+  DEFAULT_FINANCIAL_DAY_END,
+  DEFAULT_FINANCIAL_DAY_START,
+} from '@modules/financial-period/financial-period.constants';
+import {
+  getCurrentFinancialPeriod,
+  isInPeriod,
+} from '@modules/financial-period/helpers/financial-period';
 import type {
   BackfillCard,
   BackfillOptions,
   BackfillPlan,
   BackfillResult,
   BackfillRow,
+  BackfillSource,
   BackfillSourceRow,
   BackfillUpdate,
   BillSummary,
   DbTransaction,
   DueGroup,
+  FinancialPeriod,
+  PeriodDays,
+  PeriodGroup,
+  PeriodMoveResult,
+  PeriodOptions,
+  PeriodPlan,
+  PeriodTarget,
+  PeriodTotal,
   RewrittenRow,
   ScriptArgs,
 } from './backfill-bill-due-date.types';
@@ -35,8 +50,8 @@ import type {
 // Fim de semana empurra o vencimento do PDF em até esses dias.
 const MAX_PUSHED_DAYS = 3;
 const MONTH_LENGTHS = [28, 29, 30, 31];
-const USAGE = 'Uso: pnpm db:backfill-bill-due <email> [--confirm]';
-const FLAGS = ['--confirm'];
+const USAGE = 'Uso: pnpm db:backfill-bill-due <email> [--periods [--revert]] [--confirm]';
+const FLAGS = ['--confirm', '--periods', '--revert'];
 
 // Para no segundo: já basta para a fatura ser ambígua.
 function duesInPeriod(dueDay: number, start: Date, end: Date): Date[] {
@@ -123,12 +138,74 @@ export function isDueNearPeriodStart(dueDay: number, startDay: number): boolean 
   });
 }
 
+const periodKey = ({ startDate, endDate }: FinancialPeriod) =>
+  `${startDate.getTime()}:${endDate.getTime()}`;
+
 function cardsWithDays(cards: BackfillCard[]) {
   const days = new Map<string, { closingDay: number; dueDay: number }>();
   for (const { id, closingDay, dueDay } of cards) {
     if (closingDay && dueDay) days.set(id, { closingDay, dueDay });
   }
   return days;
+}
+
+/** Linhas de cartão fora do período que a fatura delas pede, no calendário atual do usuário. */
+export function resolvePeriodMoves(
+  rows: BackfillSourceRow[],
+  cards: BackfillCard[],
+  { financialDayStart, financialDayEnd }: PeriodDays,
+  target: PeriodTarget
+): PeriodPlan {
+  const byId = cardsWithDays(cards);
+  const plan: PeriodPlan = { moves: [], skipped: [] };
+  for (const { id, accountId, startDate, endDate, billDueDate } of rows) {
+    const card = byId.get(accountId);
+    if (!card) continue;
+    if (!billDueDate) {
+      plan.skipped.push(id);
+      continue;
+    }
+    let day = billDueDate;
+    if (target === 'closing') day = closingDateOf(billDueDate, card.closingDay, card.dueDay);
+    const period = getCurrentFinancialPeriod(financialDayStart, financialDayEnd, day);
+    if (startDate && endDate && periodKey({ startDate, endDate }) === periodKey(period)) continue;
+    plan.moves.push({ id, period });
+  }
+  return plan;
+}
+
+/** Total de cartão por período, antes e depois da mudança: despesas menos estornos. */
+export function summarizePeriods(
+  rows: BackfillSourceRow[],
+  cards: BackfillCard[],
+  { moves }: PeriodPlan
+): PeriodTotal[] {
+  const byId = cardsWithDays(cards);
+  const targets = new Map(moves.map(({ id, period }) => [id, period]));
+  const totals = new Map<string, PeriodTotal>();
+  const totalOf = (period: FinancialPeriod) => {
+    let total = totals.get(periodKey(period));
+    if (!total) {
+      total = { period, before: 0, after: 0 };
+      totals.set(periodKey(period), total);
+    }
+    return total;
+  };
+  for (const { id, accountId, startDate, endDate, type, amount } of rows) {
+    if (!byId.has(accountId)) continue;
+    let value = amount;
+    if (type === 'income') value = -amount;
+    let after = targets.get(id);
+    if (startDate && endDate) {
+      const current = { startDate, endDate };
+      totalOf(current).before += value;
+      if (!after) after = current;
+    }
+    if (after) totalOf(after).after += value;
+  }
+  return [...totals.values()].sort(
+    (a, b) => a.period.startDate.getTime() - b.period.startDate.getTime()
+  );
 }
 
 /**
@@ -148,9 +225,13 @@ export function findMovedToClosing(rows: BackfillSourceRow[], cards: BackfillCar
   return moved;
 }
 
-async function backfill(tx: DbTransaction, email: string): Promise<BackfillResult> {
+async function loadSource(tx: DbTransaction, email: string): Promise<BackfillSource> {
   const [user] = await tx
-    .select({ id: users.id, financialDayStart: users.financialDayStart })
+    .select({
+      id: users.id,
+      financialDayStart: users.financialDayStart,
+      financialDayEnd: users.financialDayEnd,
+    })
     .from(users)
     .where(eq(users.email, email));
   if (!user) throw new Error(`Usuário não encontrado: ${email}`);
@@ -197,6 +278,18 @@ async function backfill(tx: DbTransaction, email: string): Promise<BackfillResul
       )
     );
 
+  const days: PeriodDays = {
+    financialDayStart: DEFAULT_FINANCIAL_DAY_START,
+    financialDayEnd: DEFAULT_FINANCIAL_DAY_END,
+  };
+  if (user.financialDayStart != null) days.financialDayStart = user.financialDayStart;
+  if (user.financialDayEnd != null) days.financialDayEnd = user.financialDayEnd;
+
+  return { userId: user.id, cards, rows, days };
+}
+
+async function backfill(tx: DbTransaction, email: string): Promise<BackfillResult> {
+  const { userId, cards, rows, days } = await loadSource(tx, email);
   const moved = findMovedToClosing(rows, cards);
   if (moved.length > 0) {
     throw new Error(
@@ -218,31 +311,87 @@ async function backfill(tx: DbTransaction, email: string): Promise<BackfillResul
     await tx
       .update(transactions)
       .set({ billDueDate })
-      .where(and(eq(transactions.userId, user.id), inArray(transactions.id, ids)));
+      .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids)));
   }
 
-  let startDay = DEFAULT_FINANCIAL_DAY_START;
-  if (user.financialDayStart) startDay = user.financialDayStart;
-
-  return { cards, rows, plan, startDay };
+  return { cards, rows, plan, startDay: days.financialDayStart };
 }
 
-export async function backfillBillDueDate(
+// Pela mesma transação (e não pelo financialPeriodService): a simulação desfaz o período criado.
+async function findOrCreatePeriodId(
+  tx: DbTransaction,
+  userId: string,
+  { startDate, endDate }: FinancialPeriod
+): Promise<string> {
+  await tx
+    .insert(financialPeriods)
+    .values({ userId, startDate, endDate, isActive: true })
+    .onConflictDoNothing({
+      target: [financialPeriods.userId, financialPeriods.startDate, financialPeriods.endDate],
+    });
+  const [period] = await tx
+    .select({ id: financialPeriods.id })
+    .from(financialPeriods)
+    .where(
+      and(
+        eq(financialPeriods.userId, userId),
+        eq(financialPeriods.startDate, startDate),
+        eq(financialPeriods.endDate, endDate)
+      )
+    );
+  if (!period) throw new Error('Falha ao localizar período');
+  return period.id;
+}
+
+async function movePeriods(
+  tx: DbTransaction,
   email: string,
-  options: BackfillOptions
-): Promise<BackfillResult> {
-  const holder: { result?: BackfillResult } = {};
+  target: PeriodTarget
+): Promise<PeriodMoveResult> {
+  const { userId, cards, rows, days } = await loadSource(tx, email);
+  const plan = resolvePeriodMoves(rows, cards, days, target);
+  const groups = new Map<string, PeriodGroup>();
+  for (const { id, period } of plan.moves) {
+    let group = groups.get(periodKey(period));
+    if (!group) {
+      group = { period, ids: [] };
+      groups.set(periodKey(period), group);
+    }
+    group.ids.push(id);
+  }
+  for (const { period, ids } of groups.values()) {
+    const periodId = await findOrCreatePeriodId(tx, userId, period);
+    await tx
+      .update(transactions)
+      .set({ periodId })
+      .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids)));
+  }
+
+  return { cards, rows, plan };
+}
+
+async function runInTransaction<T extends object>(
+  { confirm }: BackfillOptions,
+  work: (tx: DbTransaction) => Promise<T>
+): Promise<T> {
+  const holder: { result?: T } = {};
   try {
     await db.transaction(async (tx) => {
-      holder.result = await backfill(tx, email);
+      holder.result = await work(tx);
       // Simulação: desfaz tudo e só devolve os números.
-      if (!options.confirm) tx.rollback();
+      if (!confirm) tx.rollback();
     });
   } catch (error) {
     if (!(error instanceof TransactionRollbackError) || holder.result === undefined) throw error;
   }
   return holder.result!;
 }
+
+export const backfillBillDueDate = (email: string, options: BackfillOptions) =>
+  runInTransaction(options, (tx) => backfill(tx, email));
+
+export const moveCardPeriods = (email: string, options: PeriodOptions) =>
+  runInTransaction(options, (tx) => movePeriods(tx, email, options.revert ? 'billDue' : 'closing'));
 
 function describeTarget(): string {
   let databaseUrl = '';
@@ -253,13 +402,35 @@ function describeTarget(): string {
 
 const money = (cents: number) => (cents / 100).toFixed(2);
 
-function printResult({ cards, rows, plan, startDay }: BackfillResult): void {
+const rowDescriber = (cards: BackfillSource['cards'], rows: BackfillSourceRow[]) => {
   const cardNames = new Map(cards.map(({ id, name }) => [id, name]));
   const rowsById = new Map(rows.map((row) => [row.id, row]));
-  const describeRow = (id: string) => {
+  return (id: string) => {
     const { accountId, title, type, amount, date } = rowsById.get(id)!;
     return `${id} · ${cardNames.get(accountId)} · ${formatBrazilianDate(date)} · ${title} · ${type} ${money(amount)}`;
   };
+};
+
+function printPeriodResult({ cards, rows, plan }: PeriodMoveResult): void {
+  const describeRow = rowDescriber(cards, rows);
+  console.log('Cartão por período (despesas menos estornos), antes -> depois:');
+  for (const { period, before, after } of summarizePeriods(rows, cards, plan)) {
+    console.log(
+      `  ${formatBrazilianDate(period.startDate)} a ${formatBrazilianDate(period.endDate)} · ${money(before)} -> ${money(after)}`
+    );
+  }
+  console.log(`Linhas que trocam de período: ${plan.moves.length}`);
+  for (const { id, period } of plan.moves) {
+    console.log(`  ${describeRow(id)} -> período de ${formatBrazilianDate(period.startDate)}`);
+  }
+  console.log(`Linhas sem fatura (ficam onde estão): ${plan.skipped.length}`);
+  for (const id of plan.skipped) console.log(`  ${describeRow(id)}`);
+}
+
+function printResult({ cards, rows, plan, startDay }: BackfillResult): void {
+  const cardNames = new Map(cards.map(({ id, name }) => [id, name]));
+  const rowsById = new Map(rows.map((row) => [row.id, row]));
+  const describeRow = rowDescriber(cards, rows);
 
   console.log('Faturas (despesas menos estornos):');
   for (const { accountId, billDueDate, total, count } of summarizeBills(rows, plan.updates)) {
@@ -295,24 +466,33 @@ function printResult({ cards, rows, plan, startDay }: BackfillResult): void {
   }
 }
 
-// Opção digitada errada (ou de outra fase, como --periods e --revert) não pode cair no modo de
-// preencher a fatura.
+// Opção digitada errada não pode cair no modo de preencher a fatura.
 export function parseArgs(args: string[]): ScriptArgs {
   const email = args.find((arg) => !arg.startsWith('--'));
+  const periods = args.includes('--periods');
+  const revert = args.includes('--revert');
   const unknown = args.some((arg) => arg.startsWith('--') && !FLAGS.includes(arg));
-  if (!email || unknown) throw new Error(USAGE);
-  return { email, confirm: args.includes('--confirm') };
+  if (!email || unknown || (revert && !periods)) throw new Error(USAGE);
+  return { email, confirm: args.includes('--confirm'), periods, revert };
 }
 
 async function main() {
-  const { email, confirm } = parseArgs(process.argv.slice(2));
+  const { email, confirm, periods, revert } = parseArgs(process.argv.slice(2));
 
   console.log(`Banco: ${describeTarget()}`);
-  const result = await backfillBillDueDate(email, { confirm });
-  printResult(result);
+  let written = 0;
+  if (periods) {
+    const result = await moveCardPeriods(email, { confirm, revert });
+    printPeriodResult(result);
+    written = result.plan.moves.length;
+  } else {
+    const result = await backfillBillDueDate(email, { confirm });
+    printResult(result);
+    written = result.plan.updates.length;
+  }
   console.log(
     confirm
-      ? `${result.plan.updates.length} linhas gravadas.`
+      ? `${written} linhas gravadas.`
       : 'Nada foi alterado. Rode com --confirm para gravar de fato.'
   );
 }

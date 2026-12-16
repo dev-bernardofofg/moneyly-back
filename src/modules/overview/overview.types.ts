@@ -77,6 +77,14 @@ export interface PeriodIdQuery {
   periodId?: string;
 }
 
+export interface AvailablePeriod {
+  id: string;
+  startDate: Date;
+  endDate: Date;
+  label: string;
+  transactionCount: number;
+}
+
 export interface FinancialDays {
   startDay: number;
   endDay: number;
