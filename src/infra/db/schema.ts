@@ -286,6 +286,9 @@ export const financialPeriods = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     startDate: timestamp('start_date').notNull(),
     endDate: timestamp('end_date').notNull(),
+    // Data prevista de fim: só o período aberto tem. A anterior serve para desfazer o fechamento.
+    expectedEnd: timestamp('expected_end'),
+    previousExpectedEnd: timestamp('previous_expected_end'),
     isActive: boolean('is_active').default(true),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
