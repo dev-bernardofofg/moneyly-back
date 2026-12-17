@@ -12,6 +12,7 @@ import type {
 export interface IFinancialPeriodRepository {
   findOpen(userId: string): Promise<FinancialPeriod | undefined>;
   findTimeline(userId: string, executor?: DbExecutor): Promise<FinancialPeriod[]>;
+  lockTimeline(tx: DbTransaction, userId: string): Promise<void>;
   withTimelineLock<T>(userId: string, work: (tx: DbTransaction) => Promise<T>): Promise<T>;
   insertPeriods(
     tx: DbTransaction,

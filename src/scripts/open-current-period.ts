@@ -1,5 +1,6 @@
 /**
- * Monta a linha do tempo de períodos de UM usuário e abre o período que contém hoje.
+ * Monta a linha do tempo de períodos de UM usuário e abre o período que contém hoje. Se o app já
+ * abriu um, ele continua aberto com a data prevista que tem, e a limpeza roda do mesmo jeito.
  *
  * Uso: pnpm db:open-periods <email> [--confirm]
  * Os períodos encadeados até o aberto passam a ter endDate exclusivo; o aberto ganha a data prevista
@@ -28,6 +29,7 @@ import {
   users,
 } from '@infra/db/schema';
 import { closingDateOf } from '@modules/account/helpers/billing-date';
+import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import {
   DEFAULT_FINANCIAL_DAY_END,
   DEFAULT_FINANCIAL_DAY_START,
@@ -193,39 +195,26 @@ function planFrom(
   };
 }
 
+// Com período aberto, o app já tornou exclusivos os fins dos dias atuais e criou os seguintes ao
+// aberto: esses fins não recebem a regra antiga de novo, ela somaria mais um dia. Antes do aberto, só
+// recebe a regra o fim que não é o início de outro período.
+function readEnd(period: TimelinePeriod, periods: TimelinePeriod[], days: PeriodDays): Date | null {
+  const open = periods.find(({ expectedEnd }) => expectedEnd);
+  if (!open) return exclusiveEndOf(period, days);
+  if (period.startDate >= open.startDate) return period.endDate;
+  const isNextStart = periods.some(
+    (other) => other !== period && other.startDate.getTime() === period.endDate.getTime()
+  );
+  if (isNextStart) return period.endDate;
+  return exclusiveEndOf(period, days);
+}
+
 export function planTimeline(
   periods: TimelinePeriod[],
   activity: TimelineActivity,
   today: Date,
   days: PeriodDays
 ): TimelinePlan {
-  // Já migrado: somar um dia a um fim que já é exclusivo corromperia a linha do tempo.
-  if (periods.some((period) => period.expectedEnd)) {
-    throw new Error('Abortado: o usuário já tem período aberto. Nada foi alterado.');
-  }
-
-  const stored = new Map(periods.map((period) => [period.id, period.endDate.getTime()]));
-  const normalized: TimelinePeriod[] = [];
-  const unreadable: TimelinePeriod[] = [];
-  for (const period of periods) {
-    const endDate = exclusiveEndOf(period, days);
-    if (endDate) normalized.push({ ...period, endDate });
-    else unreadable.push(period);
-  }
-  const hasTransactions = ({ id }: TimelinePeriod) =>
-    Number(activity.transactionPeriodIds.includes(id));
-
-  // Mais de um pode conter hoje: menos conflitos, depois o que tem transação, depois o mais novo.
-  const [best] = normalized
-    .filter((period) => containing([period], today))
-    .map((open) => ({ open, plan: planFrom(open, normalized, unreadable, activity) }))
-    .sort(
-      (a, b) =>
-        a.plan.conflicts.length - b.plan.conflicts.length ||
-        hasTransactions(b.open) - hasTransactions(a.open) ||
-        b.open.startDate.getTime() - a.open.startDate.getTime()
-    );
-
   const nothing: TimelinePlan = {
     openId: null,
     expectedEnd: null,
@@ -235,12 +224,43 @@ export function planTimeline(
     notificationMoves: [],
     fills: [],
   };
+  const opened = periods.filter((period) => period.expectedEnd);
+  if (opened.length > 1) {
+    nothing.conflicts = opened.map(({ id }) => ({ id, reason: 'open' }));
+    return nothing;
+  }
+
+  const stored = new Map(periods.map((period) => [period.id, period.endDate.getTime()]));
+  const normalized: TimelinePeriod[] = [];
+  const unreadable: TimelinePeriod[] = [];
+  for (const period of periods) {
+    const endDate = readEnd(period, periods, days);
+    if (endDate) normalized.push({ ...period, endDate });
+    else unreadable.push(period);
+  }
+  const hasTransactions = ({ id }: TimelinePeriod) =>
+    Number(activity.transactionPeriodIds.includes(id));
+
+  // O app já abriu um: ele fica aberto, com a data prevista que tem. Senão, entre os que contêm
+  // hoje: menos conflitos, depois o que tem transação, depois o mais novo.
+  let candidates = normalized.filter((period) => containing([period], today));
+  if (opened.length === 1) candidates = normalized.filter((period) => period.expectedEnd);
+  const [best] = candidates
+    .map((open) => ({ open, plan: planFrom(open, normalized, unreadable, activity) }))
+    .sort(
+      (a, b) =>
+        a.plan.conflicts.length - b.plan.conflicts.length ||
+        hasTransactions(b.open) - hasTransactions(a.open) ||
+        b.open.startDate.getTime() - a.open.startDate.getTime()
+    );
+
   if (!best) return nothing;
   if (best.plan.conflicts.length > 0) {
     nothing.conflicts = best.plan.conflicts;
     return nothing;
   }
 
+  if (best.open.expectedEnd) best.plan.expectedEnd = best.open.expectedEnd;
   best.plan.endUpdates = best.plan.endUpdates.filter(
     ({ id, endDate }) => stored.get(id) !== endDate.getTime()
   );
@@ -297,6 +317,8 @@ async function loadTimeline(tx: DbTransaction, email: string): Promise<LoadedTim
     .from(users)
     .where(eq(users.email, email));
   if (!user) throw new Error(`Usuário não encontrado: ${email}`);
+  // O app grava a linha do tempo em requisições comuns: as dele esperam o script terminar.
+  await financialPeriodRepository.lockTimeline(tx, user.id);
   const days: PeriodDays = {
     financialDayStart: DEFAULT_FINANCIAL_DAY_START,
     financialDayEnd: DEFAULT_FINANCIAL_DAY_END,
@@ -342,7 +364,8 @@ async function loadTimeline(tx: DbTransaction, email: string): Promise<LoadedTim
 async function applyPlan(
   tx: DbTransaction,
   userId: string,
-  plan: TimelinePlan
+  plan: TimelinePlan,
+  periods: TimelinePeriod[]
 ): Promise<NotificationCounts> {
   const { openId, expectedEnd, deleteIds, endUpdates, notificationMoves, fills } = plan;
   const counts: NotificationCounts = { moved: 0, detached: 0 };
@@ -404,6 +427,9 @@ async function applyPlan(
       );
   }
 
+  // Aberto pelo app: fica como está, a data prevista não muda.
+  if (periods.some(({ id, expectedEnd: stored }) => id === openId && stored)) return counts;
+
   // Trocar os dias desativa períodos: o aberto precisa aparecer na lista.
   await tx
     .update(financialPeriods)
@@ -417,7 +443,7 @@ async function migrate(tx: DbTransaction, email: string): Promise<OpenPeriodsRes
   const plan = planTimeline(periods, activity, parseTransactionDate(), days);
   const before = await loadTotals(tx, userId);
   const notificationsBefore = await countNotifications(tx, userId);
-  const counts = await applyPlan(tx, userId, plan);
+  const counts = await applyPlan(tx, userId, plan, periods);
   const after = await loadTotals(tx, userId);
   if (!sameTotals(before, after)) {
     throw new Error('Abortado: os totais por período mudariam. Nada foi alterado.');

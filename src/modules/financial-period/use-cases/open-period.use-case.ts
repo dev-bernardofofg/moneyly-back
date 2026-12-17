@@ -35,10 +35,13 @@ const openFirst = async (
     if (!generatesPeriod(days, period)) continue;
     const endDate = legacyBoundaryOf(days, period);
     if (!endDate || endDate.getTime() === period.endDate.getTime()) continue;
+    // Esticar o fim por cima do início de outro período (dias antigos) criaria sobreposição.
     const taken = periods.some(
       (other) =>
-        other.startDate.getTime() === period.startDate.getTime() &&
-        other.endDate.getTime() === endDate.getTime()
+        other !== period &&
+        ((other.startDate.getTime() === period.startDate.getTime() &&
+          other.endDate.getTime() === endDate.getTime()) ||
+          (other.startDate >= period.endDate && other.startDate < endDate))
     );
     if (taken) continue;
     await financialPeriodRepository.setRange(tx, userId, {

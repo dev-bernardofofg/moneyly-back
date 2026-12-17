@@ -38,10 +38,15 @@ export const financialPeriodRepository = {
       .orderBy(financialPeriods.startDate);
   },
 
-  // Duas requisições do mesmo usuário (extensão, primeiro acesso, períodos que faltam) se enfileiram.
+  // Quem grava a linha do tempo do usuário (extensão, primeiro acesso, períodos que faltam, script de
+  // migração) se enfileira até o fim da transação.
+  async lockTimeline(tx: DbTransaction, userId: string): Promise<void> {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
+  },
+
   async withTimelineLock<T>(userId: string, work: (tx: DbTransaction) => Promise<T>): Promise<T> {
     return db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
+      await this.lockTimeline(tx, userId);
       return work(tx);
     });
   },

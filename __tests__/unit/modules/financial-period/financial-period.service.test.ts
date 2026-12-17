@@ -199,6 +199,24 @@ describe('ensureCurrentPeriodExists', () => {
     ]);
   });
 
+  it('does not stretch an end over the start of another stored period on first use', async () => {
+    today('2026-12-16');
+    mockDb.days = { financialDayStart: 1, financialDayEnd: 31 };
+    mockDb.periods = [
+      period('nov', '2026-11-01', '2026-11-30'),
+      { ...period('other', '2026-11-30', '2026-12-30'), isActive: false },
+      period('dec', '2026-12-01', '2026-12-31'),
+    ];
+
+    await financialPeriodService.ensureCurrentPeriodExists(USER);
+
+    expect(ranges()).toEqual([
+      ['nov', '2026-11-01', '2026-11-30'],
+      ['other', '2026-11-30', '2026-12-30'],
+      ['dec', '2026-12-01', '2027-01-01'],
+    ]);
+  });
+
   it('creates the first period from the profile days when there is none', async () => {
     today('2026-12-16');
     mockDb.days = { financialDayStart: null, financialDayEnd: null };

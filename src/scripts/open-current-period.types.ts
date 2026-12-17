@@ -22,8 +22,8 @@ export interface TimelineActivity {
 }
 
 // overlap: divide dias com um período da linha do tempo. gap: não encosta nela.
-// boundary: não dá para saber onde o período termina.
-export type ConflictReason = 'overlap' | 'gap' | 'boundary';
+// boundary: não dá para saber onde o período termina. open: mais de um período aberto.
+export type ConflictReason = 'overlap' | 'gap' | 'boundary' | 'open';
 
 export interface TimelineConflict {
   id: string;
