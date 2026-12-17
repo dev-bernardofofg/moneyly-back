@@ -1,4 +1,4 @@
-import type { PeriodRange } from '@modules/financial-period/financial-period.types';
+import type { PeriodDays, PeriodRange } from '@modules/financial-period/financial-period.types';
 
 export type { DbTransaction } from './convert-savings-moves.types';
 
@@ -22,7 +22,8 @@ export interface TimelineActivity {
 }
 
 // overlap: divide dias com um período da linha do tempo. gap: não encosta nela.
-export type ConflictReason = 'overlap' | 'gap';
+// boundary: não dá para saber onde o período termina.
+export type ConflictReason = 'overlap' | 'gap' | 'boundary';
 
 export interface TimelineConflict {
   id: string;
@@ -34,12 +35,24 @@ export interface EndUpdate {
   endDate: Date;
 }
 
+export interface NotificationMove {
+  fromId: string;
+  toId: string | null;
+}
+
+export interface NotificationCounts {
+  moved: number;
+  detached: number;
+}
+
 export interface TimelinePlan {
   openId: string | null;
   expectedEnd: Date | null;
   deleteIds: string[];
   conflicts: TimelineConflict[];
   endUpdates: EndUpdate[];
+  notificationMoves: NotificationMove[];
+  fills: PeriodRange[];
 }
 
 export interface PeriodTotal {
@@ -53,6 +66,7 @@ export interface LoadedTimeline {
   userId: string;
   periods: TimelinePeriod[];
   activity: TimelineActivity;
+  days: PeriodDays;
 }
 
 export interface OpenPeriodsResult {
@@ -61,4 +75,9 @@ export interface OpenPeriodsResult {
   plan: TimelinePlan;
   before: PeriodTotal[];
   after: PeriodTotal[];
+  notifications: NotificationCounts;
+}
+
+export interface ResultHolder {
+  result?: OpenPeriodsResult;
 }

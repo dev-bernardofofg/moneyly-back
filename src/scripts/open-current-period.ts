@@ -3,8 +3,9 @@
  *
  * Uso: pnpm db:open-periods <email> [--confirm]
  * Os períodos encadeados até o aberto passam a ter endDate exclusivo; o aberto ganha a data prevista
- * (expected_end). Período fora da cadeia sem transação e sem fatura informada é apagado; com
- * movimento é conflito, e nada é gravado. O periodId dos lançamentos não muda.
+ * (expected_end). Período fora da cadeia sem transação e sem fatura informada é apagado, e as
+ * notificações dele mudam de período; com movimento é conflito, e nada é gravado. Buraco que sobrar
+ * na linha é preenchido com períodos vazios. O periodId dos lançamentos não muda.
  * Sem --confirm a gravação roda e é desfeita: só mostra o resultado. Faça backup antes de confirmar.
  *
  * Só confirme com a versão do app que lê o endDate exclusivo publicada: a anterior não reconhece o
@@ -19,16 +20,31 @@ import {
   spParts,
 } from '@core/helpers/dates';
 import { db, disconnectDB } from '@infra/db';
-import { accounts, cardOpenBills, financialPeriods, transactions, users } from '@infra/db/schema';
+import {
+  accounts,
+  cardOpenBills,
+  financialPeriods,
+  notifications,
+  transactions,
+  users,
+} from '@infra/db/schema';
 import { closingDateOf } from '@modules/account/helpers/billing-date';
-import type { PeriodRange } from '@modules/financial-period/financial-period.types';
-import { containing, lastDayOf } from '@modules/financial-period/helpers/timeline';
+import {
+  DEFAULT_FINANCIAL_DAY_END,
+  DEFAULT_FINANCIAL_DAY_START,
+} from '@modules/financial-period/financial-period.constants';
+import type { PeriodDays, PeriodRange } from '@modules/financial-period/financial-period.types';
+import { getCurrentFinancialPeriod } from '@modules/financial-period/helpers/financial-period';
+import { containing, lastDayOf, missingPeriods } from '@modules/financial-period/helpers/timeline';
 import type {
   DbTransaction,
   LoadedTimeline,
+  NotificationCounts,
+  NotificationMove,
   OpenPeriodsOptions,
   OpenPeriodsResult,
   PeriodTotal,
+  ResultHolder,
   ScriptArgs,
   TimelineActivity,
   TimelineConflict,
@@ -37,16 +53,62 @@ import type {
 } from './open-current-period.types';
 
 const USAGE = 'Uso: pnpm db:open-periods <email> [--confirm]';
+const LONGEST_MONTH = 31;
+// Com dias como 1 e 30, datas depois do fim ainda são gravadas no período até o próximo início.
+const MAX_SCAN_DAYS = 62;
 
-/** Primeiro dia fora do período. O gravado é o último dia dele, salvo quando já é o seguinte. */
-export function exclusiveEndOf({ startDate, endDate }: PeriodRange): Date {
-  const start = spParts(startDate);
-  const end = spParts(endDate);
-  if (start.day === end.day) return endDate;
-  // 31 a 31 (ou 30 a 30): o mês curto corta um dos lados, e o limite continua sendo o seguinte.
-  if (start.day > end.day && end.day === lastDayOfMonth(end.year, end.month)) return endDate;
-  if (start.day < end.day && start.day === lastDayOfMonth(start.year, start.month)) return endDate;
-  return spMidnightPlusDays(end.year, end.month, end.day, 1);
+const ruleOf = ({ financialDayStart, financialDayEnd }: PeriodDays, date: Date) =>
+  getCurrentFinancialPeriod(financialDayStart, financialDayEnd, date);
+
+// A regra antiga de gravação, com esses dias, produz exatamente este período.
+function generates(days: PeriodDays, { startDate, endDate }: PeriodRange): boolean {
+  const { year, month, day } = spParts(startDate);
+  const rule = ruleOf(days, spMidnightPlusDays(year, month, day, 1));
+  return (
+    rule.startDate.getTime() === startDate.getTime() && rule.endDate.getTime() === endDate.getTime()
+  );
+}
+
+// Primeiro dia, do fim gravado em diante, que a regra antiga já gravava em outro período.
+function boundaryUnder(days: PeriodDays, { startDate, endDate }: PeriodRange): Date | null {
+  // 29 a 30 em fevereiro grava início e fim em 28, dia que é do período anterior.
+  let from = endDate;
+  if (endDate <= startDate) {
+    const start = spParts(startDate);
+    from = spMidnightPlusDays(start.year, start.month, start.day, 1);
+  }
+  const { year, month, day } = spParts(from);
+  for (let offset = 0; offset <= MAX_SCAN_DAYS; offset++) {
+    const date = spMidnightPlusDays(year, month, day, offset);
+    if (ruleOf(days, date).startDate.getTime() !== startDate.getTime()) return date;
+  }
+  return null;
+}
+
+// Último dia de um mês curto pode ser um dia maior cortado.
+function dayOptions(date: Date): number[] {
+  const { year, month, day } = spParts(date);
+  if (day !== lastDayOfMonth(year, month)) return [day];
+  return Array.from({ length: LONGEST_MONTH - day + 1 }, (_, index) => day + index);
+}
+
+/** Primeiro dia fora do período, pela regra que o gravou. Nulo quando não dá para saber. */
+export function exclusiveEndOf(period: PeriodRange, userDays: PeriodDays): Date | null {
+  if (generates(userDays, period)) return boundaryUnder(userDays, period);
+  // Gravado com outros dias: só vale o limite em que todos os dias que o geram concordam.
+  const boundaries = new Map<number, Date>();
+  for (const financialDayStart of dayOptions(period.startDate)) {
+    for (const financialDayEnd of dayOptions(period.endDate)) {
+      const days: PeriodDays = { financialDayStart, financialDayEnd };
+      if (!generates(days, period)) continue;
+      const boundary = boundaryUnder(days, period);
+      if (!boundary) return null;
+      boundaries.set(boundary.getTime(), boundary);
+    }
+  }
+  const [only, other] = [...boundaries.values()];
+  if (!only || other) return null;
+  return only;
 }
 
 const overlaps = (a: PeriodRange, b: PeriodRange) =>
@@ -71,9 +133,23 @@ function longestChain(
   return best;
 }
 
+// Períodos vazios, de mês em mês, entre o fim de um mantido e o início do seguinte.
+function fillHoles(sorted: TimelinePeriod[]): PeriodRange[] {
+  return sorted.flatMap((period, index) => {
+    const next = sorted[index + 1];
+    if (!next || period.endDate >= next.startDate) return [];
+    return missingPeriods([period], lastDayOf(next.startDate)).map(({ startDate, endDate }) => {
+      const fill: PeriodRange = { startDate, endDate };
+      if (endDate > next.startDate) fill.endDate = next.startDate;
+      return fill;
+    });
+  });
+}
+
 function planFrom(
   open: TimelinePeriod,
   periods: TimelinePeriod[],
+  unreadable: TimelinePeriod[],
   activity: TimelineActivity
 ): TimelinePlan {
   const withTransactions = new Set(activity.transactionPeriodIds);
@@ -106,33 +182,50 @@ function planFrom(
 
   // A fatura informada que já cabe num período mantido não segura outro por cima dele.
   const looseBills = activity.billDates.filter((date) => !containing(kept, date));
-  const deleteIds: string[] = [];
+  const removed: TimelinePeriod[] = [];
   const conflicts: TimelineConflict[] = [];
   for (const period of periods) {
     if (kept.includes(period)) continue;
     const busy =
       withTransactions.has(period.id) || looseBills.some((date) => containing([period], date));
-    if (!busy) deleteIds.push(period.id);
+    if (!busy) removed.push(period);
     else if (kept.some((other) => overlaps(other, period)))
       conflicts.push({ id: period.id, reason: 'overlap' });
     else conflicts.push({ id: period.id, reason: 'gap' });
   }
+  // Sem limite conhecido o período não entra na linha: vale o intervalo gravado, com as duas pontas.
+  for (const period of unreadable) {
+    const busy =
+      withTransactions.has(period.id) ||
+      looseBills.some((date) => period.startDate <= date && date <= period.endDate);
+    if (busy) conflicts.push({ id: period.id, reason: 'boundary' });
+    else removed.push(period);
+  }
+
+  const notificationMoves: NotificationMove[] = removed.map(({ id, startDate }) => {
+    const move: NotificationMove = { fromId: id, toId: null };
+    const target = kept.find((other) => containing([other], startDate));
+    if (target) move.toId = target.id;
+    return move;
+  });
+  const sorted = kept.sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
 
   return {
     openId: open.id,
     expectedEnd: open.endDate,
-    deleteIds,
+    deleteIds: removed.map(({ id }) => id),
     conflicts,
-    endUpdates: kept
-      .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())
-      .map(({ id, endDate }) => ({ id, endDate })),
+    endUpdates: sorted.map(({ id, endDate }) => ({ id, endDate })),
+    notificationMoves,
+    fills: fillHoles(sorted),
   };
 }
 
 export function planTimeline(
   periods: TimelinePeriod[],
   activity: TimelineActivity,
-  today: Date
+  today: Date,
+  days: PeriodDays
 ): TimelinePlan {
   // Já migrado: somar um dia a um fim que já é exclusivo corromperia a linha do tempo.
   if (periods.some((period) => period.expectedEnd)) {
@@ -140,17 +233,20 @@ export function planTimeline(
   }
 
   const stored = new Map(periods.map((period) => [period.id, period.endDate.getTime()]));
-  const normalized: TimelinePeriod[] = periods.map((period) => ({
-    ...period,
-    endDate: exclusiveEndOf(period),
-  }));
+  const normalized: TimelinePeriod[] = [];
+  const unreadable: TimelinePeriod[] = [];
+  for (const period of periods) {
+    const endDate = exclusiveEndOf(period, days);
+    if (endDate) normalized.push({ ...period, endDate });
+    else unreadable.push(period);
+  }
   const hasTransactions = ({ id }: TimelinePeriod) =>
     Number(activity.transactionPeriodIds.includes(id));
 
   // Mais de um pode conter hoje: menos conflitos, depois o que tem transação, depois o mais novo.
   const [best] = normalized
     .filter((period) => containing([period], today))
-    .map((open) => ({ open, plan: planFrom(open, normalized, activity) }))
+    .map((open) => ({ open, plan: planFrom(open, normalized, unreadable, activity) }))
     .sort(
       (a, b) =>
         a.plan.conflicts.length - b.plan.conflicts.length ||
@@ -164,6 +260,8 @@ export function planTimeline(
     deleteIds: [],
     conflicts: [],
     endUpdates: [],
+    notificationMoves: [],
+    fills: [],
   };
   if (!best) return nothing;
   if (best.plan.conflicts.length > 0) {
@@ -208,9 +306,31 @@ const loadTotals = (tx: DbTransaction, userId: string): Promise<PeriodTotal[]> =
     .where(eq(transactions.userId, userId))
     .groupBy(transactions.periodId);
 
+async function countNotifications(tx: DbTransaction, userId: string): Promise<number> {
+  const [row] = await tx
+    .select({ total: sql<number>`count(*)::int` })
+    .from(notifications)
+    .where(eq(notifications.userId, userId));
+  if (!row) return 0;
+  return row.total;
+}
+
 async function loadTimeline(tx: DbTransaction, email: string): Promise<LoadedTimeline> {
-  const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
+  const [user] = await tx
+    .select({
+      id: users.id,
+      financialDayStart: users.financialDayStart,
+      financialDayEnd: users.financialDayEnd,
+    })
+    .from(users)
+    .where(eq(users.email, email));
   if (!user) throw new Error(`Usuário não encontrado: ${email}`);
+  const days: PeriodDays = {
+    financialDayStart: DEFAULT_FINANCIAL_DAY_START,
+    financialDayEnd: DEFAULT_FINANCIAL_DAY_END,
+  };
+  if (user.financialDayStart != null) days.financialDayStart = user.financialDayStart;
+  if (user.financialDayEnd != null) days.financialDayEnd = user.financialDayEnd;
 
   const periods = await loadPeriods(tx, user.id);
   const used = await tx
@@ -236,6 +356,7 @@ async function loadTimeline(tx: DbTransaction, email: string): Promise<LoadedTim
   return {
     userId: user.id,
     periods,
+    days,
     activity: {
       transactionPeriodIds: used.flatMap(({ periodId }) => (periodId ? [periodId] : [])),
       billDates: bills.map(({ dueDate, closingDay, dueDay }) => {
@@ -246,9 +367,25 @@ async function loadTimeline(tx: DbTransaction, email: string): Promise<LoadedTim
   };
 }
 
-async function applyPlan(tx: DbTransaction, userId: string, plan: TimelinePlan): Promise<void> {
-  const { openId, expectedEnd, deleteIds, endUpdates } = plan;
-  if (!openId || !expectedEnd) return;
+async function applyPlan(
+  tx: DbTransaction,
+  userId: string,
+  plan: TimelinePlan
+): Promise<NotificationCounts> {
+  const { openId, expectedEnd, deleteIds, endUpdates, notificationMoves, fills } = plan;
+  const counts: NotificationCounts = { moved: 0, detached: 0 };
+  if (!openId || !expectedEnd) return counts;
+
+  // Antes de apagar: a notificação cairia em cascata junto com o período.
+  for (const { fromId, toId } of notificationMoves) {
+    const rows = await tx
+      .update(notifications)
+      .set({ periodId: toId })
+      .where(eq(notifications.periodId, fromId))
+      .returning({ id: notifications.id });
+    if (toId) counts.moved += rows.length;
+    else counts.detached += rows.length;
+  }
 
   // Apagar antes: o fim somado de um dia pode coincidir com o de um período que sai.
   if (deleteIds.length > 0) {
@@ -264,12 +401,18 @@ async function applyPlan(tx: DbTransaction, userId: string, plan: TimelinePlan):
               .select({ id: transactions.id })
               .from(transactions)
               .where(eq(transactions.periodId, financialPeriods.id))
+          ),
+          notExists(
+            tx
+              .select({ id: notifications.id })
+              .from(notifications)
+              .where(eq(notifications.periodId, financialPeriods.id))
           )
         )
       )
       .returning({ id: financialPeriods.id });
     if (deleted.length !== deleteIds.length) {
-      throw new Error('Abortado: um período a apagar recebeu lançamento. Rode de novo.');
+      throw new Error('Abortado: um período a apagar ainda está em uso. Rode de novo.');
     }
   }
 
@@ -280,31 +423,46 @@ async function applyPlan(tx: DbTransaction, userId: string, plan: TimelinePlan):
       .where(and(eq(financialPeriods.userId, userId), eq(financialPeriods.id, id)));
   }
 
+  // Depois de apagar e de ajustar os fins: o intervalo novo pode repetir o de um que saiu.
+  if (fills.length > 0) {
+    await tx
+      .insert(financialPeriods)
+      .values(
+        fills.map(({ startDate, endDate }) => ({ userId, startDate, endDate, isActive: true }))
+      );
+  }
+
   // Trocar os dias desativa períodos: o aberto precisa aparecer na lista.
   await tx
     .update(financialPeriods)
     .set({ expectedEnd, isActive: true, updatedAt: sql`now()` })
     .where(and(eq(financialPeriods.userId, userId), eq(financialPeriods.id, openId)));
+  return counts;
 }
 
 async function migrate(tx: DbTransaction, email: string): Promise<OpenPeriodsResult> {
-  const { userId, periods, activity } = await loadTimeline(tx, email);
-  const plan = planTimeline(periods, activity, parseTransactionDate());
+  const { userId, periods, activity, days } = await loadTimeline(tx, email);
+  const plan = planTimeline(periods, activity, parseTransactionDate(), days);
   const before = await loadTotals(tx, userId);
-  await applyPlan(tx, userId, plan);
+  const notificationsBefore = await countNotifications(tx, userId);
+  const counts = await applyPlan(tx, userId, plan);
   const after = await loadTotals(tx, userId);
   if (!sameTotals(before, after)) {
     throw new Error('Abortado: os totais por período mudariam. Nada foi alterado.');
   }
+  const notificationsAfter = await countNotifications(tx, userId);
+  if (notificationsAfter !== notificationsBefore) {
+    throw new Error('Abortado: notificações seriam apagadas. Nada foi alterado.');
+  }
   const periodsAfter = await loadPeriods(tx, userId);
-  return { periods, periodsAfter, plan, before, after };
+  return { periods, periodsAfter, plan, before, after, notifications: counts };
 }
 
 export async function openCurrentPeriod(
   email: string,
   { confirm }: OpenPeriodsOptions
 ): Promise<OpenPeriodsResult> {
-  const holder: { result?: OpenPeriodsResult } = {};
+  const holder: ResultHolder = {};
   try {
     await db.transaction(async (tx) => {
       holder.result = await migrate(tx, email);
@@ -351,7 +509,8 @@ function printTotals(periods: TimelinePeriod[], totals: PeriodTotal[]): void {
   if (loose) console.log(`  sem período · ${loose.count} lançamentos`);
 }
 
-function printResult({ periods, periodsAfter, plan, before, after }: OpenPeriodsResult): void {
+function printResult(result: OpenPeriodsResult): void {
+  const { periods, periodsAfter, plan, before, after } = result;
   const byId = new Map(periods.map((period) => [period.id, period]));
   const describe = (id: string) => `${rangeOf(byId.get(id)!)} (${id})`;
 
@@ -363,6 +522,14 @@ function printResult({ periods, periodsAfter, plan, before, after }: OpenPeriods
   for (const { id, reason } of plan.conflicts) console.log(`  ${reason} · ${describe(id)}`);
   if (!plan.openId) return;
 
+  const { moved, detached } = result.notifications;
+  console.log(
+    `Notificações dos apagados: ${moved} mudam de período, ${detached} ficam sem período`
+  );
+  console.log(`Períodos vazios criados em buracos: ${plan.fills.length}`);
+  for (const { startDate, endDate } of plan.fills) {
+    console.log(`  ${rangeOf({ startDate, endDate: lastDayOf(endDate) })}`);
+  }
   console.log(`Fins que passam a ser exclusivos: ${plan.endUpdates.length}`);
   console.log('Total por período, depois (datas como o app exibe):');
   const shown = periodsAfter.map((period) => ({ ...period, endDate: lastDayOf(period.endDate) }));

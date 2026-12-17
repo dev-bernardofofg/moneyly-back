@@ -1,8 +1,15 @@
-import { spMidnight } from '../../../src/core/helpers/dates';
+import {
+  spMidnight,
+  spMidnightOf,
+  spMidnightPlusDays,
+  spParts,
+} from '../../../src/core/helpers/dates';
+import { getCurrentFinancialPeriod } from '../../../src/modules/financial-period/helpers/financial-period';
+import { containing } from '../../../src/modules/financial-period/helpers/timeline';
 import {
   exclusiveEndOf,
   parseArgs,
-  planTimeline,
+  planTimeline as planWithDays,
   sameTotals,
 } from '../../../src/scripts/open-current-period';
 import type {
@@ -26,7 +33,26 @@ const activity = (transactionPeriodIds: string[] = [], bills: string[] = []): Ti
 
 const today = spMidnight('2026-12-16');
 
-const emptyWrites = { openId: null, expectedEnd: null, deleteIds: [], endUpdates: [] };
+const daysOf = (financialDayStart: number, financialDayEnd: number) => ({
+  financialDayStart,
+  financialDayEnd,
+});
+
+const planTimeline = (
+  periods: TimelinePeriod[],
+  done: TimelineActivity,
+  at: Date,
+  days = daysOf(1, 31)
+) => planWithDays(periods, done, at, days);
+
+const emptyWrites = {
+  openId: null,
+  expectedEnd: null,
+  deleteIds: [],
+  endUpdates: [],
+  notificationMoves: [],
+  fills: [],
+};
 
 // Configuração padrão (dias 1 a 31): o fim gravado é o último dia do período.
 const monthly = [
@@ -36,16 +62,128 @@ const monthly = [
 ];
 
 describe('exclusiveEndOf', () => {
+  const endOf = (start: string, end: string, days: ReturnType<typeof daysOf>) =>
+    exclusiveEndOf(period('p', start, end), days);
+
   it.each([
-    ['1 a 31', '2026-12-01', '2026-12-31', '2027-01-01'],
-    ['1 a 31 em fevereiro', '2026-02-01', '2026-02-28', '2026-03-01'],
-    ['25 a 24', '2026-11-25', '2026-12-24', '2026-12-25'],
-    ['5 a 5', '2026-12-05', '2027-01-05', '2027-01-05'],
-    ['31 a 31 terminando no mês curto', '2026-01-31', '2026-02-28', '2026-02-28'],
-    ['31 a 31 começando no mês curto', '2026-02-28', '2026-03-31', '2026-03-31'],
-    ['30 a 30 começando no mês curto', '2026-02-28', '2026-03-30', '2026-03-30'],
-  ])('%s', (_, start, end, expected) => {
-    expect(exclusiveEndOf(period('p', start, end))).toEqual(spMidnight(expected));
+    [1, 31, '2026-12-01', '2026-12-31', '2027-01-01'],
+    [1, 31, '2026-02-01', '2026-02-28', '2026-03-01'],
+    [5, 5, '2026-12-05', '2027-01-05', '2027-01-05'],
+    [25, 24, '2026-11-25', '2026-12-24', '2026-12-25'],
+    [5, 25, '2026-01-05', '2026-01-25', '2026-02-05'],
+    [30, 29, '2026-01-30', '2026-02-28', '2026-03-01'],
+    [30, 29, '2026-02-28', '2026-03-29', '2026-03-30'],
+    [31, 30, '2026-04-30', '2026-05-30', '2026-05-31'],
+    [31, 31, '2026-01-31', '2026-02-28', '2026-03-01'],
+    [31, 31, '2026-02-28', '2026-03-31', '2026-03-31'],
+    [30, 30, '2026-01-30', '2026-02-28', '2026-03-01'],
+  ])('dias %i a %i: [%s, %s] termina em %s', (first, last, start, end, expected) => {
+    expect(endOf(start, end, daysOf(first, last))).toEqual(spMidnight(expected));
+  });
+
+  it.each([
+    ['2026-11-01', '2026-11-30', '2026-12-01'],
+    ['2026-02-01', '2026-02-28', '2026-03-01'],
+    ['2026-12-05', '2027-01-05', '2027-01-05'],
+  ])('gravado com outros dias, [%s, %s] ainda termina em %s', (start, end, expected) => {
+    expect(endOf(start, end, daysOf(10, 10))).toEqual(spMidnight(expected));
+  });
+
+  it.each([
+    ['2026-04-30', '2026-05-30'],
+    ['2026-02-28', '2026-03-29'],
+  ])('gravado com outros dias e ambíguo, [%s, %s] não tem limite', (start, end) => {
+    expect(endOf(start, end, daysOf(1, 31))).toBeNull();
+  });
+});
+
+describe('planTimeline contra a regra de gravação', () => {
+  const DAYS = [1, 5, 15, 25, 28, 29, 30, 31];
+  const pairs = DAYS.flatMap((first) => DAYS.map((last) => [first, last] as const));
+
+  // Cada lançamento tem de ficar no período cujo intervalo contém a data dele.
+  it.each(pairs)('dias %i a %i', (first, last) => {
+    const rule = (date: Date) => getCurrentFinancialPeriod(first, last, date);
+    const periods: TimelinePeriod[] = Array.from({ length: 13 }, (_, month) => ({
+      id: `m${month}`,
+      ...rule(spMidnightOf(2026, month, 15)),
+      expectedEnd: null,
+    }));
+    const done = activity(periods.map(({ id }) => id));
+
+    const plan = planTimeline(periods, done, spMidnight('2026-06-15'), daysOf(first, last));
+
+    // Início 29 ou mais: o período que começa no dia cortado de fevereiro não tem esse dia.
+    expect(plan.conflicts.length > 0).toBe(first >= 29);
+    if (plan.conflicts.length > 0) return;
+    const ends = new Map(plan.endUpdates.map(({ id, endDate }) => [id, endDate]));
+    const line = periods.map((stored) => {
+      const endDate = ends.get(stored.id);
+      if (!endDate) return stored;
+      return { ...stored, endDate };
+    });
+    const mismatches: Date[] = [];
+    const from = spParts(line[0]!.startDate);
+    for (let offset = 0; ; offset++) {
+      const date = spMidnightPlusDays(from.year, from.month, from.day, offset);
+      if (date >= line[line.length - 1]!.endDate) break;
+      const found = containing(line, date);
+      if (found?.startDate.getTime() !== rule(date).startDate.getTime()) mismatches.push(date);
+    }
+    expect(mismatches).toEqual([]);
+  });
+});
+
+describe('exclusiveEndOf contra a regra de gravação', () => {
+  const DAYS = [1, 5, 15, 25, 28, 29, 30, 31];
+  const pairs = DAYS.flatMap((first) => DAYS.map((last) => [first, last] as const));
+  const WRONG_DAYS = [daysOf(10, 10), daysOf(1, 31)];
+  const nextDay = (date: Date) => {
+    const { year, month, day } = spParts(date);
+    return spMidnightPlusDays(year, month, day, 1);
+  };
+
+  const storedBy = (first: number, last: number) =>
+    Array.from({ length: 13 }, (_, month) =>
+      getCurrentFinancialPeriod(first, last, spMidnightOf(2026, month, 15))
+    );
+
+  // Vale também para o início 29 ou mais, que a linha do tempo só reporta como conflito.
+  it.each(pairs)('dias %i a %i: cada data fica antes do fim do período dela', (first, last) => {
+    const rule = (date: Date) => getCurrentFinancialPeriod(first, last, date);
+    const ends = new Map(
+      storedBy(first, last).map((stored) => [
+        stored.startDate.getTime(),
+        exclusiveEndOf(stored, daysOf(first, last)),
+      ])
+    );
+    const wrong: Date[] = [];
+    let checked = 0;
+    for (let offset = 0; offset < 365; offset++) {
+      const date = spMidnightPlusDays(2026, 0, 1, offset);
+      const start = rule(date).startDate.getTime();
+      const end = ends.get(start);
+      if (end === undefined) continue;
+      checked++;
+      const tomorrow = nextDay(date);
+      const changes = rule(tomorrow).startDate.getTime() !== start;
+      if (!end || date >= end || (changes && end.getTime() !== tomorrow.getTime()))
+        wrong.push(date);
+    }
+    expect(wrong).toEqual([]);
+    expect(checked).toBeGreaterThan(300);
+  });
+
+  it.each(pairs)('dias %i a %i: com outros dias, acerta ou não responde', (first, last) => {
+    const guesses = storedBy(first, last).flatMap((stored) => {
+      const right = exclusiveEndOf(stored, daysOf(first, last))!.getTime();
+      return WRONG_DAYS.flatMap((days) => {
+        const found = exclusiveEndOf(stored, days);
+        if (!found || found.getTime() === right) return [];
+        return [{ start: stored.startDate, found }];
+      });
+    });
+    expect(guesses).toEqual([]);
   });
 });
 
@@ -61,6 +199,8 @@ describe('planTimeline', () => {
         { id: 'nov', endDate: spMidnight('2026-12-01') },
         { id: 'dec', endDate: spMidnight('2027-01-01') },
       ],
+      notificationMoves: [],
+      fills: [],
     });
   });
 
@@ -76,6 +216,8 @@ describe('planTimeline', () => {
       deleteIds: [],
       conflicts: [],
       endUpdates: [],
+      notificationMoves: [],
+      fills: [],
     });
   });
 
@@ -227,11 +369,11 @@ describe('planTimeline', () => {
   });
 
   describe('com dois períodos terminando no início do aberto', () => {
-    // Ciclos de dias 1 a 31 e 5 a 31: os dois acabam em 30/11, com o fim exclusivo em 01/12.
+    // Ciclo trocado de 1 a 31 para 1 a 1: o mesmo mês gravado duas vezes.
     const forked = [
       period('dec', '2026-12-01', '2026-12-31'),
       period('nov', '2026-11-01', '2026-11-30'),
-      period('other', '2026-11-05', '2026-11-30'),
+      period('other', '2026-11-01', '2026-12-01'),
     ];
 
     it('mantém o que tem transação e apaga o vazio', () => {
@@ -247,12 +389,110 @@ describe('planTimeline', () => {
     });
 
     it('com o mesmo movimento, mantém a cadeia mais longa', () => {
-      const periods = [...forked, period('oct', '2026-10-05', '2026-11-05')];
+      const periods = [
+        period('mar', '2026-03-01', '2026-03-31'),
+        period('short', '2026-02-01', '2026-02-28'),
+        period('clamped', '2026-01-31', '2026-02-28'),
+        period('jan', '2025-12-31', '2026-01-31'),
+      ];
 
-      const plan = planTimeline(periods, activity(), today);
+      const plan = planTimeline(periods, activity(), spMidnight('2026-03-16'));
 
-      expect(plan.deleteIds).toEqual(['nov']);
+      expect(plan.deleteIds).toEqual(['short']);
     });
+  });
+
+  it.each([
+    ['2026-12-05', 'dec'],
+    ['2027-01-05', 'jan'],
+  ])('em ciclo 5 a 5, o dia %s é do período que começa nele', (day, openId) => {
+    const periods = [
+      period('nov', '2026-11-05', '2026-12-05'),
+      period('dec', '2026-12-05', '2027-01-05'),
+      period('jan', '2027-01-05', '2027-02-05'),
+    ];
+
+    expect(planTimeline(periods, activity(), spMidnight(day), daysOf(5, 5)).openId).toBe(openId);
+  });
+
+  it('lista o sobreposto com fatura informada fora de todo período mantido', () => {
+    const periods = [...monthly, period('old', '2026-09-10', '2026-10-09')];
+
+    expect(planTimeline(periods, activity(['oct'], ['2026-09-15']), today).conflicts).toEqual([
+      { id: 'old', reason: 'overlap' },
+    ]);
+  });
+
+  it('move as notificações do apagado para o mantido que contém o início dele', () => {
+    const periods = [...monthly, period('old', '2026-11-10', '2026-12-09')];
+
+    expect(planTimeline(periods, activity(), today).notificationMoves).toEqual([
+      { fromId: 'old', toId: 'nov' },
+    ]);
+  });
+
+  it('deixa sem período as notificações do apagado fora da linha', () => {
+    const periods = [period('aug', '2026-08-01', '2026-08-31'), ...monthly];
+
+    expect(planTimeline(periods, activity(['oct']), today).notificationMoves).toEqual([
+      { fromId: 'aug', toId: null },
+    ]);
+  });
+
+  describe('buracos', () => {
+    const range = (start: string, end: string) => ({
+      startDate: spMidnight(start),
+      endDate: spMidnight(end),
+    });
+    const fillsBefore = (start: string, end: string) =>
+      planTimeline([...monthly, period('next', start, end)], activity(['next']), today).fills;
+
+    it('preenche com períodos mensais', () => {
+      expect(fillsBefore('2027-03-01', '2027-03-31')).toEqual([
+        range('2027-01-01', '2027-02-01'),
+        range('2027-02-01', '2027-03-01'),
+      ]);
+    });
+
+    it('corta o último no início do seguinte', () => {
+      expect(fillsBefore('2027-02-10', '2027-03-09')).toEqual([
+        range('2027-01-01', '2027-02-01'),
+        range('2027-02-01', '2027-02-10'),
+      ]);
+    });
+
+    it('cobre um buraco de um dia', () => {
+      expect(fillsBefore('2027-01-02', '2027-02-01')).toEqual([range('2027-01-01', '2027-01-02')]);
+    });
+
+    it('não cria nada sem buraco', () => {
+      expect(fillsBefore('2027-01-01', '2027-01-31')).toEqual([]);
+    });
+  });
+
+  it('lista o período com movimento e limite ambíguo, e apaga o vazio', () => {
+    const periods = [period('amb', '2026-04-30', '2026-05-30'), ...monthly];
+
+    expect(planTimeline(periods, activity(['amb']), today).conflicts).toEqual([
+      { id: 'amb', reason: 'boundary' },
+    ]);
+    expect(planTimeline(periods, activity(), today).deleteIds).toEqual(['amb']);
+  });
+
+  it('em ciclo 31 a 31, o período que começa no dia cortado conflita com o anterior', () => {
+    const periods = [
+      period('jan', '2026-01-31', '2026-02-28'),
+      period('feb', '2026-02-28', '2026-03-31'),
+    ];
+
+    const plan = planTimeline(
+      periods,
+      activity(['jan', 'feb']),
+      spMidnight('2026-03-16'),
+      daysOf(31, 31)
+    );
+
+    expect(plan.conflicts).toEqual([{ id: 'jan', reason: 'overlap' }]);
   });
 
   it('sem período contendo hoje, não abre nem apaga', () => {
