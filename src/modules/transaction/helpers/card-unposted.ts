@@ -1,7 +1,8 @@
 import { sumAmounts } from '@core/helpers/amount';
 import type { Account } from '@infra/db/schema.types';
 import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
-import { duesClosingIn } from '@modules/account/helpers/billing-date';
+import { closingDateOf, duesClosingIn } from '@modules/account/helpers/billing-date';
+import { pickContaining } from '@modules/financial-period/helpers/timeline';
 import { CARD_UNPOSTED_CATEGORY } from '../transaction.constants';
 import type {
   CardBillClosing,
@@ -13,7 +14,8 @@ import type {
 
 /**
  * Faturas de cada cartão que fecham em cada período: zero, uma ou várias. Períodos gravados que se
- * sobrepõem (antes da migração) casam com a mesma fatura: ela conta só no primeiro.
+ * sobrepõem (antes da migração) casam com a mesma fatura: ela conta no que a escrita usaria para o
+ * fechamento dela, onde estão as compras lançadas.
  */
 export const billsClosingIn = (
   cards: Pick<Account, 'id' | 'closingDay' | 'dueDay'>[],
@@ -24,7 +26,9 @@ export const billsClosingIn = (
     for (const period of periods) {
       for (const due of duesClosingIn(card, period)) {
         const key = `${card.id}:${due.getTime()}`;
-        if (!bills.has(key)) bills.set(key, { periodId: period.id, accountId: card.id, due });
+        if (bills.has(key)) continue;
+        const owner = pickContaining(periods, closingDateOf(due, card.closingDay!, card.dueDay!))!;
+        bills.set(key, { periodId: owner.id, accountId: card.id, due });
       }
     }
   }

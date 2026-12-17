@@ -26,6 +26,10 @@ export interface PeriodWindow extends PeriodRange {
   id: string;
 }
 
+// Período que concorre com outros sobrepostos: sem estado conhecido, perde para o aberto e o ativo.
+export type PeriodChoice = PeriodRange &
+  Partial<Pick<StoredFinancialPeriod, 'expectedEnd' | 'isActive'>>;
+
 export interface ExtensionPlan {
   open: PeriodWindow;
   // Futuros inteiros dentro do novo fim: as linhas vão para o aberto e eles saem.

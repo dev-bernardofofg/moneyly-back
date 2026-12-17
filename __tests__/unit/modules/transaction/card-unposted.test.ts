@@ -167,14 +167,27 @@ describe('cardUnpostedByPeriod', () => {
     expect(await cardUnposted('u', short)).toEqual([]);
   });
 
-  it('counts a bill once when two stored periods overlap', async () => {
+  it('gives a bill shared by overlapping periods to the one the writes use', async () => {
     mockInformed([{ accountId: 'a', dueDate: due, amount: 1000 }]);
-    const stale = { ...december, id: 'stale', endDate: spMidnight('2026-12-31') };
+    const stale = { ...december, id: 'stale', endDate: spMidnight('2026-12-31'), isActive: false };
+    const active = { ...december, isActive: true };
 
-    const byPeriod = await cardUnpostedByPeriod('u', [december, stale]);
+    const byPeriod = await cardUnpostedByPeriod('u', [stale, active]);
 
-    expect(byPeriod.get('dec')).toHaveLength(1);
     expect(byPeriod.get('stale')).toEqual([]);
+    expect(byPeriod.get('dec')).toHaveLength(1);
+  });
+
+  it('prefers the open period, then the latest start, among overlapping periods', async () => {
+    mockInformed([{ accountId: 'a', dueDate: due, amount: 1000 }]);
+    const later = { ...december, id: 'later', startDate: spMidnight('2026-12-10'), isActive: true };
+    const open = { ...december, id: 'open', isActive: true, expectedEnd: december.endDate };
+
+    const latest = await cardUnpostedByPeriod('u', [december, later]);
+    const withOpen = await cardUnpostedByPeriod('u', [later, open]);
+
+    expect(latest.get('later')).toHaveLength(1);
+    expect(withOpen.get('open')).toHaveLength(1);
   });
 
   it('returns an empty list for every period without bills', async () => {

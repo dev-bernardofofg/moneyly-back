@@ -1,5 +1,10 @@
 import { lastDayOfMonth, spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
-import type { ExtensionPlan, PeriodRange, TimelinePeriod } from '../financial-period.types';
+import type {
+  ExtensionPlan,
+  PeriodChoice,
+  PeriodRange,
+  TimelinePeriod,
+} from '../financial-period.types';
 
 export function containing<T extends PeriodRange>(periods: T[], date: Date): T | null {
   const found = periods.find((period) => period.startDate <= date && date < period.endDate);
@@ -57,10 +62,10 @@ export function lastDayOf(endDate: Date): Date {
   return spMidnightPlusDays(year, month, day, -1);
 }
 
-const isOpen = (period: TimelinePeriod) => period.expectedEnd != null;
+const isOpen = (period: PeriodChoice) => period.expectedEnd != null;
 
 // Antes do script podem sobrar períodos sobrepostos: vale o aberto, depois o ativo, depois o mais novo.
-export function pickContaining<T extends TimelinePeriod>(periods: T[], date: Date): T | null {
+export function pickContaining<T extends PeriodChoice>(periods: T[], date: Date): T | null {
   const found = periods.filter((period) => containing([period], date));
   if (found.length === 0) return null;
   return found.reduce((best, period) => {

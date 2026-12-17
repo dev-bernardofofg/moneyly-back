@@ -30,7 +30,8 @@ export interface CardUnpostedRow {
   category: CategoryRef;
 }
 
-export type UnpostedPeriod = Pick<StoredFinancialPeriod, 'id' | 'startDate' | 'endDate'>;
+export type UnpostedPeriod = Pick<StoredFinancialPeriod, 'id' | 'startDate' | 'endDate'> &
+  Partial<Pick<StoredFinancialPeriod, 'expectedEnd' | 'isActive'>>;
 
 export interface CardBillClosing {
   periodId: string;
