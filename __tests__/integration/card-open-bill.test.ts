@@ -84,7 +84,7 @@ describe('Card open bill', () => {
       .where(eq(financialPeriods.userId, userId));
     const closing = closingDateOf(dueDate, CLOSING_DAY, DUE_DAY);
     const period = periods.find(
-      ({ startDate, endDate }) => startDate <= closing && closing <= endDate
+      ({ startDate, endDate }) => startDate <= closing && closing < endDate
     );
     const res = await request(app)
       .get('/overview/card-bills')
@@ -129,7 +129,7 @@ describe('Card open bill', () => {
       .where(eq(financialPeriods.userId, userId));
     const closing = closingDateOf(dueDate, CLOSING_DAY, DUE_DAY);
     expect(
-      periods.some(({ startDate, endDate }) => startDate <= closing && closing <= endDate)
+      periods.some(({ startDate, endDate }) => startDate <= closing && closing < endDate)
     ).toBe(true);
   });
 
@@ -527,7 +527,7 @@ describe('Card open bill', () => {
       for (const due of movedDues) {
         const closing = closingDateOf(due, CLOSING_DAY, 15);
         expect(
-          periods.some(({ startDate, endDate }) => startDate <= closing && closing <= endDate)
+          periods.some(({ startDate, endDate }) => startDate <= closing && closing < endDate)
         ).toBe(true);
       }
     });

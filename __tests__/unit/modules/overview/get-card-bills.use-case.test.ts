@@ -1,4 +1,4 @@
-import { spEndOfDay, spMidnight } from '@core/helpers/dates';
+import { spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
@@ -33,7 +33,7 @@ beforeEach(() => {
   jest.mocked(financialPeriodService.ensureCurrentPeriodExists).mockResolvedValue({
     id: 'period',
     startDate: spMidnight('2027-01-01'),
-    endDate: spEndOfDay(spMidnight('2027-01-31')),
+    endDate: spMidnight('2027-02-01'),
   } as never);
   jest
     .mocked(accountRepository.findActiveByUserId)
@@ -78,9 +78,6 @@ describe('getCardBillsUseCase', () => {
       startDate: spMidnight('2026-12-05'),
       endDate: spMidnight('2027-01-05'),
     } as never);
-    jest
-      .mocked(financialPeriodService.getEffectivePeriodDays)
-      .mockResolvedValue({ financialDayStart: 5, financialDayEnd: 5 });
     jest.mocked(transactionRepository.sumCardBillByAccountAndCategory).mockResolvedValue([]);
 
     const result = await getCardBillsUseCase('u', 'previous');
@@ -91,5 +88,43 @@ describe('getCardBillsUseCase', () => {
       ['a', spMidnight('2027-01-05')],
       ['b', spMidnight('2027-01-10')],
     ]);
+  });
+
+  it('lists one line per bill when a long period holds two closings of a card', async () => {
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue({
+      id: 'long',
+      startDate: spMidnight('2026-12-05'),
+      endDate: spMidnight('2027-02-10'),
+    } as never);
+    jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([card('a', 5)] as never);
+    jest
+      .mocked(transactionRepository.sumCardBillByAccountAndCategory)
+      .mockImplementation(async (_userId, due, [accountId]) =>
+        purchases(accountId!, due.getTime() === spMidnight('2027-01-05').getTime() ? 1000 : 2000)
+      );
+
+    const result = await getCardBillsUseCase('u', 'long');
+
+    expect(result.bills.map((bill) => bill.dueDate)).toEqual([
+      spMidnight('2027-02-05'),
+      spMidnight('2027-01-05'),
+    ]);
+    expect(result.total).toBe(3000);
+  });
+
+  it('shows the card without a bill in a short period with no closing', async () => {
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue({
+      id: 'short',
+      startDate: spMidnight('2026-12-05'),
+      endDate: spMidnight('2026-12-20'),
+    } as never);
+    jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([card('a', 5)] as never);
+
+    const result = await getCardBillsUseCase('u', 'short');
+
+    expect(result.bills.map((bill) => [bill.accountId, bill.dueDate, bill.total])).toEqual([
+      ['a', null, 0],
+    ]);
+    expect(transactionRepository.sumCardBillByAccountAndCategory).not.toHaveBeenCalled();
   });
 });

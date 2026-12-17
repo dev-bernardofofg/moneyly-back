@@ -3,8 +3,8 @@ import { NotFoundError } from '@core/errors';
 import { cardIdsOf } from '@modules/account/helpers/card-ids';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
-import { financialPeriodService, formatPeriodLabel } from '@modules/financial-period';
-import { isInPeriod } from '@modules/financial-period/helpers/financial-period';
+import { financialPeriodService, periodLabelOf } from '@modules/financial-period';
+import { containing } from '@modules/financial-period/helpers/timeline';
 import { occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
@@ -63,20 +63,19 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const defaultAccount = accounts.find((account) => account.isDefault);
   const now = new Date();
-  const afterEnd = new Date(endDate.getTime() + 1);
 
   const occurrences: PeriodOccurrence[] = recurrences.flatMap((rec) => {
     const account = (rec.accountId && accountById.get(rec.accountId)) || defaultAccount;
 
-    return occurrencesBetween(rec, now, afterEnd)
+    return occurrencesBetween(rec, now, endDate)
       .filter((date) => {
         if (materializedRecurrences.has(getOccurrenceKey(rec.id, date))) return false;
         // Cobrança no cartão conta no período em que a fatura dela fecha, como a compra lançada.
         if (account?.type === 'credit_card') {
           if (isChargeInformed(informed, account, date)) return false;
-          return isInPeriod({ startDate, endDate }, periodDateFor(account, date, null));
+          return containing([{ startDate, endDate }], periodDateFor(account, date, null)) !== null;
         }
-        return date.getTime() >= startDate.getTime() && date.getTime() <= endDate.getTime();
+        return date.getTime() >= startDate.getTime() && date.getTime() < endDate.getTime();
       })
       .map((date) => ({
         recurringTransactionId: rec.id,
@@ -93,7 +92,7 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
       id: period.id,
       startDate: period.startDate,
       endDate: period.endDate,
-      label: formatPeriodLabel(startDate, endDate),
+      label: periodLabelOf(period),
     },
     realized: {
       income: realizedIncome,

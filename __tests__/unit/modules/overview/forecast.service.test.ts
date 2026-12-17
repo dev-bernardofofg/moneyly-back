@@ -124,12 +124,26 @@ describe('getPeriodProjectionUseCase', () => {
     mockedPeriodSvc.ensureCurrentPeriodExists.mockResolvedValue(period as never);
     mockedTxRepo.findByPeriodId.mockResolvedValue([] as never);
     mockedRecRepo.findByUserId.mockResolvedValue([
-      recurrence({ frequency: 'yearly', nextExecution: period.endDate }),
+      recurrence({ frequency: 'yearly', nextExecution: new Date(period.endDate.getTime() - day) }),
     ] as never);
 
     const r = await getPeriodProjectionUseCase(USER);
 
     expect(r.projected.occurrences).toHaveLength(1);
+  });
+
+  it('leaves an occurrence on the end date to the next period', async () => {
+    const now = new Date();
+    const period = periodAround(now);
+    mockedPeriodSvc.ensureCurrentPeriodExists.mockResolvedValue(period as never);
+    mockedTxRepo.findByPeriodId.mockResolvedValue([] as never);
+    mockedRecRepo.findByUserId.mockResolvedValue([
+      recurrence({ frequency: 'yearly', nextExecution: period.endDate }),
+    ] as never);
+
+    const r = await getPeriodProjectionUseCase(USER);
+
+    expect(r.projected.occurrences).toHaveLength(0);
   });
 
   it('does not project an execution already overdue', async () => {

@@ -1,29 +1,19 @@
-import { format } from 'date-fns';
-import { NotFoundError } from '@core/errors';
+import { formatBrazilianDate, spEndOfDay } from '@core/helpers/dates';
 import { findCardIds } from '@modules/account';
-import { getCurrentFinancialPeriod } from '@modules/financial-period';
-import { userRepository } from '@modules/user';
-import {
-  DEFAULT_FINANCIAL_DAY_END,
-  DEFAULT_FINANCIAL_DAY_START,
-} from '@modules/user/user.constants';
+import { financialPeriodService } from '@modules/financial-period';
+import { lastDayOf } from '@modules/financial-period/helpers/timeline';
 import { flowTotals } from '../helpers/flow-totals';
 import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
 
 export const getCurrentPeriodSummaryUseCase = async (userId: string) => {
-  const user = await userRepository.findById(userId);
-  if (!user) throw new NotFoundError('Usuário não encontrado');
+  const currentPeriod = await financialPeriodService.ensureCurrentPeriodExists(userId);
+  const lastDay = lastDayOf(currentPeriod.endDate);
 
-  let financialDayStart = DEFAULT_FINANCIAL_DAY_START;
-  if (user.financialDayStart != null) financialDayStart = user.financialDayStart;
-  let financialDayEnd = DEFAULT_FINANCIAL_DAY_END;
-  if (user.financialDayEnd != null) financialDayEnd = user.financialDayEnd;
-  const currentPeriod = getCurrentFinancialPeriod(financialDayStart, financialDayEnd);
-
+  // O filtro de data é inclusivo: até o fim do último dia, não até o início do seguinte.
   const txns = await transactionRepository.findByUserId(userId, {
     startDate: currentPeriod.startDate,
-    endDate: currentPeriod.endDate,
+    endDate: spEndOfDay(lastDay),
   });
 
   const cardIds = await findCardIds(userId);
@@ -45,7 +35,7 @@ export const getCurrentPeriodSummaryUseCase = async (userId: string) => {
     currentPeriod: {
       startDate: currentPeriod.startDate,
       endDate: currentPeriod.endDate,
-      description: `Período financeiro: ${format(currentPeriod.startDate, 'dd/MM/yyyy')} a ${format(currentPeriod.endDate, 'dd/MM/yyyy')}`,
+      description: `Período financeiro: ${formatBrazilianDate(currentPeriod.startDate)} a ${formatBrazilianDate(lastDay)}`,
     },
     totalIncome: realIncome,
     totalExpenses: totalExpense,

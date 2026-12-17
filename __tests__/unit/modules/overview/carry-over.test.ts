@@ -21,6 +21,16 @@ const flow = (accountId: string, type: 'income' | 'expense', amount: number, dat
 });
 
 describe('buildOpeningBalances', () => {
+  it('ignores an opening balance dated on the end date, the first day of the next period', () => {
+    const balances = buildOpeningBalances(
+      [checking('main', 1000, '2026-11-05')],
+      spMidnight('2026-11-05')
+    );
+
+    expect(balances.since).toBeNull();
+    expect(balances.carryOver([])).toBe(0);
+  });
+
   it('changes nothing when no opening balance is set', () => {
     const balances = buildOpeningBalances(
       [checking('main', 0, null), card],

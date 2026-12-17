@@ -2,12 +2,11 @@ import { sumAmounts } from '@core/helpers/amount';
 import { spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
 import { NotFoundError } from '@core/errors';
 import type { Account, FinancialPeriod } from '@infra/db/schema.types';
-import { dueClosingIn, dueDateInPeriod } from '@modules/account/helpers/billing-date';
+import { duesClosingIn, nextDueDate } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { financialPeriodService } from '@modules/financial-period';
-import type { PeriodDays } from '@modules/financial-period/financial-period.types';
 import type { AccountCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { billTotal } from '@modules/transaction/use-cases/bill-total.use-case';
@@ -21,7 +20,8 @@ import type { BillAmount, CardBillsMode, LastPaidBill } from '../overview.types'
 
 /**
  * Faturas por cartão e categoria. No período atual, a que falta pagar em cada cartão (modo
- * `open`); nos demais, as que fecham no período (modo `period`). As compras da fatura mais as
+ * `open`); nos demais, uma linha por fatura que fecha no período (modo `period`): período longo
+ * pode ter duas do mesmo cartão, e curto, nenhuma. As compras da fatura mais as
  * parcelas previstas são o que se conhece dela; o valor informado pelo usuário vale quando for
  * maior.
  */
@@ -31,8 +31,6 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
   if (periodId) period = await financialPeriodService.getPeriodById(periodId, userId);
   if (!period) throw new NotFoundError('Período não encontrado');
   const mode: CardBillsMode = period.id === current.id ? 'open' : 'period';
-  let periodDays: PeriodDays | null = null;
-  if (mode === 'period') periodDays = await financialPeriodService.getEffectivePeriodDays(userId);
 
   const accounts = await accountRepository.findActiveByUserId(userId);
   const cards = accounts.filter((account) => account.type === 'credit_card');
@@ -70,6 +68,7 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
     );
   const start = new Date(period.startDate);
   const end = new Date(period.endDate);
+  const shownPeriod = { startDate: start, endDate: end };
 
   const limitOf = (total: number, used: number) => ({ total, used, available: total - used });
 
@@ -89,19 +88,23 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
     };
   };
 
-  const billOf = async (card: Account) => {
-    let dueDate = dueDateInPeriod(card.dueDay!, start, end);
-    // Fora do período atual vale a fatura que fecha nele, onde as compras dela contam.
-    if (periodDays) dueDate = dueClosingIn(card, { startDate: start }, periodDays);
-    if (mode === 'open' && dueDate) {
-      // Começa na fatura anterior à do período: sem pagamento e com valor, ainda é a devida.
-      const firstDue = previousDueOf(card, dueDate);
-      dueDate = pickOpenBill(
-        openBillCandidates(card, firstDue, allBills, payments),
-        today,
-        coverage
-      ).due;
+  // No aberto, a fatura devida; fora dele, as que fecham no período, onde as compras delas contam.
+  const duesOf = (card: Account): (Date | null)[] => {
+    if (mode === 'period') {
+      const dues = duesClosingIn(card, shownPeriod);
+      if (dues.length === 0) return [null];
+      return dues;
     }
+    if (!card.dueDay) return [null];
+    // Começa na fatura anterior ao primeiro vencimento do período: sem pagamento e com valor, ainda
+    // é a devida.
+    const firstDue = previousDueOf(card, nextDueDate(card.dueDay, start));
+    return [
+      pickOpenBill(openBillCandidates(card, firstDue, allBills, payments), today, coverage).due,
+    ];
+  };
+
+  const billOf = async (card: Account, dueDate: Date | null) => {
     const isThisBill = ({ accountId, due }: BillAmount) =>
       accountId === card.id && due.getTime() === dueDate?.getTime();
 
@@ -137,7 +140,9 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
     };
   };
 
-  const bills = (await Promise.all(cards.map(billOf))).sort((a, b) => b.total - a.total);
+  const bills = (
+    await Promise.all(cards.flatMap((card) => duesOf(card).map((due) => billOf(card, due))))
+  ).sort((a, b) => b.total - a.total);
 
   return {
     periodId: period.id,

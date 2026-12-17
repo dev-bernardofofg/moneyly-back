@@ -2,12 +2,15 @@
  * Testes unitários para getDashboardPreviewsService (F5).
  * findAllByUserId mockado; heurísticas F3/F4 reais.
  */
+import { spMidnight } from '@core/helpers/dates';
+import { financialPeriodService } from '@modules/financial-period/financial-period.service';
 import { getDashboardPreviewsUseCase } from '@modules/overview/use-cases/get-dashboard-previews.use-case';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 
 jest.mock('@modules/recurring-transaction/repositories/recurring-transaction.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
+jest.mock('@modules/financial-period/financial-period.service');
 
 const txRepo = transactionRepository as jest.Mocked<typeof transactionRepository>;
 const recurringRepo = recurringTransactionRepository as jest.Mocked<
@@ -33,13 +36,18 @@ const expense = (amount: string, date: Date, title = 'Spotify') => ({
 beforeEach(() => {
   jest.clearAllMocks();
   recurringRepo.findByUserId.mockResolvedValue([]);
+  jest.mocked(financialPeriodService.getRecentPeriods).mockResolvedValue([
+    { startDate: spMidnight('2026-03-01'), endDate: spMidnight('2026-04-01') },
+    { startDate: spMidnight('2026-02-01'), endDate: spMidnight('2026-03-01') },
+    { startDate: spMidnight('2026-01-01'), endDate: spMidnight('2026-02-01') },
+  ]);
 });
 
 describe('getDashboardPreviewsService', () => {
   it('no transactions → nulls and stable signal', async () => {
     txRepo.findAllByUserId.mockResolvedValue([] as never);
 
-    const r = await getDashboardPreviewsUseCase(USER, 1, 31);
+    const r = await getDashboardPreviewsUseCase(USER);
 
     expect(r.subscriptions).toEqual({
       count: 0,
@@ -58,7 +66,7 @@ describe('getDashboardPreviewsService', () => {
       expense('19.90', new Date('2026-03-10')),
     ] as never);
 
-    const r = await getDashboardPreviewsUseCase(USER, 1, 31);
+    const r = await getDashboardPreviewsUseCase(USER);
 
     expect(r.subscriptions.count).toBeGreaterThanOrEqual(1);
     expect(r.subscriptions.topTitle).toBe('Spotify');

@@ -6,6 +6,7 @@ import {
   salaryOccurrenceNear,
 } from '@modules/recurring-transaction/helpers/salary-occurrence';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { salaryPeriodDate } from '../helpers/period-date';
 import { suggestSalaryRows } from '../helpers/salary-suggestion';
 import { transactionRepository } from '../repositories/transaction.repository';
 import type { SalaryRowInput, SalaryRowView } from '../transaction.types';
@@ -31,16 +32,19 @@ export const salaryOfPendingRows = async (
     return occurrence ? [occurrence] : [];
   });
 
+  const dateById = new Map(rows.map(({ externalId, date }) => [externalId, date]));
   const periodByDay = new Map<string, FinancialPeriod>();
   for (const [externalId, { occurrenceDate, suggested }] of suggestSalaryRows(
     rows,
     salary,
     linkedOccurrences
   )) {
-    const day = spDayString(occurrenceDate);
+    // A mesma data que a importação usa: salário atrasado conta no dia em que caiu.
+    const periodDate = salaryPeriodDate(salary, dateById.get(externalId)!);
+    const day = spDayString(periodDate);
     let period = periodByDay.get(day);
     if (!period) {
-      period = await financialPeriodService.findOrCreatePeriodRowForDate(userId, occurrenceDate);
+      period = await financialPeriodService.findOrCreatePeriodRowForDate(userId, periodDate);
       periodByDay.set(day, period);
     }
     views.set(externalId, {

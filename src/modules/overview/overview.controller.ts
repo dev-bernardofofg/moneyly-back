@@ -2,10 +2,7 @@ import { formatBrazilianDate } from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import type { AuthRequest } from '@modules/auth/auth.types';
-import {
-  DEFAULT_FINANCIAL_DAY_END,
-  DEFAULT_FINANCIAL_DAY_START,
-} from '@modules/user/user.constants';
+import { lastDayOf } from '@modules/financial-period/helpers/timeline';
 import type {
   CardBillHistoryQuery,
   DashboardOverviewRequest,
@@ -21,18 +18,11 @@ import { getFreeBalanceUseCase } from './use-cases/get-free-balance.use-case';
 import { getPeriodTransactionsUseCase } from './use-cases/get-period-transactions.use-case';
 
 export const getDashboardOverview = asyncHandler<DashboardOverviewRequest>(async (req, res) => {
-  const { user } = req;
   const { periodId } = req.query;
-  const { id: userId, financialDayStart, financialDayEnd } = user;
-
-  let startDay = DEFAULT_FINANCIAL_DAY_START;
-  if (financialDayStart != null) startDay = financialDayStart;
-  let endDay = DEFAULT_FINANCIAL_DAY_END;
-  if (financialDayEnd != null) endDay = financialDayEnd;
+  const userId = req.user.id;
 
   const { transactions, availablePeriods, selectedPeriod } = await getPeriodTransactionsUseCase(
     userId,
-    { startDay, endDay },
     periodId
   );
 
@@ -42,7 +32,7 @@ export const getDashboardOverview = asyncHandler<DashboardOverviewRequest>(async
     selectedPeriod
   );
 
-  const previews = await getDashboardPreviewsUseCase(userId, startDay, endDay);
+  const previews = await getDashboardPreviewsUseCase(userId);
 
   return ResponseHandler.success(
     res,
@@ -58,7 +48,7 @@ export const getDashboardOverview = asyncHandler<DashboardOverviewRequest>(async
             transactionCount: selectedPeriod.transactionCount,
             description: `Período financeiro: ${formatBrazilianDate(
               selectedPeriod.startDate
-            )} a ${formatBrazilianDate(selectedPeriod.endDate)}`,
+            )} a ${formatBrazilianDate(lastDayOf(selectedPeriod.endDate))}`,
           }
         : null,
       availablePeriods,

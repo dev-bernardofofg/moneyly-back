@@ -1,7 +1,7 @@
 import { lastDayOfMonth, spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
-import type { PeriodRange } from '../financial-period.types';
+import type { ExtensionPlan, PeriodRange, TimelinePeriod } from '../financial-period.types';
 
-export function containing(periods: PeriodRange[], date: Date): PeriodRange | null {
+export function containing<T extends PeriodRange>(periods: T[], date: Date): T | null {
   const found = periods.find((period) => period.startDate <= date && date < period.endDate);
   if (!found) return null;
   return found;
@@ -55,4 +55,85 @@ export function effectiveEnd(expectedEnd: Date, today: Date): Date {
 export function lastDayOf(endDate: Date): Date {
   const { year, month, day } = spParts(endDate);
   return spMidnightPlusDays(year, month, day, -1);
+}
+
+const isOpen = (period: TimelinePeriod) => period.expectedEnd != null;
+
+// Antes do script podem sobrar períodos sobrepostos: vale o aberto, depois o ativo, depois o mais novo.
+export function pickContaining<T extends TimelinePeriod>(periods: T[], date: Date): T | null {
+  const found = periods.filter((period) => containing([period], date));
+  if (found.length === 0) return null;
+  return found.reduce((best, period) => {
+    if (isOpen(best) !== isOpen(period)) return isOpen(best) ? best : period;
+    if (Boolean(best.isActive) !== Boolean(period.isActive)) return best.isActive ? best : period;
+    return period.startDate > best.startDate ? period : best;
+  });
+}
+
+// Estendido, o aberto termina amanhã: a projeção segue o dia da data prevista.
+function projectionBase(period: TimelinePeriod): PeriodRange {
+  if (!period.expectedEnd) return period;
+  return { startDate: period.startDate, endDate: period.expectedEnd };
+}
+
+/** Períodos que faltam para a data caber, sem buraco e sem passar do início do seguinte. */
+export function rangesToCover(periods: TimelinePeriod[], date: Date): PeriodRange[] {
+  if (periods.length === 0) return [];
+  const first = periods.reduce((a, b) => (b.startDate < a.startDate ? b : a));
+  if (date < first.startDate) return missingPeriods([first], date);
+
+  const previous = periods
+    .filter((period) => period.endDate <= date)
+    .reduce((a, b) => (b.endDate > a.endDate ? b : a));
+  const following = periods.filter((period) => period.startDate > date);
+  let limit: Date | null = null;
+  if (following.length > 0) {
+    limit = following.reduce((a, b) => (b.startDate < a.startDate ? b : a)).startDate;
+  }
+
+  return missingPeriods([projectionBase(previous)], date)
+    .filter(({ endDate }) => endDate > previous.endDate)
+    .map(({ startDate, endDate }) => {
+      const range: PeriodRange = { startDate, endDate };
+      if (startDate < previous.endDate) range.startDate = previous.endDate;
+      if (limit && endDate > limit) range.endDate = limit;
+      return range;
+    });
+}
+
+/** Aberto com a data prevista vencida: o fim vai para amanhã e os futuros alcançados recuam. */
+export function planExtension(periods: TimelinePeriod[], today: Date): ExtensionPlan | null {
+  const open = periods.find(isOpen);
+  if (!open) return null;
+  const endDate = effectiveEnd(open.expectedEnd!, today);
+  if (endDate <= open.endDate) return null;
+
+  const reached = periods.filter(
+    (period) => period.startDate >= open.endDate && period.startDate < endDate
+  );
+  return {
+    open: { id: open.id, startDate: open.startDate, endDate },
+    absorbedIds: reached.filter((period) => period.endDate <= endDate).map(({ id }) => id),
+    clipped: reached
+      .filter((period) => period.endDate > endDate)
+      .map(({ id, endDate: end }) => ({ id, startDate: endDate, endDate: end })),
+  };
+}
+
+/** O período e os anteriores a ele, do mais novo ao mais antigo; mês sem período entra calculado. */
+export function periodsBefore(
+  periods: TimelinePeriod[],
+  from: PeriodRange,
+  count: number
+): PeriodRange[] {
+  const result: PeriodRange[] = [from];
+  let current = from;
+  while (result.length < count) {
+    const day = lastDayOf(current.startDate);
+    let previous: PeriodRange | null = pickContaining(periods, day);
+    if (!previous) previous = missingPeriods([current], day)[0]!;
+    result.push(previous);
+    current = previous;
+  }
+  return result;
 }

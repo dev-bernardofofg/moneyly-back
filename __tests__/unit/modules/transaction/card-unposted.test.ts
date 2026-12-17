@@ -1,7 +1,6 @@
 import { spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
-import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import {
   cardUnposted,
@@ -11,7 +10,6 @@ import { projectedInstallments } from '@modules/transaction/use-cases/projected-
 
 jest.mock('@modules/account/repositories/account.repository');
 jest.mock('@modules/account/repositories/card-open-bill.repository');
-jest.mock('@modules/financial-period');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/use-cases/projected-installments.use-case');
 
@@ -43,9 +41,6 @@ beforeEach(() => {
   jest
     .mocked(accountRepository.findActiveByUserId)
     .mockResolvedValue([card('a'), { id: 'checking', type: 'checking' }] as never);
-  jest
-    .mocked(financialPeriodService.getEffectivePeriodDays)
-    .mockResolvedValue({ financialDayStart: 5, financialDayEnd: 5 });
   mockPosted([]);
   mockInformed([]);
   mockProjected([]);
@@ -151,27 +146,35 @@ describe('cardUnpostedByPeriod', () => {
     expect(cardOpenBillRepository.findByUserId).toHaveBeenCalledTimes(1);
   });
 
-  it('gives a bill to the period the writes use when two periods share the start', async () => {
-    mockInformed([{ accountId: 'a', dueDate: due, amount: 1000 }]);
-    const stale = { ...december, id: 'stale', endDate: spMidnight('2026-12-31') };
+  it('adds every bill that closes in a long period', async () => {
+    const february = spMidnight('2027-02-05');
+    mockInformed([
+      { accountId: 'a', dueDate: due, amount: 1000 },
+      { accountId: 'a', dueDate: february, amount: 2000 },
+    ]);
+    const long = { ...december, endDate: spMidnight('2027-02-10') };
 
-    const byPeriod = await cardUnpostedByPeriod('u', [stale, december]);
-
-    expect(byPeriod.get('stale')).toEqual([]);
-    expect(byPeriod.get('dec')).toEqual([
+    expect(await cardUnposted('u', long)).toEqual([
       { accountId: 'a', type: 'expense', amount: 1000, category: UNPOSTED },
+      { accountId: 'a', type: 'expense', amount: 2000, category: UNPOSTED },
     ]);
   });
 
-  it('gives a bill to the first period when none is the one the writes use', async () => {
+  it('reads no bill in a short period without a closing', async () => {
     mockInformed([{ accountId: 'a', dueDate: due, amount: 1000 }]);
-    const first = { ...december, id: 'first', endDate: spMidnight('2026-12-31') };
-    const second = { ...december, id: 'second', endDate: spMidnight('2026-12-20') };
+    const short = { ...december, endDate: spMidnight('2026-12-20') };
 
-    const byPeriod = await cardUnpostedByPeriod('u', [first, second]);
+    expect(await cardUnposted('u', short)).toEqual([]);
+  });
 
-    expect(byPeriod.get('first')).toHaveLength(1);
-    expect(byPeriod.get('second')).toEqual([]);
+  it('counts a bill once when two stored periods overlap', async () => {
+    mockInformed([{ accountId: 'a', dueDate: due, amount: 1000 }]);
+    const stale = { ...december, id: 'stale', endDate: spMidnight('2026-12-31') };
+
+    const byPeriod = await cardUnpostedByPeriod('u', [december, stale]);
+
+    expect(byPeriod.get('dec')).toHaveLength(1);
+    expect(byPeriod.get('stale')).toEqual([]);
   });
 
   it('returns an empty list for every period without bills', async () => {

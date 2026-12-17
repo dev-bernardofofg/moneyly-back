@@ -28,7 +28,7 @@ function absoluteDelta(deltaPct: number | null): number {
 }
 
 function inPeriod(d: Date, p: ComparativePeriod): boolean {
-  return d.getTime() >= p.startDate.getTime() && d.getTime() <= p.endDate.getTime();
+  return d.getTime() >= p.startDate.getTime() && d.getTime() < p.endDate.getTime();
 }
 
 function messageFor(name: string, current: number, deltaPct: number | null): string {

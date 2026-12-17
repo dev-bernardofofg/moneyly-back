@@ -3,8 +3,16 @@ import { billDueDateFor, closingDateOf } from '@modules/account/helpers/billing-
 import { salaryOccurrenceNear } from '@modules/recurring-transaction/helpers/salary-occurrence';
 import type { SalaryRecurrenceDay } from '../transaction.types';
 
-// Data que decide o período: no cartão, o fechamento da fatura; no salário, a ocorrência que ele
-// paga (o Pix cai antes da virada do período); no resto, a própria data.
+// Salário pela ocorrência que ele paga (o Pix cai antes da virada do período); atrasado, pelo dia
+// em que caiu, para entrar no período aberto a partir dele.
+export const salaryPeriodDate = (salary: SalaryRecurrenceDay, date: Date): Date => {
+  const occurrence = salaryOccurrenceNear(salary, date);
+  if (!occurrence || date > occurrence) return date;
+  return occurrence;
+};
+
+// Data que decide o período: no cartão, o fechamento da fatura; no salário, salaryPeriodDate; no
+// resto, a própria data.
 export const periodDateFor = (
   account: Pick<Account, 'type' | 'closingDay' | 'dueDay'>,
   date: Date,
@@ -16,5 +24,5 @@ export const periodDateFor = (
     return closingDateOf(due, account.closingDay!, account.dueDay!);
   }
   if (!salary) return date;
-  return salaryOccurrenceNear(salary, date) || date;
+  return salaryPeriodDate(salary, date);
 };

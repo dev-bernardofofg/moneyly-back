@@ -38,12 +38,6 @@ export interface CardBillClosing {
   due: Date;
 }
 
-export interface CardBillAttribution {
-  bill: CardBillClosing;
-  // Período que a escrita usaria com os dias atuais: vence outro de mesmo início.
-  isWritePeriod: boolean;
-}
-
 export type UnpostedProjection = Pick<
   ProjectedInstallment,
   'categoryId' | 'categoryName' | 'amount'

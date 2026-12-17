@@ -196,7 +196,7 @@ describe('Open card bills', () => {
       await markPaid(auth, cardId, due.previous);
       const closing = closingDateOf(due.previous, CLOSING_DAY, DUE_DAY);
       const past = (await periodsOf(userId)).find(
-        ({ startDate, endDate }) => startDate <= closing && closing <= endDate
+        ({ startDate, endDate }) => startDate <= closing && closing < endDate
       )!;
 
       expect((await getBills(auth, past.id)).mode).toBe('period');

@@ -3,6 +3,7 @@ import { logger } from '@core/lib/logger';
 import { financialPeriodService } from '../financial-period.service';
 import type { AuthenticatedRequest } from '@modules/auth/auth.types';
 
+// Abre o período no primeiro acesso e estende o aberto quando a data prevista venceu.
 export const ensurePeriodExists = async (
   req: AuthenticatedRequest,
   _res: Response,
@@ -16,7 +17,6 @@ export const ensurePeriodExists = async (
     }
 
     await financialPeriodService.ensureCurrentPeriodExists(userId);
-    await financialPeriodService.createNextPeriods(userId, 1); // Só 1 período futuro
 
     next();
   } catch (error) {

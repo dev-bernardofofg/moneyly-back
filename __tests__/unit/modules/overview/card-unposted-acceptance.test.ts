@@ -2,7 +2,7 @@
  * Aceite: saídas do período = saídas das contas + total das faturas que fecham nele, e os itens
  * da lista mais o sem lançamento somam o total exibido.
  */
-import { spEndOfDay, spMidnight } from '@core/helpers/dates';
+import { spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
@@ -29,7 +29,7 @@ jest.mock('@modules/transaction/use-cases/projected-installments.use-case');
 const december = {
   id: 'dec',
   startDate: spMidnight('2026-12-05'),
-  endDate: spEndOfDay(spMidnight('2027-01-04')),
+  endDate: spMidnight('2027-01-05'),
 };
 const dueA = spMidnight('2027-01-05');
 const dueB = spMidnight('2027-01-03');
@@ -80,9 +80,6 @@ beforeEach(() => {
     endDate: spMidnight('2027-03-05'),
   } as never);
   jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(december as never);
-  jest
-    .mocked(financialPeriodService.getEffectivePeriodDays)
-    .mockResolvedValue({ financialDayStart: 5, financialDayEnd: 5 });
   jest
     .mocked(financialPeriodRepository.findAllByUserWithTransactionCount)
     .mockResolvedValue([{ ...december, transactionCount: 4 }] as never);
@@ -164,7 +161,7 @@ describe('card part of the period spending', () => {
     const november = {
       id: 'nov',
       startDate: spMidnight('2026-11-05'),
-      endDate: spEndOfDay(spMidnight('2026-12-04')),
+      endDate: spMidnight('2026-12-05'),
       transactionCount: 0,
       isActive: false,
     };

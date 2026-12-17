@@ -12,7 +12,7 @@ export function buildOpeningBalances(accounts: BalanceAccount[], periodEnd: Date
     (account) =>
       account.type === 'checking' &&
       account.openingBalanceDate &&
-      account.openingBalanceDate.getTime() <= periodEnd.getTime()
+      account.openingBalanceDate.getTime() < periodEnd.getTime()
   );
   const cutoffById = new Map(active.map((a) => [a.id, a.openingBalanceDate!.getTime()]));
   const globalCutoff = active.length

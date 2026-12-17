@@ -16,7 +16,6 @@ import {
   formatBrazilianDate,
   lastDayOfMonth,
   parseTransactionDate,
-  spMidnightPlusDays,
   spParts,
 } from '@core/helpers/dates';
 import { db, disconnectDB } from '@infra/db';
@@ -34,7 +33,10 @@ import {
   DEFAULT_FINANCIAL_DAY_START,
 } from '@modules/financial-period/financial-period.constants';
 import type { PeriodDays, PeriodRange } from '@modules/financial-period/financial-period.types';
-import { getCurrentFinancialPeriod } from '@modules/financial-period/helpers/financial-period';
+import {
+  generatesPeriod,
+  legacyBoundaryOf,
+} from '@modules/financial-period/helpers/financial-period';
 import { containing, lastDayOf, missingPeriods } from '@modules/financial-period/helpers/timeline';
 import type {
   DbTransaction,
@@ -54,36 +56,6 @@ import type {
 
 const USAGE = 'Uso: pnpm db:open-periods <email> [--confirm]';
 const LONGEST_MONTH = 31;
-// Com dias como 1 e 30, datas depois do fim ainda são gravadas no período até o próximo início.
-const MAX_SCAN_DAYS = 62;
-
-const ruleOf = ({ financialDayStart, financialDayEnd }: PeriodDays, date: Date) =>
-  getCurrentFinancialPeriod(financialDayStart, financialDayEnd, date);
-
-// A regra antiga de gravação, com esses dias, produz exatamente este período.
-function generates(days: PeriodDays, { startDate, endDate }: PeriodRange): boolean {
-  const { year, month, day } = spParts(startDate);
-  const rule = ruleOf(days, spMidnightPlusDays(year, month, day, 1));
-  return (
-    rule.startDate.getTime() === startDate.getTime() && rule.endDate.getTime() === endDate.getTime()
-  );
-}
-
-// Primeiro dia, do fim gravado em diante, que a regra antiga já gravava em outro período.
-function boundaryUnder(days: PeriodDays, { startDate, endDate }: PeriodRange): Date | null {
-  // 29 a 30 em fevereiro grava início e fim em 28, dia que é do período anterior.
-  let from = endDate;
-  if (endDate <= startDate) {
-    const start = spParts(startDate);
-    from = spMidnightPlusDays(start.year, start.month, start.day, 1);
-  }
-  const { year, month, day } = spParts(from);
-  for (let offset = 0; offset <= MAX_SCAN_DAYS; offset++) {
-    const date = spMidnightPlusDays(year, month, day, offset);
-    if (ruleOf(days, date).startDate.getTime() !== startDate.getTime()) return date;
-  }
-  return null;
-}
 
 // Último dia de um mês curto pode ser um dia maior cortado.
 function dayOptions(date: Date): number[] {
@@ -94,14 +66,14 @@ function dayOptions(date: Date): number[] {
 
 /** Primeiro dia fora do período, pela regra que o gravou. Nulo quando não dá para saber. */
 export function exclusiveEndOf(period: PeriodRange, userDays: PeriodDays): Date | null {
-  if (generates(userDays, period)) return boundaryUnder(userDays, period);
+  if (generatesPeriod(userDays, period)) return legacyBoundaryOf(userDays, period);
   // Gravado com outros dias: só vale o limite em que todos os dias que o geram concordam.
   const boundaries = new Map<number, Date>();
   for (const financialDayStart of dayOptions(period.startDate)) {
     for (const financialDayEnd of dayOptions(period.endDate)) {
       const days: PeriodDays = { financialDayStart, financialDayEnd };
-      if (!generates(days, period)) continue;
-      const boundary = boundaryUnder(days, period);
+      if (!generatesPeriod(days, period)) continue;
+      const boundary = legacyBoundaryOf(days, period);
       if (!boundary) return null;
       boundaries.set(boundary.getTime(), boundary);
     }

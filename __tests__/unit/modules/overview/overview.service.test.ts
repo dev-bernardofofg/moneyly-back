@@ -6,10 +6,12 @@ import { calculateStats } from '@modules/overview/helpers/overview-handlers';
 import { getDashboardOverviewUseCase } from '@modules/overview/use-cases/get-dashboard-overview.use-case';
 import { getPeriodTransactionsUseCase } from '@modules/overview/use-cases/get-period-transactions.use-case';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
+import { financialPeriodService } from '@modules/financial-period/financial-period.service';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { spMidnight } from '@core/helpers/dates';
 
 jest.mock('@modules/financial-period/repositories/financial-period.repository');
+jest.mock('@modules/financial-period/financial-period.service');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/account/repositories/account.repository', () => ({
   accountRepository: { findAllByUserId: jest.fn().mockResolvedValue([]) },
@@ -77,7 +79,7 @@ describe('getTransactionsByUserId', () => {
     const txs = [tx('expense', '100')];
     txRepo.findByPeriodId.mockResolvedValue(txs as never);
 
-    const r = await getPeriodTransactionsUseCase(USER, undefined, 'sel');
+    const r = await getPeriodTransactionsUseCase(USER, 'sel');
 
     expect(txRepo.findByPeriodId).toHaveBeenCalledWith(USER, 'sel');
     expect(r.transactions).toEqual(txs);
@@ -97,28 +99,24 @@ describe('getTransactionsByUserId', () => {
     fpRepo.findById.mockResolvedValue(inactive as never);
     txRepo.findByPeriodId.mockResolvedValue([] as never);
 
-    const r = await getPeriodTransactionsUseCase(USER, undefined, 'cur');
+    const r = await getPeriodTransactionsUseCase(USER, 'cur');
 
     expect(fpRepo.findById).toHaveBeenCalledWith('cur', USER);
     expect(r.selectedPeriod).toMatchObject({ id: 'cur', transactionCount: 0 });
     expect(r.availablePeriods.map(({ id }) => id)).toEqual(['cur']);
   });
 
-  it('selects the stored current period even when inactive and empty', async () => {
-    jest.useFakeTimers({ now: spMidnight('2026-12-16') });
+  it('selects the open period when no period is asked, even when inactive and empty', async () => {
     fpRepo.findAllByUserWithTransactionCount.mockResolvedValue([] as never);
-    fpRepo.findByUserAndDateRange.mockResolvedValue([inactive] as never);
+    jest
+      .mocked(financialPeriodService.ensureCurrentPeriodExists)
+      .mockResolvedValue({ ...inactive, expectedEnd: inactive.endDate } as never);
     txRepo.findByPeriodId.mockResolvedValue([] as never);
 
-    const r = await getPeriodTransactionsUseCase(USER, { startDay: 5, endDay: 5 });
-    jest.useRealTimers();
+    const r = await getPeriodTransactionsUseCase(USER);
 
-    expect(fpRepo.findByUserAndDateRange).toHaveBeenCalledWith(
-      USER,
-      inactive.startDate,
-      inactive.endDate
-    );
     expect(r.selectedPeriod?.id).toBe('cur');
+    expect(r.availablePeriods.map(({ id }) => id)).toEqual(['cur']);
     expect(txRepo.findByPeriodId).toHaveBeenCalledWith(USER, 'cur');
   });
 
@@ -126,7 +124,7 @@ describe('getTransactionsByUserId', () => {
     fpRepo.findAllByUserWithTransactionCount.mockResolvedValue([] as never);
     fpRepo.findById.mockResolvedValue(undefined);
 
-    const r = await getPeriodTransactionsUseCase(USER, undefined, 'nope');
+    const r = await getPeriodTransactionsUseCase(USER, 'nope');
 
     expect(r.transactions).toEqual([]);
     expect(r.selectedPeriod).toBeUndefined();
