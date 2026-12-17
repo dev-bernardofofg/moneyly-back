@@ -1,3 +1,4 @@
+import { spMidnight } from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import type { AuthRequest } from '@modules/auth/auth.types';
@@ -53,6 +54,26 @@ export const updateIncomeAndPeriod = asyncHandler<AuthRequest>(async (req, res) 
 export const getFinancialPeriods = asyncHandler<AuthRequest>(async (req, res) => {
   const periods = await financialPeriodService.getUserPeriods(req.user.id);
   return ResponseHandler.success(res, periods, 'Períodos financeiros recuperados com sucesso');
+});
+
+export const closeFinancialPeriod = asyncHandler<AuthRequest>(async (req, res) => {
+  const { lastDay, expectedEnd } = req.body;
+  const result = await financialPeriodService.closePeriod(req.user.id, {
+    lastDay: spMidnight(lastDay),
+    expectedEnd: spMidnight(expectedEnd),
+  });
+  return ResponseHandler.success(res, result, 'Período financeiro fechado com sucesso');
+});
+
+export const adjustFinancialPeriodExpectedEnd = asyncHandler<AuthRequest>(async (req, res) => {
+  const { expectedEnd } = req.body;
+  const open = await financialPeriodService.adjustExpectedEnd(req.user.id, spMidnight(expectedEnd));
+  return ResponseHandler.success(res, open, 'Data prevista atualizada com sucesso');
+});
+
+export const reopenFinancialPeriod = asyncHandler<AuthRequest>(async (req, res) => {
+  const open = await financialPeriodService.reopenPeriod(req.user.id);
+  return ResponseHandler.success(res, open, 'Fechamento desfeito com sucesso');
 });
 
 export const getFinancialPeriodById = asyncHandler<AuthRequest>(async (req, res) => {

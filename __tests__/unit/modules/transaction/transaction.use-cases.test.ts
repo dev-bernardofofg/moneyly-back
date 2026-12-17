@@ -29,6 +29,7 @@ jest.mock('@modules/financial-period', () => ({
   financialPeriodService: {
     findOrCreatePeriodForDate: jest.fn().mockResolvedValue('p1'),
     ensureCurrentPeriodExists: jest.fn().mockResolvedValue({ id: 'p1' }),
+    settleRows: jest.fn(),
   },
 }));
 
@@ -83,6 +84,9 @@ describe('TransactionService', () => {
         })
       );
       expect(result).toEqual(mockCreatedTransaction);
+      expect(financialPeriodService.settleRows).toHaveBeenCalledWith(mockUserId, [
+        mockCreatedTransaction.id,
+      ]);
       expect(notifyTransactionCreated).toHaveBeenCalledWith(mockCreatedTransaction);
       expect(processUserSpendingAlert).not.toHaveBeenCalled();
     });

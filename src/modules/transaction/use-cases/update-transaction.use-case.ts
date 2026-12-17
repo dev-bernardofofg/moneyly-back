@@ -27,6 +27,7 @@ export const updateTransactionUseCase = async (
   // Data, conta e vínculo de salário definem juntos o período (cartão usa o fechamento da fatura;
   // salário, a ocorrência que ele paga): mudar qualquer um recalcula com o valor atual dos outros.
   const linkChanged = updateData.recurringTransactionId !== undefined;
+  let periodResolved = false;
   if (updateData.date || updateData.accountId || updateData.type || linkChanged) {
     const existing = await transactionRepository.findByIdAndUserId(id, userId);
     if (!existing) throw new NotFoundError('Transação não encontrada');
@@ -77,12 +78,14 @@ export const updateTransactionUseCase = async (
         userId,
         periodDateFor(account, date, salary)
       );
+      periodResolved = true;
     }
   }
 
   const transaction = await transactionRepository.update(id, userId, updateData);
 
   if (!transaction) throw new NotFoundError('Transação não encontrada');
+  if (periodResolved) await financialPeriodService.settleRows(userId, [transaction.id]);
 
   return transaction;
 };

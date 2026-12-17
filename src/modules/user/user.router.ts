@@ -1,14 +1,19 @@
 import { Router } from 'express';
 import {
+  adjustFinancialPeriodExpectedEnd,
+  closeFinancialPeriod,
   getFinancialPeriodById,
   getFinancialPeriods,
   getMe,
+  reopenFinancialPeriod,
   updateFinancialPeriod,
   updateIncomeAndPeriod,
 } from './user.controller';
 import { authenticateUser } from '@modules/auth/middlewares/auth';
 import { validateBody, validateParams } from '@core/middlewares/validate';
 import {
+  adjustExpectedEndSchema,
+  closeFinancialPeriodSchema,
   periodIdParamSchema,
   updateFinancialPeriodSchema,
   updateIncomeAndPeriodSchema,
@@ -35,6 +40,22 @@ UserRouters.put(
 );
 
 UserRouters.get('/financial-periods', authenticateUser, getFinancialPeriods);
+
+UserRouters.post(
+  '/financial-periods/close',
+  authenticateUser,
+  validateBody(closeFinancialPeriodSchema),
+  closeFinancialPeriod
+);
+
+UserRouters.patch(
+  '/financial-periods/open',
+  authenticateUser,
+  validateBody(adjustExpectedEndSchema),
+  adjustFinancialPeriodExpectedEnd
+);
+
+UserRouters.post('/financial-periods/reopen', authenticateUser, reopenFinancialPeriod);
 
 UserRouters.get(
   '/financial-periods/:periodId',

@@ -195,6 +195,38 @@ export const FinancialPeriodSummarySchema = registry.register(
   })
 );
 
+// Data prevista exclusiva, como endDate: o último dia previsto exibido é o anterior.
+const expectedEnd = isoDate.nullable().openapi({
+  description: 'Data prevista de fim, exclusiva como endDate (último dia previsto = dia anterior)',
+});
+
+export const FinancialPeriodListItemSchema = registry.register(
+  'FinancialPeriodListItem',
+  FinancialPeriodSummarySchema.extend({
+    isOpen: z.boolean(),
+    expectedEnd,
+    isOverdue: z.boolean().openapi({ description: 'Aberto com a data prevista já passada' }),
+  })
+);
+
+export const FinancialPeriodStateSchema = registry.register(
+  'FinancialPeriodState',
+  z.object({
+    id: z.string().uuid(),
+    startDate: isoDate,
+    endDate: isoDate,
+    label: z.string(),
+    isOpen: z.boolean(),
+    expectedEnd,
+    isOverdue: z.boolean(),
+  })
+);
+
+export const FinancialPeriodCloseSchema = registry.register(
+  'FinancialPeriodClose',
+  z.object({ closed: FinancialPeriodStateSchema, open: FinancialPeriodStateSchema })
+);
+
 /* ───────── agregados / overview ───────── */
 
 export const MonthlySummaryItemSchema = registry.register(

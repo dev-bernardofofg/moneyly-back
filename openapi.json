@@ -592,6 +592,92 @@
           "transactionCount"
         ]
       },
+      "FinancialPeriodListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FinancialPeriodSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "isOpen": {
+                "type": "boolean"
+              },
+              "expectedEnd": {
+                "type": "string",
+                "nullable": true,
+                "description": "Data prevista de fim, exclusiva como endDate (último dia previsto = dia anterior)",
+                "example": "2026-05-17T00:00:00.000Z"
+              },
+              "isOverdue": {
+                "type": "boolean",
+                "description": "Aberto com a data prevista já passada"
+              }
+            },
+            "required": [
+              "isOpen",
+              "expectedEnd",
+              "isOverdue"
+            ]
+          }
+        ]
+      },
+      "FinancialPeriodState": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string",
+            "example": "2026-05-17T00:00:00.000Z"
+          },
+          "endDate": {
+            "type": "string",
+            "example": "2026-05-17T00:00:00.000Z"
+          },
+          "label": {
+            "type": "string"
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "expectedEnd": {
+            "type": "string",
+            "nullable": true,
+            "description": "Data prevista de fim, exclusiva como endDate (último dia previsto = dia anterior)",
+            "example": "2026-05-17T00:00:00.000Z"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "startDate",
+          "endDate",
+          "label",
+          "isOpen",
+          "expectedEnd",
+          "isOverdue"
+        ]
+      },
+      "FinancialPeriodClose": {
+        "type": "object",
+        "properties": {
+          "closed": {
+            "$ref": "#/components/schemas/FinancialPeriodState"
+          },
+          "open": {
+            "$ref": "#/components/schemas/FinancialPeriodState"
+          }
+        },
+        "required": [
+          "closed",
+          "open"
+        ]
+      },
       "MonthlySummaryItem": {
         "type": "object",
         "properties": {
@@ -7141,8 +7227,325 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/FinancialPeriodSummary"
+                        "$ref": "#/components/schemas/FinancialPeriodListItem"
                       }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/financial-periods/close": {
+      "post": {
+        "tags": [
+          "User"
+        ],
+        "summary": "Fechar o período aberto no último dia e abrir o seguinte com a data prevista (exclusiva)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lastDay": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "expectedEnd": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                },
+                "required": [
+                  "lastDay",
+                  "expectedEnd"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FinancialPeriodClose"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/financial-periods/open": {
+      "patch": {
+        "tags": [
+          "User"
+        ],
+        "summary": "Ajustar a data prevista (exclusiva) do período aberto",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedEnd": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                },
+                "required": [
+                  "expectedEnd"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FinancialPeriodState"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/financial-periods/reopen": {
+      "post": {
+        "tags": [
+          "User"
+        ],
+        "summary": "Desfazer o último fechamento",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FinancialPeriodState"
                     },
                     "message": {
                       "type": "string"

@@ -1,4 +1,13 @@
 import { z } from 'zod';
+import { spDayString, spMidnight } from '@core/helpers/dates';
+import { DATE_ONLY_PATTERN } from '../user.constants';
+
+// Dia do calendário que existe: 2026-02-30 não vira 02/03.
+const calendarDay = (message: string) =>
+  z
+    .string()
+    .regex(DATE_ONLY_PATTERN, message)
+    .refine((value) => spDayString(spMidnight(value)) === value, message);
 
 export const updateFinancialPeriodSchema = z
   .object({
@@ -59,6 +68,16 @@ export const updateIncomeAndPeriodSchema = z
       path: ['financialDayEnd'],
     }
   );
+
+// Último dia inclusivo; data prevista exclusiva, como o endDate (o último dia exibido é o anterior).
+export const closeFinancialPeriodSchema = z.object({
+  lastDay: calendarDay('O último dia deve ser uma data no formato AAAA-MM-DD.'),
+  expectedEnd: calendarDay('A data prevista deve ser uma data no formato AAAA-MM-DD.'),
+});
+
+export const adjustExpectedEndSchema = z.object({
+  expectedEnd: calendarDay('A data prevista deve ser uma data no formato AAAA-MM-DD.'),
+});
 
 export const periodIdParamSchema = z.object({
   periodId: z.string().uuid('ID do período inválido'),

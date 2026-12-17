@@ -69,6 +69,16 @@ beforeEach(() => {
   mockedTransactions.createManyImported.mockResolvedValue([]);
 });
 
+describe('confirmTransactionImportUseCase period', () => {
+  it('settles the created rows after writing them', async () => {
+    mockedTransactions.createManyImported.mockResolvedValue([{ id: 'created' }] as never);
+
+    await confirm(CARD, { date: spMidnight('2026-10-04') });
+
+    expect(mockedPeriods.settleRows).toHaveBeenCalledWith(USER_ID, ['created']);
+  });
+});
+
 describe('confirmTransactionImportUseCase bill', () => {
   it('stores the PDF bill on the card due day, whatever the line date', async () => {
     // Vencimento empurrado pelo fim de semana: o PDF traz dia 7, o cartão vence dia 5.
