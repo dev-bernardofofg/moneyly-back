@@ -62,6 +62,11 @@ export interface ClosePeriodInput {
   expectedEnd: Date;
 }
 
+export interface StartPeriodInput {
+  startDate: Date;
+  expectedEnd: Date;
+}
+
 export interface PeriodState extends PeriodRange {
   id: string;
   label: string;

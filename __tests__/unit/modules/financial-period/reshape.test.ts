@@ -1,6 +1,6 @@
 import { spDayString, spMidnight } from '@core/helpers/dates';
 import type { PeriodRange, PeriodWindow } from '@modules/financial-period/financial-period.types';
-import { orderRangeUpdates } from '@modules/financial-period/helpers/reshape';
+import { orderRangeUpdates, planStart } from '@modules/financial-period/helpers/reshape';
 import { isOverdue, projectFutures } from '@modules/financial-period/helpers/timeline';
 
 const window = (id: string, start: string, end: string): PeriodWindow => ({
@@ -81,5 +81,27 @@ describe('orderRangeUpdates', () => {
     const current = [window('jan', '2027-01-05', '2027-02-05')];
 
     expect(orderRangeUpdates(current, current)).toEqual([]);
+  });
+});
+
+describe('planStart', () => {
+  it('lists each period once when the stored open period ended before the start', () => {
+    const periods = [
+      { ...window('dec', '2026-12-01', '2027-01-01'), expectedEnd: spMidnight('2027-01-01') },
+      { ...window('jan', '2027-01-01', '2027-02-01'), expectedEnd: null },
+    ].map((period) => ({ ...period, isActive: true }));
+
+    const edit = planStart(
+      periods,
+      [],
+      { startDate: spMidnight('2027-01-03'), expectedEnd: spMidnight('2027-02-03') },
+      spMidnight('2027-01-03')
+    );
+
+    expect(edit.periods.map(({ id }) => id)).toEqual(['dec', 'jan']);
+    expect(days(edit.periods)).toEqual([
+      ['2026-12-01', '2027-01-03'],
+      ['2027-01-03', '2027-02-03'],
+    ]);
   });
 });

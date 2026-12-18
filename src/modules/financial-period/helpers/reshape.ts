@@ -4,10 +4,18 @@ import type {
   PeriodRange,
   PeriodWindow,
   PlannedPeriod,
+  StartPeriodInput,
   TimelineEdit,
   TimelinePeriod,
 } from '../financial-period.types';
-import { effectiveEnd, nextDay, projectFutures } from './timeline';
+import {
+  effectiveEnd,
+  missingPeriods,
+  nextDay,
+  openOf,
+  pickContaining,
+  projectFutures,
+} from './timeline';
 
 const byStart = (a: PeriodRange, b: PeriodRange) => a.startDate.getTime() - b.startDate.getTime();
 
@@ -98,6 +106,73 @@ export function planAdjust(
     ],
     sourceIds: [open.id, ...ids],
     dropIds: [],
+    clearPreviousIds: [],
+  };
+}
+
+// Período que não é o aberto nem futuro: sem estado, e nenhum fechamento dele pode ser desfeito.
+function pastPeriod(id: string | null, { startDate, endDate }: PeriodRange): PlannedPeriod {
+  return { id, startDate, endDate, expectedEnd: null, previousExpectedEnd: null };
+}
+
+/**
+ * Período atual informado no primeiro acesso. O que começa antes do início fica para trás, com o
+ * último indo até ele; o que começa do início até o fim do aberto é absorvido; o resto é futuro
+ * reprojetado. `rowDates` são as datas de referência das linhas: todas precisam caber na linha do
+ * tempo, com períodos novos antes ou depois se faltar. Aplicar de novo não muda nada.
+ */
+export function planStart(
+  periods: TimelinePeriod[],
+  rowDates: Date[],
+  { startDate, expectedEnd }: StartPeriodInput,
+  today: Date
+): TimelineEdit {
+  const next: OpenRange = { startDate, endDate: effectiveEnd(expectedEnd, today), expectedEnd };
+  let open = openOf(periods);
+  // Aberto vencido antes do início (nenhuma rota o estendeu) já é passado: não vira o atual.
+  if (open && open.endDate <= startDate) open = null;
+  if (!open) open = pickContaining(periods, today);
+  let openId: string | null = null;
+  let boundary = next.endDate;
+  if (open) {
+    openId = open.id;
+    boundary = open.endDate;
+  }
+  const others = periods.filter((period) => period.id !== openId).sort(byStart);
+
+  const past = others
+    .filter((period) => period.startDate < startDate)
+    .map((period) => pastPeriod(period.id, period));
+  const previous = past[past.length - 1];
+  if (previous) previous.endDate = startDate;
+
+  let first: PeriodRange = { startDate, endDate: expectedEnd };
+  if (past[0]) first = past[0];
+  let earliest = first.startDate;
+  const futures = others.filter((period) => period.startDate >= boundary);
+  // As datas das linhas são conhecidas: só elas obrigam a criar período, não os fins antigos.
+  let coverUntil = next.endDate;
+  for (const date of rowDates) {
+    if (date < earliest) earliest = date;
+    if (date >= coverUntil) coverUntil = nextDay(date);
+  }
+  const backward = missingPeriods([first], earliest).map((range) => pastPeriod(null, range));
+
+  return {
+    periods: [
+      ...backward,
+      ...past,
+      { id: openId, ...next, previousExpectedEnd: null },
+      ...assignFutures(
+        next,
+        futures.map(({ id }) => id),
+        coverUntil
+      ),
+    ],
+    sourceIds: periods.map(({ id }) => id),
+    dropIds: others
+      .filter((period) => period.startDate >= startDate && period.startDate < boundary)
+      .map(({ id }) => id),
     clearPreviousIds: [],
   };
 }

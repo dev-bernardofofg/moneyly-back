@@ -17,6 +17,7 @@ import {
   adjustExpectedEndSchema,
   closeFinancialPeriodSchema,
   periodIdParamSchema,
+  startFinancialPeriodSchema,
   updateFinancialPeriodSchema,
   updateIncomeAndPeriodSchema,
 } from './schemas/user.schema';
@@ -50,6 +51,15 @@ route({
   tag: 'User',
   summary: 'Listar períodos financeiros',
   ok: ok(wrapSuccess(z.array(FinancialPeriodListItemSchema))),
+});
+route({
+  method: 'post',
+  path: '/user/financial-periods/start',
+  tag: 'User',
+  summary:
+    'Primeiro acesso: definir o início do período atual e a data prevista (exclusiva); 409 depois dele',
+  body: startFinancialPeriodSchema,
+  ok: ok(wrapSuccess(FinancialPeriodStateSchema)),
 });
 route({
   method: 'post',

@@ -6,6 +6,7 @@ import {
   getFinancialPeriods,
   getMe,
   reopenFinancialPeriod,
+  startFinancialPeriod,
   updateFinancialPeriod,
   updateIncomeAndPeriod,
 } from './user.controller';
@@ -15,6 +16,7 @@ import {
   adjustExpectedEndSchema,
   closeFinancialPeriodSchema,
   periodIdParamSchema,
+  startFinancialPeriodSchema,
   updateFinancialPeriodSchema,
   updateIncomeAndPeriodSchema,
 } from './schemas/user.schema';
@@ -40,6 +42,13 @@ UserRouters.put(
 );
 
 UserRouters.get('/financial-periods', authenticateUser, getFinancialPeriods);
+
+UserRouters.post(
+  '/financial-periods/start',
+  authenticateUser,
+  validateBody(startFinancialPeriodSchema),
+  startFinancialPeriod
+);
 
 UserRouters.post(
   '/financial-periods/close',

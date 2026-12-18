@@ -2,7 +2,10 @@ import { spDayString, spMidnight } from '@core/helpers/dates';
 import type { FinancialPeriod } from '@infra/db/schema.types';
 import { financialPeriodService } from '@modules/financial-period/financial-period.service';
 import type { RebucketRow } from '@modules/financial-period/financial-period.types';
+import { referenceDateOf } from '@modules/financial-period/helpers/rebucket';
+import { containing } from '@modules/financial-period/helpers/timeline';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
+import { startFinancialPeriodUseCase } from '@modules/user/use-cases/start-financial-period.use-case';
 
 interface MockNotification {
   id: string;
@@ -17,6 +20,7 @@ const mockDb = {
   days: { financialDayStart: 5 as number | null, financialDayEnd: 5 as number | null },
   lock: Promise.resolve() as Promise<unknown>,
   nextId: 0,
+  firstAccess: true as boolean | null,
 };
 
 jest.mock('@modules/financial-period/repositories/financial-period.repository', () => {
@@ -47,8 +51,8 @@ jest.mock('@modules/financial-period/repositories/financial-period.repository', 
       findTimeline: jest.fn(async () => [...mockDb.periods].sort(byStart)),
       withTimelineLock: jest.fn((_userId: string, work: (tx: unknown) => Promise<unknown>) => {
         const run = mockDb.lock.then(async () => {
-          const { periods, rows, notifications } = mockDb;
-          const snapshot = JSON.stringify({ periods, rows, notifications });
+          const { periods, rows, notifications, firstAccess } = mockDb;
+          const snapshot = JSON.stringify({ periods, rows, notifications, firstAccess });
           try {
             return await work({});
           } catch (error) {
@@ -58,6 +62,7 @@ jest.mock('@modules/financial-period/repositories/financial-period.repository', 
             mockDb.periods = restored.periods;
             mockDb.rows = restored.rows;
             mockDb.notifications = restored.notifications;
+            mockDb.firstAccess = restored.firstAccess;
             throw error;
           }
         });
@@ -124,6 +129,17 @@ jest.mock('@modules/financial-period/repositories/financial-period.repository', 
     },
   };
 });
+
+jest.mock('@modules/user/repositories/user.repository', () => ({
+  userRepository: {
+    // Mesmo compare-and-set do banco: só encerra quem ainda está no primeiro acesso.
+    finishFirstAccess: jest.fn(async () => {
+      if (mockDb.firstAccess !== true) return false;
+      mockDb.firstAccess = false;
+      return true;
+    }),
+  },
+}));
 
 const USER = 'user-1';
 
@@ -199,6 +215,7 @@ beforeEach(() => {
   mockDb.notifications = [];
   mockDb.days = { financialDayStart: 5, financialDayEnd: 5 };
   mockDb.nextId = 0;
+  mockDb.firstAccess = true;
 });
 
 afterAll(() => jest.useRealTimers());
@@ -839,5 +856,276 @@ describe('settleRows', () => {
 
     expect(placement()).toEqual({ stale: 'jan', fine: 'dec' });
     expect(financialPeriodRepository.setTransactionsPeriod).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('startFinancialPeriodUseCase', () => {
+  const start = (startDate: string, expectedEnd: string) =>
+    startFinancialPeriodUseCase(USER, {
+      startDate: spMidnight(startDate),
+      expectedEnd: spMidnight(expectedEnd),
+    });
+
+  const openId = () => mockDb.periods.find((p) => p.expectedEnd)!.id;
+
+  const assertConsistent = () => {
+    const sorted = [...mockDb.periods].sort(
+      (a, b) => a.startDate.getTime() - b.startDate.getTime()
+    );
+    sorted.slice(1).forEach((p, index) => {
+      expect(spDayString(p.startDate)).toBe(spDayString(sorted[index]!.endDate));
+    });
+    expect(sorted.filter((p) => p.expectedEnd)).toHaveLength(1);
+    for (const stored of mockDb.rows) {
+      const found = containing(sorted, referenceDateOf(stored));
+      expect([stored.id, stored.periodId]).toEqual([stored.id, found?.id]);
+    }
+    for (const { periodId } of mockDb.notifications) {
+      expect(sorted.map(({ id }) => id)).toContain(periodId);
+    }
+  };
+
+  const expectNoWrite = () => {
+    expect(financialPeriodRepository.insertPeriods).not.toHaveBeenCalled();
+    expect(financialPeriodRepository.setRange).not.toHaveBeenCalled();
+    expect(financialPeriodRepository.setOpenState).not.toHaveBeenCalled();
+    expect(financialPeriodRepository.setTransactionsPeriod).not.toHaveBeenCalled();
+  };
+
+  // Período que o primeiro uso cria com os dias padrão (1 a 31).
+  const autoOpen = () => period('auto', '2026-12-01', '2027-01-01', '2027-01-01');
+
+  beforeEach(() => today('2026-12-17'));
+
+  it('creates the current period for a new user without any period', async () => {
+    const open = await start('2026-12-05', '2027-01-05');
+
+    expect(ranges()).toEqual([[open.id, '2026-12-05', '2027-01-05']]);
+    expect(stateOf(open.id)).toEqual({ expectedEnd: '2027-01-05', previousExpectedEnd: null });
+    expect(open).toMatchObject({ isOpen: true, isOverdue: false });
+    expect(mockDb.firstAccess).toBe(false);
+  });
+
+  it('reshapes the open period that first use already created, keeping its id', async () => {
+    mockDb.periods = [autoOpen()];
+
+    await start('2026-12-05', '2027-01-05');
+
+    expect(ranges()).toEqual([['auto', '2026-12-05', '2027-01-05']]);
+    expect(stateOf('auto')).toEqual({ expectedEnd: '2027-01-05', previousExpectedEnd: null });
+    expect(mockDb.firstAccess).toBe(false);
+  });
+
+  it('accepts a start in the past month and reprojects the futures', async () => {
+    mockDb.periods = [autoOpen(), period('jan', '2027-01-01', '2027-02-01')];
+
+    await start('2026-11-20', '2026-12-20');
+
+    expect(ranges()).toEqual([
+      ['auto', '2026-11-20', '2026-12-20'],
+      ['jan', '2026-12-20', '2027-01-20'],
+    ]);
+  });
+
+  it('accepts a start of today', async () => {
+    mockDb.periods = [autoOpen()];
+
+    await start('2026-12-17', '2027-01-17');
+
+    expect(ranges()).toEqual([['auto', '2026-12-17', '2027-01-17']]);
+  });
+
+  it('ends the open period tomorrow when the expected end already passed', async () => {
+    mockDb.periods = [autoOpen()];
+
+    const open = await start('2026-11-05', '2026-12-05');
+
+    expect(ranges()).toEqual([['auto', '2026-11-05', '2026-12-18']]);
+    expect(stateOf('auto').expectedEnd).toBe('2026-12-05');
+    expect(open.isOverdue).toBe(true);
+  });
+
+  it('refuses a start in the future without writing', async () => {
+    mockDb.periods = [autoOpen()];
+
+    await expect(start('2026-12-18', '2027-01-18')).rejects.toMatchObject({ status: 400 });
+
+    expect(mockDb.firstAccess).toBe(true);
+    expectNoWrite();
+  });
+
+  it.each(['2026-12-05', '2026-12-04'])(
+    'refuses the expected end %s, not after the start',
+    async (expectedEnd) => {
+      await expect(start('2026-12-05', expectedEnd)).rejects.toMatchObject({ status: 400 });
+
+      expect(mockDb.firstAccess).toBe(true);
+      expectNoWrite();
+    }
+  );
+
+  it.each([false, null])('refuses with 409 when firstAccess is %s', async (firstAccess) => {
+    mockDb.firstAccess = firstAccess;
+    mockDb.periods = [autoOpen()];
+
+    await expect(start('2026-12-05', '2027-01-05')).rejects.toMatchObject({ status: 409 });
+
+    expect(ranges()).toEqual([['auto', '2026-12-01', '2027-01-01']]);
+    expectNoWrite();
+  });
+
+  it('lets only one of two concurrent requests through', async () => {
+    const results = await Promise.allSettled([
+      start('2026-12-05', '2027-01-05'),
+      start('2026-12-10', '2027-01-10'),
+    ]);
+
+    expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'rejected']);
+    expect(mockDb.periods.map((p) => spDayString(p.startDate))).toEqual(['2026-12-05']);
+  });
+
+  // Onboarding abandonado: o aberto ficou vencido porque nenhuma rota o estendeu.
+  it.each([
+    ['with a stored future', [period('jan', '2027-01-01', '2027-02-01')], 'jan'],
+    ['without any future', [], 'new-0'],
+  ])('keeps a stale open period as the previous one, %s', async (_case, futures, expected) => {
+    today('2027-01-03');
+    mockDb.periods = [autoOpen(), ...futures];
+    mockDb.rows = [row('dec', 'auto', '2026-12-10')];
+    if (futures.length > 0) mockDb.rows.push(row('jan', 'jan', '2027-01-03'));
+
+    await start('2027-01-03', '2027-02-03');
+
+    expect(ranges()).toEqual([
+      ['auto', '2026-12-01', '2027-01-03'],
+      [expected, '2027-01-03', '2027-02-03'],
+    ]);
+    expect(stateOf('auto')).toEqual({ expectedEnd: null, previousExpectedEnd: null });
+    assertConsistent();
+  });
+
+  describe('with rows', () => {
+    beforeEach(() => {
+      mockDb.periods = [
+        period('nov', '2026-11-01', '2026-12-01'),
+        autoOpen(),
+        period('jan', '2027-01-01', '2027-02-01'),
+      ];
+      mockDb.rows = [
+        row('oct', 'nov', '2026-11-03'),
+        row('late-nov', 'nov', '2026-11-20'),
+        row('early-dec', 'auto', '2026-12-02'),
+        row('mid-dec', 'auto', '2026-12-10'),
+        cardRow('card', 'auto', '2026-12-12', '2027-01-05'),
+        salaryRow('salary', 'auto', '2026-12-16'),
+        row('next', 'jan', '2027-01-15'),
+      ];
+      mockDb.notifications = [{ id: 'n1', periodId: 'jan' }];
+    });
+
+    it('stretches the previous period when the start is later than the open one', async () => {
+      await start('2026-12-08', '2027-01-08');
+
+      expect(ranges()).toEqual([
+        ['nov', '2026-11-01', '2026-12-08'],
+        ['auto', '2026-12-08', '2027-01-08'],
+        ['jan', '2027-01-08', '2027-02-08'],
+      ]);
+      expect(placement()).toMatchObject({ 'early-dec': 'nov', 'mid-dec': 'auto', next: 'jan' });
+      assertConsistent();
+    });
+
+    it('cuts the previous period when the start falls inside it', async () => {
+      await start('2026-11-15', '2026-12-20');
+
+      expect(ranges()).toEqual([
+        ['nov', '2026-11-01', '2026-11-15'],
+        ['auto', '2026-11-15', '2026-12-20'],
+        ['jan', '2026-12-20', '2027-01-20'],
+      ]);
+      expect(placement()).toMatchObject({ oct: 'nov', 'late-nov': 'auto', 'early-dec': 'auto' });
+      assertConsistent();
+    });
+
+    it('absorbs a period that starts inside the new open one and keeps its notification', async () => {
+      mockDb.notifications.push({ id: 'n2', periodId: 'nov' });
+
+      await start('2026-11-01', '2026-12-20');
+
+      expect(ranges()).toEqual([
+        ['auto', '2026-11-01', '2026-12-20'],
+        ['jan', '2026-12-20', '2027-01-20'],
+      ]);
+      expect(mockDb.notifications).toEqual([
+        { id: 'n1', periodId: 'jan' },
+        { id: 'n2', periodId: openId() },
+      ]);
+      assertConsistent();
+    });
+
+    it('creates monthly periods for rows left before the first one', async () => {
+      mockDb.periods = [autoOpen()];
+      mockDb.rows = [row('old', 'auto', '2026-12-02'), row('new', 'auto', '2026-12-16')];
+      mockDb.notifications = [];
+
+      await start('2026-12-15', '2027-01-15');
+
+      expect(ranges()).toEqual([
+        [mockDb.periods.find((p) => p.id !== 'auto')!.id, '2026-11-15', '2026-12-15'],
+        ['auto', '2026-12-15', '2027-01-15'],
+      ]);
+      assertConsistent();
+    });
+
+    it('creates the following period for rows past the new open end', async () => {
+      mockDb.periods = [autoOpen()];
+      mockDb.rows = [row('tail', 'auto', '2026-12-28')];
+      mockDb.notifications = [];
+
+      await start('2026-11-20', '2026-12-20');
+
+      expect(mockDb.periods.find((p) => p.id !== 'auto')).toMatchObject({
+        startDate: spMidnight('2026-12-20'),
+        endDate: spMidnight('2027-01-20'),
+      });
+      assertConsistent();
+    });
+
+    it('leaves no earlier close to be undone', async () => {
+      await financialPeriodService.closePeriod(USER, {
+        lastDay: spMidnight('2026-12-15'),
+        expectedEnd: spMidnight('2027-01-16'),
+      });
+
+      await start('2026-12-16', '2027-01-16');
+
+      await expect(financialPeriodService.reopenPeriod(USER)).rejects.toThrow(
+        'Não há fechamento para desfazer'
+      );
+      assertConsistent();
+    });
+
+    it('succeeds again when firstAccess stayed true after the timeline was written', async () => {
+      await start('2026-11-15', '2026-12-20');
+      const written = { periods: ranges(), rows: placement() };
+      mockDb.firstAccess = true;
+
+      await start('2026-11-15', '2026-12-20');
+
+      expect({ periods: ranges(), rows: placement() }).toEqual(written);
+      expect(mockDb.firstAccess).toBe(false);
+    });
+
+    it('changes nothing when a write fails in the middle', async () => {
+      const before = { periods: ranges(), rows: placement() };
+      jest
+        .mocked(financialPeriodRepository.setTransactionsPeriod)
+        .mockRejectedValueOnce(new Error('boom'));
+
+      await expect(start('2026-11-15', '2026-12-20')).rejects.toThrow('boom');
+
+      expect({ periods: ranges(), rows: placement() }).toEqual(before);
+      expect(mockDb.firstAccess).toBe(true);
+    });
   });
 });

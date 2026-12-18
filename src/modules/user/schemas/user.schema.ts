@@ -83,6 +83,11 @@ export const adjustExpectedEndSchema = z.object({
   expectedEnd: calendarDay('A data prevista deve ser uma data no formato AAAA-MM-DD.'),
 });
 
+export const startFinancialPeriodSchema = z.object({
+  startDate: calendarDay('O início do período deve ser uma data no formato AAAA-MM-DD.'),
+  expectedEnd: calendarDay('A data prevista deve ser uma data no formato AAAA-MM-DD.'),
+});
+
 export const periodIdParamSchema = z.object({
   periodId: z.string().uuid('ID do período inválido'),
 });
