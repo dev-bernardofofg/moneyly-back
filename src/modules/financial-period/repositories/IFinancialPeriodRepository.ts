@@ -43,7 +43,6 @@ export interface IFinancialPeriodRepository {
     toId: string
   ): Promise<void>;
   deleteEmptyPeriods(tx: DbTransaction, userId: string, ids: string[]): Promise<number>;
-  deactivatePeriods(userId: string): Promise<void>;
   findAllByUserWithTransactionCount(
     userId: string,
     includeInactive?: boolean

@@ -196,13 +196,6 @@ export const financialPeriodRepository = {
     return deleted.length;
   },
 
-  async deactivatePeriods(userId: string): Promise<void> {
-    await db
-      .update(financialPeriods)
-      .set({ isActive: false, updatedAt: new Date() })
-      .where(eq(financialPeriods.userId, userId));
-  },
-
   // Inativo sem lançamento fica de fora por padrão; a fatura informada ainda pode cair nele.
   async findAllByUserWithTransactionCount(
     userId: string,
