@@ -1,14 +1,11 @@
 import type { FinancialPeriod } from '@infra/db/schema.types';
-import {
-  generatesPeriod,
-  getCurrentFinancialPeriod,
-  legacyBoundaryOf,
-} from '../helpers/financial-period';
+import { getCurrentFinancialPeriod, legacyBoundaryOf } from '../helpers/financial-period';
 import { getPeriodDays } from '../helpers/period-days';
 import { effectiveEnd, pickContaining, rangesToCover } from '../helpers/timeline';
 import type { DbTransaction, PeriodDays, PeriodRange } from '../financial-period.types';
 import { financialPeriodRepository } from '../repositories/financial-period.repository';
 import { extendOverdue } from './extend-overdue.use-case';
+import { normalizeLegacyEnds } from './normalize-legacy-ends.use-case';
 
 // Usuário sem nenhum período: o primeiro sai dos dias do perfil, com o fim exclusivo.
 const seedRange = (days: PeriodDays, today: Date): PeriodRange => {
@@ -20,9 +17,8 @@ const seedRange = (days: PeriodDays, today: Date): PeriodRange => {
 };
 
 /**
- * Antes do script de migração ninguém tem período aberto. Os períodos que a regra antiga gravou com
- * os dias atuais passam a ter o fim exclusivo (com 5 a 5 já têm), e o que contém hoje abre com o
- * fim atual como data prevista.
+ * Antes do script de migração ninguém tem período aberto. Os fins antigos viram exclusivos, e o que
+ * contém hoje abre com o fim atual como data prevista.
  */
 const openFirst = async (
   tx: DbTransaction,
@@ -31,27 +27,7 @@ const openFirst = async (
   today: Date
 ): Promise<void> => {
   const days = await getPeriodDays(userId);
-  for (const period of periods) {
-    if (!generatesPeriod(days, period)) continue;
-    const endDate = legacyBoundaryOf(days, period);
-    if (!endDate || endDate.getTime() === period.endDate.getTime()) continue;
-    // Esticar o fim por cima do início de outro período (dias antigos) criaria sobreposição.
-    const taken = periods.some(
-      (other) =>
-        other !== period &&
-        ((other.startDate.getTime() === period.startDate.getTime() &&
-          other.endDate.getTime() === endDate.getTime()) ||
-          (other.startDate >= period.endDate && other.startDate < endDate))
-    );
-    if (taken) continue;
-    await financialPeriodRepository.setRange(tx, userId, {
-      id: period.id,
-      startDate: period.startDate,
-      endDate,
-    });
-  }
-
-  const normalized = await financialPeriodRepository.findTimeline(userId, tx);
+  const normalized = await normalizeLegacyEnds(tx, userId, days, periods);
   let current = pickContaining(normalized, today);
   if (!current) {
     let ranges = rangesToCover(normalized, today);

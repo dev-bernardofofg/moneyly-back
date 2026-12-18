@@ -984,6 +984,22 @@ describe('startFinancialPeriodUseCase', () => {
     expect(mockDb.periods.map((p) => spDayString(p.startDate))).toEqual(['2026-12-05']);
   });
 
+  // Dias 1 a 31: a regra antiga gravava o fim no último dia do mês, que ficava sem período.
+  it('closes the gaps of legacy periods before re-filing the rows', async () => {
+    mockDb.days = { financialDayStart: 1, financialDayEnd: 31 };
+    mockDb.periods = [
+      period('oct', '2026-10-01', '2026-10-31'),
+      period('nov', '2026-11-01', '2026-11-30'),
+      period('dec', '2026-12-01', '2026-12-31'),
+    ];
+    mockDb.rows = [row('last-day', 'oct', '2026-10-31')];
+
+    await start('2026-12-16', '2027-01-16');
+
+    expect(placement()).toEqual({ 'last-day': 'oct' });
+    assertConsistent();
+  });
+
   // Onboarding abandonado: o aberto ficou vencido porque nenhuma rota o estendeu.
   it.each([
     ['with a stored future', [period('jan', '2027-01-01', '2027-02-01')], 'jan'],

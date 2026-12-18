@@ -1,8 +1,11 @@
 import { periodStateOf } from '../helpers/financial-period';
+import { getPeriodDays } from '../helpers/period-days';
 import { referenceDateOf } from '../helpers/rebucket';
 import { planStart } from '../helpers/reshape';
+import { openOf } from '../helpers/timeline';
 import type { DbTransaction, PeriodState, StartPeriodInput } from '../financial-period.types';
 import { financialPeriodRepository } from '../repositories/financial-period.repository';
+import { normalizeLegacyEnds } from './normalize-legacy-ends.use-case';
 import { reshapeTimeline } from './reshape-timeline.use-case';
 
 /**
@@ -15,7 +18,12 @@ export const startPeriod = async (
   input: StartPeriodInput,
   today: Date
 ): Promise<PeriodState> => {
-  const timeline = await financialPeriodRepository.findTimeline(userId, tx);
+  let timeline = await financialPeriodRepository.findTimeline(userId, tx);
+  // Gravada a data prevista, o primeiro uso não roda mais: fim antigo ficaria com buraco para sempre.
+  if (timeline.length > 0 && !openOf(timeline)) {
+    const days = await getPeriodDays(userId);
+    timeline = await normalizeLegacyEnds(tx, userId, days, timeline);
+  }
   const rows = await financialPeriodRepository.findRebucketRows(tx, userId, {
     periodIds: timeline.map(({ id }) => id),
   });
