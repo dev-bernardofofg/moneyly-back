@@ -5,6 +5,8 @@ export interface FinancialPeriod {
   endDate: Date;
 }
 
+export type PeriodRange = FinancialPeriod;
+
 export interface CreateFinancialPeriodData {
   userId: string;
   startDate: Date;
