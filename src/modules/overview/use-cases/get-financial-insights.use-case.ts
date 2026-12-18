@@ -1,5 +1,5 @@
 import { NotFoundError } from '@core/errors';
-import { financialPeriodService, formatPeriodLabel } from '@modules/financial-period';
+import { financialPeriodService, periodLabelOf } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { cardUnpostedByPeriod } from '@modules/transaction/use-cases/card-unposted.use-case';
@@ -28,11 +28,11 @@ export const getFinancialInsightsUseCase = async (userId: string, periodId?: str
     id: item.id,
     startDate: new Date(item.startDate),
     endDate: new Date(item.endDate),
-    label: formatPeriodLabel(new Date(item.startDate), new Date(item.endDate)),
+    label: periodLabelOf(item),
   }));
 
   // Em andamento: as contas recorrentes que ainda vão cair entram na previsão de gasto.
-  const isOpen = Date.now() <= new Date(period.endDate).getTime();
+  const isOpen = Date.now() < new Date(period.endDate).getTime();
   const [totals, projection] = await Promise.all([
     transactionRepository.sumByPeriodAndCategory(
       userId,

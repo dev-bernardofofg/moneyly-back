@@ -1,4 +1,4 @@
-import { formatPeriodLabel } from '@modules/financial-period';
+import { periodLabelOf } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 
 export const getAvailablePeriodsUseCase = async (userId: string) => {
@@ -8,7 +8,7 @@ export const getAvailablePeriodsUseCase = async (userId: string) => {
     id: p.id,
     startDate: p.startDate,
     endDate: p.endDate,
-    label: formatPeriodLabel(p.startDate, p.endDate),
+    label: periodLabelOf(p),
     transactionCount: p.transactionCount,
   }));
 };

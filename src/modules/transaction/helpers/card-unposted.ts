@@ -1,12 +1,10 @@
 import { sumAmounts } from '@core/helpers/amount';
 import type { Account } from '@infra/db/schema.types';
 import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
-import { closingDateOf, dueClosingIn } from '@modules/account/helpers/billing-date';
-import type { PeriodDays } from '@modules/financial-period/financial-period.types';
-import { getCurrentFinancialPeriod } from '@modules/financial-period/helpers/financial-period';
+import { closingDateOf, duesClosingIn } from '@modules/account/helpers/billing-date';
+import { pickContaining } from '@modules/financial-period/helpers/timeline';
 import { CARD_UNPOSTED_CATEGORY } from '../transaction.constants';
 import type {
-  CardBillAttribution,
   CardBillClosing,
   CardUnpostedRow,
   UnpostedFilters,
@@ -15,34 +13,26 @@ import type {
 } from '../transaction.types';
 
 /**
- * Fatura de cada cartão que fecha em cada período, pela mesma regra das faturas do período. Dois
- * períodos guardados com o mesmo início casam com a mesma fatura: ela fica com o que a escrita
- * usaria pelos dias atuais, ou com o primeiro.
+ * Faturas de cada cartão que fecham em cada período: zero, uma ou várias. Períodos gravados que se
+ * sobrepõem (antes da migração) casam com a mesma fatura: ela conta no que a escrita usaria para o
+ * fechamento dela, onde estão as compras lançadas.
  */
 export const billsClosingIn = (
   cards: Pick<Account, 'id' | 'closingDay' | 'dueDay'>[],
-  periods: UnpostedPeriod[],
-  days: PeriodDays
+  periods: UnpostedPeriod[]
 ): CardBillClosing[] => {
-  const bills = new Map<string, CardBillAttribution>();
+  const bills = new Map<string, CardBillClosing>();
   for (const card of cards) {
     for (const period of periods) {
-      const due = dueClosingIn(card, period, days);
-      if (!due) continue;
-      const closing = closingDateOf(due, card.closingDay!, card.dueDay!);
-      const writes = getCurrentFinancialPeriod(
-        days.financialDayStart,
-        days.financialDayEnd,
-        closing
-      );
-      const isWritePeriod = period.endDate.getTime() === writes.endDate.getTime();
-      const key = `${card.id}:${due.getTime()}`;
-      const current = bills.get(key);
-      if (current && (current.isWritePeriod || !isWritePeriod)) continue;
-      bills.set(key, { bill: { periodId: period.id, accountId: card.id, due }, isWritePeriod });
+      for (const due of duesClosingIn(card, period)) {
+        const key = `${card.id}:${due.getTime()}`;
+        if (bills.has(key)) continue;
+        const owner = pickContaining(periods, closingDateOf(due, card.closingDay!, card.dueDay!))!;
+        bills.set(key, { periodId: owner.id, accountId: card.id, due });
+      }
     }
   }
-  return [...bills.values()].map(({ bill }) => bill);
+  return [...bills.values()];
 };
 
 /** "Não detalhado" não é categoria gravada: a coluna é uuid e a busca pelas linhas quebraria. */

@@ -85,11 +85,6 @@ export interface AvailablePeriod {
   transactionCount: number;
 }
 
-export interface FinancialDays {
-  startDay: number;
-  endDay: number;
-}
-
 export interface BalanceAccount {
   id: string;
   type: 'checking' | 'credit_card' | 'savings';

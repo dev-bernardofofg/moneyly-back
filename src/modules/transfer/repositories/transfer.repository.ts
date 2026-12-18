@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lt, lte, or } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, or } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { transfers } from '@infra/db/schema';
 import type { NewTransfer, Transfer } from '@infra/db/schema.types';
@@ -24,9 +24,7 @@ export const transferRepository = {
     return db
       .select()
       .from(transfers)
-      .where(
-        and(eq(transfers.userId, userId), gte(transfers.date, start), lte(transfers.date, end))
-      )
+      .where(and(eq(transfers.userId, userId), gte(transfers.date, start), lt(transfers.date, end)))
       .orderBy(desc(transfers.date));
   },
 

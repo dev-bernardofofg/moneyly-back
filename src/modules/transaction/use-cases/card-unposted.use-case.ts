@@ -1,6 +1,5 @@
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
-import { financialPeriodService } from '@modules/financial-period';
 import { billsClosingIn, unpostedRowsOf } from '../helpers/card-unposted';
 import { transactionRepository } from '../repositories/transaction.repository';
 import type { CardUnpostedRow, UnpostedPeriod } from '../transaction.types';
@@ -17,13 +16,12 @@ export const cardUnpostedByPeriod = async (
   const byPeriod = new Map(periods.map(({ id }) => [id, [] as CardUnpostedRow[]]));
   if (periods.length === 0) return byPeriod;
 
-  const [accounts, days, openBills] = await Promise.all([
+  const [accounts, openBills] = await Promise.all([
     accountRepository.findActiveByUserId(userId),
-    financialPeriodService.getEffectivePeriodDays(userId),
     cardOpenBillRepository.findByUserId(userId),
   ]);
   const cards = accounts.filter((account) => account.type === 'credit_card');
-  const bills = billsClosingIn(cards, periods, days);
+  const bills = billsClosingIn(cards, periods);
   if (bills.length === 0) return byPeriod;
 
   const from = bills.reduce(

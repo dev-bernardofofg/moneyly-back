@@ -1,6 +1,6 @@
 /**
  * Interface pública do módulo financial-period (interno, sem router).
- * Períodos financeiros pessoais (financialDayStart..End, timezone São Paulo).
+ * Períodos financeiros: linha do tempo [startDate, endDate) gravada, um aberto por usuário.
  */
 export { financialPeriodService } from './financial-period.service';
 export { ensurePeriodExists } from './middlewares/ensure-period-exists';

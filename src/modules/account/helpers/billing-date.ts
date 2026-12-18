@@ -1,7 +1,6 @@
 import { spMidnightOf, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import type { FinancialPeriod, PeriodDays } from '@modules/financial-period/financial-period.types';
-import { getCurrentFinancialPeriod } from '@modules/financial-period/helpers/financial-period';
+import type { PeriodRange } from '@modules/financial-period/financial-period.types';
 
 /**
  * Vencimento da fatura que recebe uma compra. Compra no dia do fechamento ou depois cai
@@ -23,24 +22,20 @@ export function closingDateOf(due: Date, closingDay: number, dueDay: number): Da
   return spMidnightOf(year, closingMonth, closingDay);
 }
 
-/** Vencimento da fatura que fecha no período. */
-export function dueClosingIn(
+/** Vencimento de cada fatura que fecha em [startDate, endDate): período curto pode não ter nenhuma. */
+export function duesClosingIn(
   { closingDay, dueDay }: Pick<Account, 'closingDay' | 'dueDay'>,
-  { startDate }: Pick<FinancialPeriod, 'startDate'>,
-  { financialDayStart, financialDayEnd }: PeriodDays
-): Date | null {
-  if (!closingDay || !dueDay) return null;
+  { startDate, endDate }: PeriodRange
+): Date[] {
+  if (!closingDay || !dueDay) return [];
   const { year, month } = spParts(startDate);
-  for (const offset of [0, 1]) {
+  const dueOffset = dueDay > closingDay ? 0 : 1;
+  const dues: Date[] = [];
+  for (let offset = 0; spMidnightOf(year, month + offset, closingDay) < endDate; offset++) {
     const closing = spMidnightOf(year, month + offset, closingDay);
-    // Mesma regra da escrita: fechamento depois do fim e antes do próximo início é deste período.
-    const period = getCurrentFinancialPeriod(financialDayStart, financialDayEnd, closing);
-    if (period.startDate.getTime() === startDate.getTime()) {
-      const dueOffset = dueDay > closingDay ? offset : offset + 1;
-      return spMidnightOf(year, month + dueOffset, dueDay);
-    }
+    if (closing >= startDate) dues.push(spMidnightOf(year, month + offset + dueOffset, dueDay));
   }
-  return null;
+  return dues;
 }
 
 /** Vencimento gravado na compra: só cartão com fechamento e vencimento tem fatura. */

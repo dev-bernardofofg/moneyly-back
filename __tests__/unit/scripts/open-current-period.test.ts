@@ -500,12 +500,150 @@ describe('planTimeline', () => {
 
     expect(planTimeline(periods, activity(), today)).toEqual({ ...emptyWrites, conflicts: [] });
   });
+});
 
-  it('se recusa a rodar quando já existe período aberto', () => {
-    const open = { ...period('dec', '2026-12-01', '2027-01-01') };
-    open.expectedEnd = spMidnight('2027-01-01');
+// Aplica o plano numa cópia, como applyPlan faria no banco.
+const applied = (periods: TimelinePeriod[], plan: ReturnType<typeof planTimeline>) => {
+  const ends = new Map(plan.endUpdates.map(({ id, endDate }) => [id, endDate]));
+  const kept = periods
+    .filter(({ id }) => !plan.deleteIds.includes(id))
+    .map((stored) => {
+      const next = { ...stored };
+      const endDate = ends.get(stored.id);
+      if (endDate) next.endDate = endDate;
+      if (stored.id === plan.openId) next.expectedEnd = plan.expectedEnd;
+      return next;
+    });
+  const fills = plan.fills.map((range, index) => ({
+    id: `fill${index}`,
+    ...range,
+    expectedEnd: null,
+  }));
+  return [...kept, ...fills];
+};
 
-    expect(() => planTimeline([open], activity(), today)).toThrow('já tem período aberto');
+describe('planTimeline depois que o app abriu o período', () => {
+  const opened = (id: string, start: string, end: string, expected = end): TimelinePeriod => ({
+    ...period(id, start, end),
+    expectedEnd: spMidnight(expected),
+  });
+
+  it('mantém o aberto e a data prevista dele, sem mexer nos fins de 5 a 5', () => {
+    const periods = [
+      period('nov', '2026-11-05', '2026-12-05'),
+      opened('dec', '2026-12-05', '2027-01-05'),
+      period('jan', '2027-01-05', '2027-02-05'),
+    ];
+
+    expect(planTimeline(periods, activity(['nov', 'dec']), today, daysOf(5, 5))).toEqual({
+      ...emptyWrites,
+      openId: 'dec',
+      expectedEnd: spMidnight('2027-01-05'),
+      conflicts: [],
+    });
+  });
+
+  it('não soma outro dia aos fins que o app já tornou exclusivos com 1 a 31', () => {
+    const periods = [
+      period('nov', '2026-11-01', '2026-12-01'),
+      opened('dec', '2026-12-01', '2027-01-01'),
+      period('jan', '2027-01-01', '2027-02-01'),
+    ];
+
+    const plan = planTimeline(periods, activity(['nov', 'dec']), today, daysOf(1, 31));
+
+    expect(plan.openId).toBe('dec');
+    expect(plan.endUpdates).toEqual([]);
+    expect(plan.conflicts).toEqual([]);
+  });
+
+  it('mantém o aberto estendido depois da data prevista', () => {
+    const periods = [
+      opened('dec', '2026-12-05', '2027-01-08', '2027-01-05'),
+      period('jan', '2027-01-08', '2027-02-05'),
+    ];
+
+    const plan = planTimeline(periods, activity(['dec']), spMidnight('2027-01-07'), daysOf(5, 5));
+
+    expect(plan.openId).toBe('dec');
+    expect(plan.expectedEnd).toEqual(spMidnight('2027-01-05'));
+    expect(plan.endUpdates).toEqual([]);
+    expect(plan.conflicts).toEqual([]);
+  });
+
+  it('faz a limpeza: apaga o sobreposto vazio, move as notificações e preenche o buraco', () => {
+    const periods = [
+      period('old', '2026-11-10', '2026-12-09'),
+      period('nov', '2026-11-05', '2026-12-05'),
+      opened('dec', '2026-12-05', '2027-01-05'),
+      period('mar', '2027-03-05', '2027-04-05'),
+    ];
+
+    const plan = planTimeline(periods, activity(['nov', 'mar']), today, daysOf(5, 5));
+
+    expect(plan.openId).toBe('dec');
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.deleteIds).toEqual(['old']);
+    expect(plan.notificationMoves).toEqual([{ fromId: 'old', toId: 'nov' }]);
+    expect(plan.fills).toEqual([
+      { startDate: spMidnight('2027-01-05'), endDate: spMidnight('2027-02-05') },
+      { startDate: spMidnight('2027-02-05'), endDate: spMidnight('2027-03-05') },
+    ]);
+  });
+
+  it('lista o sobreposto com movimento e não grava nada', () => {
+    const periods = [
+      period('old', '2026-11-01', '2026-11-30'),
+      period('nov', '2026-11-05', '2026-12-05'),
+      opened('dec', '2026-12-05', '2027-01-05'),
+    ];
+
+    expect(planTimeline(periods, activity(['old', 'nov']), today, daysOf(5, 5))).toEqual({
+      ...emptyWrites,
+      conflicts: [{ id: 'old', reason: 'overlap' }],
+    });
+  });
+
+  it('com dois períodos abertos, não grava nada', () => {
+    const periods = [
+      opened('nov', '2026-11-05', '2026-12-05'),
+      opened('dec', '2026-12-05', '2027-01-05'),
+    ];
+
+    expect(planTimeline(periods, activity(), today, daysOf(5, 5))).toEqual({
+      ...emptyWrites,
+      conflicts: [
+        { id: 'nov', reason: 'open' },
+        { id: 'dec', reason: 'open' },
+      ],
+    });
+  });
+
+  it.each([
+    [1, 31, monthly],
+    [
+      5,
+      5,
+      [
+        period('sep', '2026-09-05', '2026-10-05'),
+        period('old', '2026-11-01', '2026-11-30'),
+        period('nov', '2026-11-05', '2026-12-05'),
+        period('dec', '2026-12-05', '2027-01-05'),
+      ],
+    ],
+  ])('dias %i a %i: a segunda rodada não muda nada', (first, last, stored) => {
+    const done = activity(['nov', 'dec']);
+    const first_ = planTimeline(stored as TimelinePeriod[], done, today, daysOf(first, last));
+    const after = applied(stored as TimelinePeriod[], first_);
+
+    const second = planTimeline(after, done, today, daysOf(first, last));
+
+    expect(second).toEqual({
+      ...emptyWrites,
+      openId: first_.openId,
+      expectedEnd: first_.expectedEnd,
+      conflicts: [],
+    });
   });
 });
 

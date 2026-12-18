@@ -31,3 +31,26 @@ describe('periodDateFor', () => {
     );
   });
 });
+
+describe('periodDateFor a salary', () => {
+  const checking = { type: 'checking' as const, closingDay: null, dueDay: null };
+  const salary = { dayOfMonth: 5, nextExecution: spMidnight('2027-01-05') };
+
+  it('counts an early salary on the occurrence it pays', () => {
+    expect(periodDateFor(checking, spMidnight('2026-12-03'), salary)).toEqual(
+      spMidnight('2026-12-05')
+    );
+  });
+
+  it('counts a late salary on the day it fell', () => {
+    expect(periodDateFor(checking, spMidnight('2026-12-07'), salary)).toEqual(
+      spMidnight('2026-12-07')
+    );
+  });
+
+  it('follows the date when no occurrence is near', () => {
+    expect(periodDateFor(checking, spMidnight('2026-12-20'), salary)).toEqual(
+      spMidnight('2026-12-20')
+    );
+  });
+});

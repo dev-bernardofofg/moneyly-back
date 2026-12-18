@@ -1,7 +1,9 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { ptBR } from 'date-fns/locale';
-import { spMidnightOf, spParts } from '@core/helpers/dates';
-import type { FinancialPeriod } from '../financial-period.types';
+import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
+import { LEGACY_BOUNDARY_SCAN_DAYS } from '../financial-period.constants';
+import type { FinancialPeriod, PeriodDays } from '../financial-period.types';
+import { lastDayOf } from './timeline';
 
 const SAO_PAULO_TIMEZONE = 'America/Sao_Paulo';
 
@@ -51,6 +53,40 @@ export function getCurrentFinancialPeriod(
 export function isInPeriod({ startDate, endDate }: FinancialPeriod, date: Date): boolean {
   const period = getCurrentFinancialPeriod(spParts(startDate).day, spParts(endDate).day, date);
   return period.startDate.getTime() === startDate.getTime();
+}
+
+const ruleOf = ({ financialDayStart, financialDayEnd }: PeriodDays, date: Date) =>
+  getCurrentFinancialPeriod(financialDayStart, financialDayEnd, date);
+
+/** A regra antiga de gravação, com esses dias, produz exatamente este período. */
+export function generatesPeriod(
+  days: PeriodDays,
+  { startDate, endDate }: FinancialPeriod
+): boolean {
+  const { year, month, day } = spParts(startDate);
+  const rule = ruleOf(days, spMidnightPlusDays(year, month, day, 1));
+  return (
+    rule.startDate.getTime() === startDate.getTime() && rule.endDate.getTime() === endDate.getTime()
+  );
+}
+
+/** Primeiro dia, do fim gravado em diante, que a regra antiga já gravava em outro período. */
+export function legacyBoundaryOf(
+  days: PeriodDays,
+  { startDate, endDate }: FinancialPeriod
+): Date | null {
+  // 29 a 30 em fevereiro grava início e fim em 28, dia que é do período anterior.
+  let from = endDate;
+  if (endDate <= startDate) {
+    const start = spParts(startDate);
+    from = spMidnightPlusDays(start.year, start.month, start.day, 1);
+  }
+  const { year, month, day } = spParts(from);
+  for (let offset = 0; offset <= LEGACY_BOUNDARY_SCAN_DAYS; offset++) {
+    const date = spMidnightPlusDays(year, month, day, offset);
+    if (ruleOf(days, date).startDate.getTime() !== startDate.getTime()) return date;
+  }
+  return null;
 }
 
 /**
@@ -132,4 +168,9 @@ export function formatPeriodLabel(startDate: Date, endDate: Date): string {
     .split(' ')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
+}
+
+/** Label pelo último dia do período: o endDate já é o início do seguinte. */
+export function periodLabelOf({ startDate, endDate }: FinancialPeriod): string {
+  return formatPeriodLabel(startDate, lastDayOf(endDate));
 }

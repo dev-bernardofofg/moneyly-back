@@ -20,12 +20,25 @@ const tx = (over: Partial<Tx>): Tx =>
   }) as Tx;
 
 const periods: ComparativePeriod[] = [
-  { startDate: new Date('2026-03-01'), endDate: new Date('2026-03-31'), label: 'Mar' },
-  { startDate: new Date('2026-02-01'), endDate: new Date('2026-02-28'), label: 'Fev' },
-  { startDate: new Date('2026-01-01'), endDate: new Date('2026-01-31'), label: 'Jan' },
+  { startDate: new Date('2026-03-01'), endDate: new Date('2026-04-01'), label: 'Mar' },
+  { startDate: new Date('2026-02-01'), endDate: new Date('2026-03-01'), label: 'Fev' },
+  { startDate: new Date('2026-01-01'), endDate: new Date('2026-02-01'), label: 'Jan' },
 ];
 
 describe('buildComparison', () => {
+  it('counts the turn day once, in the period that starts on it', () => {
+    const r = buildComparison(
+      [
+        tx({ date: new Date('2026-04-01'), amount: 999 }),
+        tx({ date: new Date('2026-03-01'), amount: 140 }),
+        tx({ date: new Date('2026-02-01'), amount: 100 }),
+      ],
+      periods
+    );
+    expect(r.totals.currentExpense).toBe(140);
+    expect(r.totals.averageExpense).toBe(50);
+  });
+
   it('category increase → signal up + deltaPct', () => {
     const r = buildComparison(
       [
