@@ -1,13 +1,17 @@
 import { z } from 'zod';
-import { spDayString, spMidnight } from '@core/helpers/dates';
-import { DATE_ONLY_PATTERN } from '../user.constants';
+import { DATE_ONLY_RE, spDayString, spMidnight } from '@core/helpers/dates';
 
-// Dia do calendário que existe: 2026-02-30 não vira 02/03.
+// Dia que não existe (2026-02-30, 2026-13-01) vira Invalid Date, e formatá-lo lança RangeError.
+// O refine roda mesmo com o regex reprovado: formato errado fica só com o erro do regex.
+const isCalendarDay = (value: string) => {
+  if (!DATE_ONLY_RE.test(value)) return true;
+  const midnight = spMidnight(value);
+  if (Number.isNaN(midnight.getTime())) return false;
+  return spDayString(midnight) === value;
+};
+
 const calendarDay = (message: string) =>
-  z
-    .string()
-    .regex(DATE_ONLY_PATTERN, message)
-    .refine((value) => spDayString(spMidnight(value)) === value, message);
+  z.string().regex(DATE_ONLY_RE, message).refine(isCalendarDay, message);
 
 export const updateFinancialPeriodSchema = z
   .object({

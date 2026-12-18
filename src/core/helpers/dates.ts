@@ -53,7 +53,7 @@ export function parseTransactionDate(input?: Date | string | null): Date {
   return spMidnight(input);
 }
 
-const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 'yyyy-MM-dd' → meia-noite SP; demais strings → Date(string). */
 function parseFlexible(value: string): Date {
