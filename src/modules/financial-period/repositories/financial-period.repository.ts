@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull, notExists, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, notExists, sql, type SQL } from 'drizzle-orm';
 import { db } from '@infra/db';
 import {
   accounts,
@@ -12,9 +12,11 @@ import type { FinancialPeriod } from '@infra/db/schema.types';
 import type {
   DbExecutor,
   DbTransaction,
+  PeriodOpenState,
   PeriodRange,
   PeriodWindow,
   RebucketRow,
+  RebucketScope,
   StoredFinancialPeriodWithTransactionCount,
 } from '../financial-period.types';
 import type { IFinancialPeriodRepository } from './IFinancialPeriodRepository';
@@ -84,12 +86,33 @@ export const financialPeriodRepository = {
       .where(and(eq(financialPeriods.userId, userId), eq(financialPeriods.id, id)));
   },
 
+  async setOpenState(
+    tx: DbTransaction,
+    userId: string,
+    id: string,
+    { expectedEnd, previousExpectedEnd }: PeriodOpenState
+  ): Promise<void> {
+    await tx
+      .update(financialPeriods)
+      .set({ expectedEnd, previousExpectedEnd, updatedAt: sql`now()` })
+      .where(and(eq(financialPeriods.userId, userId), eq(financialPeriods.id, id)));
+  },
+
   async findRebucketRows(
     tx: DbTransaction,
     userId: string,
-    periodIds: string[]
+    scope: RebucketScope
   ): Promise<RebucketRow[]> {
-    if (periodIds.length === 0) return [];
+    let ids: string[];
+    let filter: SQL;
+    if ('periodIds' in scope) {
+      ids = scope.periodIds;
+      filter = inArray(transactions.periodId, ids);
+    } else {
+      ids = scope.rowIds;
+      filter = inArray(transactions.id, ids);
+    }
+    if (ids.length === 0) return [];
     return tx
       .select({
         id: transactions.id,
@@ -110,7 +133,7 @@ export const financialPeriodRepository = {
         recurringTransactions,
         eq(transactions.recurringTransactionId, recurringTransactions.id)
       )
-      .where(and(eq(transactions.userId, userId), inArray(transactions.periodId, periodIds)));
+      .where(and(eq(transactions.userId, userId), filter));
   },
 
   async setTransactionsPeriod(
@@ -139,9 +162,16 @@ export const financialPeriodRepository = {
       .where(and(eq(notifications.userId, userId), inArray(notifications.periodId, fromIds)));
   },
 
-  // Apagar período apaga em cascata as transações e notificações dele: só sai vazio.
+  // Apagar período apaga em cascata as transações e notificações dele: só sai vazio. A escrita
+  // resolve o período fora da trava; travar a linha antes espera o insert em curso terminar, e o
+  // delete seguinte já o enxerga em vez de levá-lo junto na cascata.
   async deleteEmptyPeriods(tx: DbTransaction, userId: string, ids: string[]): Promise<number> {
     if (ids.length === 0) return 0;
+    await tx
+      .select({ id: financialPeriods.id })
+      .from(financialPeriods)
+      .where(and(eq(financialPeriods.userId, userId), inArray(financialPeriods.id, ids)))
+      .for('update');
     const deleted = await tx
       .delete(financialPeriods)
       .where(
@@ -164,13 +194,6 @@ export const financialPeriodRepository = {
       )
       .returning({ id: financialPeriods.id });
     return deleted.length;
-  },
-
-  async deactivatePeriods(userId: string): Promise<void> {
-    await db
-      .update(financialPeriods)
-      .set({ isActive: false, updatedAt: new Date() })
-      .where(eq(financialPeriods.userId, userId));
   },
 
   // Inativo sem lançamento fica de fora por padrão; a fatura informada ainda pode cair nele.

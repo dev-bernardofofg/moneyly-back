@@ -129,6 +129,7 @@ describe('updateTransactionUseCase bill', () => {
       USER_ID,
       spMidnight('2026-11-25')
     );
+    expect(mockedPeriods.settleRows).toHaveBeenCalledWith(USER_ID, [ID]);
   });
 
   it('gives a bill to a purchase moved to a card', async () => {

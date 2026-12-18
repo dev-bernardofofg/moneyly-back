@@ -1,7 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { users } from '@infra/db/schema';
 import type { NewUser, User } from '@infra/db/schema.types';
+import type { DbTransaction } from '@modules/financial-period/financial-period.types';
 import type { GoogleInfo } from '../user.types';
 import type { IUserRepository } from './IUserRepository';
 
@@ -105,6 +106,16 @@ export const userRepository = {
       .returning();
     if (!user) return null;
     return user;
+  },
+
+  // Compare-and-set: de duas requisições, só uma encontra o primeiro acesso ainda aberto.
+  async finishFirstAccess(tx: DbTransaction, id: string): Promise<boolean> {
+    const finished = await tx
+      .update(users)
+      .set({ firstAccess: false, updatedAt: sql`now()` })
+      .where(and(eq(users.id, id), eq(users.firstAccess, true)))
+      .returning({ id: users.id });
+    return finished.length > 0;
   },
 } satisfies IUserRepository;
 

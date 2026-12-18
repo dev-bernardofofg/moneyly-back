@@ -2,8 +2,13 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { ptBR } from 'date-fns/locale';
 import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { LEGACY_BOUNDARY_SCAN_DAYS } from '../financial-period.constants';
-import type { FinancialPeriod, PeriodDays } from '../financial-period.types';
-import { lastDayOf } from './timeline';
+import type {
+  FinancialPeriod,
+  PeriodDays,
+  PeriodState,
+  StatedPeriod,
+} from '../financial-period.types';
+import { isOverdue, lastDayOf } from './timeline';
 
 const SAO_PAULO_TIMEZONE = 'America/Sao_Paulo';
 
@@ -173,4 +178,17 @@ export function formatPeriodLabel(startDate: Date, endDate: Date): string {
 /** Label pelo último dia do período: o endDate já é o início do seguinte. */
 export function periodLabelOf({ startDate, endDate }: FinancialPeriod): string {
   return formatPeriodLabel(startDate, lastDayOf(endDate));
+}
+
+export function periodStateOf(period: StatedPeriod, today: Date): PeriodState {
+  const { id, startDate, endDate, expectedEnd } = period;
+  return {
+    id,
+    startDate,
+    endDate,
+    label: periodLabelOf(period),
+    isOpen: expectedEnd !== null,
+    expectedEnd,
+    isOverdue: isOverdue(expectedEnd, today),
+  };
 }

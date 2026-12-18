@@ -2,9 +2,11 @@ import type { FinancialPeriod } from '@infra/db/schema.types';
 import type {
   DbExecutor,
   DbTransaction,
+  PeriodOpenState,
   PeriodRange,
   PeriodWindow,
   RebucketRow,
+  RebucketScope,
   StoredFinancialPeriodWithTransactionCount,
   UserPeriodDays,
 } from '../financial-period.types';
@@ -21,7 +23,13 @@ export interface IFinancialPeriodRepository {
   ): Promise<FinancialPeriod[]>;
   setRange(tx: DbTransaction, userId: string, window: PeriodWindow): Promise<void>;
   markOpen(tx: DbTransaction, userId: string, id: string, expectedEnd: Date): Promise<void>;
-  findRebucketRows(tx: DbTransaction, userId: string, periodIds: string[]): Promise<RebucketRow[]>;
+  setOpenState(
+    tx: DbTransaction,
+    userId: string,
+    id: string,
+    state: PeriodOpenState
+  ): Promise<void>;
+  findRebucketRows(tx: DbTransaction, userId: string, scope: RebucketScope): Promise<RebucketRow[]>;
   setTransactionsPeriod(
     tx: DbTransaction,
     userId: string,
@@ -35,7 +43,6 @@ export interface IFinancialPeriodRepository {
     toId: string
   ): Promise<void>;
   deleteEmptyPeriods(tx: DbTransaction, userId: string, ids: string[]): Promise<number>;
-  deactivatePeriods(userId: string): Promise<void>;
   findAllByUserWithTransactionCount(
     userId: string,
     includeInactive?: boolean

@@ -1,4 +1,5 @@
 import type { NewUser, User } from '@infra/db/schema.types';
+import type { DbTransaction } from '@modules/financial-period/financial-period.types';
 import type { GoogleInfo } from '../user.types';
 
 export interface IUserRepository {
@@ -20,4 +21,5 @@ export interface IUserRepository {
     financialDayEnd: number
   ): Promise<User | null>;
   updateFirstAccess(id: string, firstAccess: boolean): Promise<User | null>;
+  finishFirstAccess(tx: DbTransaction, id: string): Promise<boolean>;
 }

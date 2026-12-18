@@ -329,6 +329,10 @@ export const confirmTransactionImportUseCase = async (
 
   // Sem notificação por linha: importar 80 lançamentos não pode virar 80 pushes.
   const created = await transactionRepository.createManyImported(rows);
+  await financialPeriodService.settleRows(
+    userId,
+    created.map(({ id }) => id)
+  );
 
   // A fatura em PDF substitui o valor informado. O arquivo pode trazer o vencimento empurrado
   // (fim de semana), e o informado está no dia do cadastro do cartão.

@@ -34,4 +34,8 @@ export const reassignBillingPeriods = async (
     const periodId = await financialPeriodService.findOrCreatePeriodForDate(userId, date);
     await transactionRepository.setBilling(userId, ids, { periodId, billDueDate });
   }
+  await financialPeriodService.settleRows(
+    userId,
+    rows.map(({ id }) => id)
+  );
 };

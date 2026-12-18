@@ -43,6 +43,7 @@ describe('reassignBillingPeriods', () => {
     expect(mockedTransactions.setBilling.mock.calls).toEqual([
       [USER_ID, ['installment'], billing('2026-09-25', '2026-10-15')],
     ]);
+    expect(mockedPeriods.settleRows).toHaveBeenCalledWith(USER_ID, ['installment']);
   });
 
   it('keeps the stored bill when only the closing day changes', async () => {
