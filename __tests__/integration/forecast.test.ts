@@ -592,17 +592,17 @@ describe('GET /overview/forecast', () => {
     });
   });
 
-  it('ends at the period end, included, for a user without salary', async () => {
+  it('ends at the exclusive period end for a user without salary', async () => {
     const period = await currentPeriod(app, token);
     const end = new Date(period.endDate);
     await setDataThrough(defaultAccountId, dayOffset(-1));
-    await addRecurrence({ type: 'expense', amount: 1000, nextExecution: end, frequency: 'yearly' });
     await addRecurrence({
       type: 'expense',
-      amount: 2000,
-      nextExecution: addDays(end, 1),
+      amount: 1000,
+      nextExecution: addDays(end, -1),
       frequency: 'yearly',
     });
+    await addRecurrence({ type: 'expense', amount: 2000, nextExecution: end, frequency: 'yearly' });
 
     const freeBalance = await getFreeBalance();
 

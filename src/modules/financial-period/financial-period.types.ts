@@ -20,11 +20,67 @@ export type DbExecutor = typeof db | DbTransaction;
 export type TimelinePeriod = Pick<
   StoredFinancialPeriod,
   'id' | 'startDate' | 'endDate' | 'expectedEnd' | 'isActive'
->;
+> &
+  Partial<Pick<StoredFinancialPeriod, 'previousExpectedEnd'>>;
 
 export interface PeriodWindow extends PeriodRange {
   id: string;
 }
+
+export type PeriodOpenState = Pick<StoredFinancialPeriod, 'expectedEnd' | 'previousExpectedEnd'>;
+
+export type StatedPeriod = PeriodWindow & Pick<StoredFinancialPeriod, 'expectedEnd'>;
+
+export type SavedPeriod = PeriodWindow & PeriodOpenState;
+
+export interface OpenTimeline {
+  timeline: StoredFinancialPeriod[];
+  open: StoredFinancialPeriod;
+}
+
+export interface OpenRange extends PeriodRange {
+  expectedEnd: Date;
+}
+
+export interface PlannedPeriod extends PeriodRange, PeriodOpenState {
+  // Nulo: período novo, inserido antes de recalcular as linhas.
+  id: string | null;
+}
+
+export interface TimelineEdit {
+  // Trecho refeito da linha do tempo, em ordem; o que vem antes dele não muda.
+  periods: PlannedPeriod[];
+  sourceIds: string[];
+  // Saem depois de vazios; as notificações vão para o período aberto.
+  dropIds: string[];
+  // Fechamentos mais antigos deixam de poder ser desfeitos.
+  clearPreviousIds: string[];
+}
+
+export interface ClosePeriodInput {
+  lastDay: Date;
+  expectedEnd: Date;
+}
+
+export interface StartPeriodInput {
+  startDate: Date;
+  expectedEnd: Date;
+}
+
+export interface PeriodState extends PeriodRange {
+  id: string;
+  label: string;
+  isOpen: boolean;
+  expectedEnd: Date | null;
+  isOverdue: boolean;
+}
+
+export interface ClosePeriodResult {
+  closed: PeriodState;
+  open: PeriodState;
+}
+
+export type RebucketScope = { periodIds: string[] } | { rowIds: string[] };
 
 // Período que concorre com outros sobrepostos: sem estado conhecido, perde para o aberto e o ativo.
 export type PeriodChoice = PeriodRange &

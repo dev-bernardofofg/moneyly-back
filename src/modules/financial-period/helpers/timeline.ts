@@ -1,6 +1,7 @@
 import { lastDayOfMonth, spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import type {
   ExtensionPlan,
+  OpenRange,
   PeriodChoice,
   PeriodRange,
   TimelinePeriod,
@@ -62,7 +63,45 @@ export function lastDayOf(endDate: Date): Date {
   return spMidnightPlusDays(year, month, day, -1);
 }
 
+export function nextDay(date: Date): Date {
+  const { year, month, day } = spParts(date);
+  return spMidnightPlusDays(year, month, day, 1);
+}
+
+export function isOverdue(expectedEnd: Date | null, today: Date): boolean {
+  if (!expectedEnd) return false;
+  return effectiveEnd(expectedEnd, today).getTime() !== expectedEnd.getTime();
+}
+
+/**
+ * Futuros de mês em mês a partir da data prevista do aberto, como `rangesToCover` os cria: o
+ * primeiro começa no fim do aberto. Gera `count` períodos e mais os que faltarem até `coverUntil`.
+ */
+export function projectFutures(open: OpenRange, count: number, coverUntil: Date): PeriodRange[] {
+  const day = anchorDayOf(open.expectedEnd, open.startDate);
+  const ranges: PeriodRange[] = [];
+  let boundary = open.expectedEnd;
+  let covered = open.endDate;
+  while (ranges.length < count || covered < coverUntil) {
+    const endDate = shiftMonth(boundary, 1, day);
+    if (endDate > open.endDate) {
+      let startDate = boundary;
+      if (startDate < open.endDate) startDate = open.endDate;
+      ranges.push({ startDate, endDate });
+      covered = endDate;
+    }
+    boundary = endDate;
+  }
+  return ranges;
+}
+
 const isOpen = (period: PeriodChoice) => period.expectedEnd != null;
+
+export function openOf<T extends PeriodChoice>(periods: T[]): T | null {
+  const open = periods.find(isOpen);
+  if (!open) return null;
+  return open;
+}
 
 // Antes do script podem sobrar períodos sobrepostos: vale o aberto, depois o ativo, depois o mais novo.
 export function pickContaining<T extends PeriodChoice>(periods: T[], date: Date): T | null {

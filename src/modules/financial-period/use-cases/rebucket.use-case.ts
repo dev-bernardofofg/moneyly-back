@@ -13,7 +13,9 @@ export const rebucket = async (
   sourcePeriodIds: string[],
   window: PeriodWindow[]
 ): Promise<number> => {
-  const rows = await financialPeriodRepository.findRebucketRows(tx, userId, sourcePeriodIds);
+  const rows = await financialPeriodRepository.findRebucketRows(tx, userId, {
+    periodIds: sourcePeriodIds,
+  });
   const moves = planMoves(rows, window);
   for (const { periodId, ids } of moves) {
     await financialPeriodRepository.setTransactionsPeriod(tx, userId, ids, periodId);

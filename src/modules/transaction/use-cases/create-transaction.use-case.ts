@@ -42,6 +42,7 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
     recurringTransactionId,
     accountId: account.id,
   });
+  await financialPeriodService.settleRows(userId, [newTransaction.id]);
 
   try {
     await notifyTransactionCreated(newTransaction);

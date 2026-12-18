@@ -4,15 +4,20 @@
 import { z } from '@core/openapi/registry';
 import { wrapSuccess } from '@core/openapi/envelopes';
 import {
+  FinancialPeriodCloseSchema,
+  FinancialPeriodListItemSchema,
   FinancialPeriodSchema,
-  FinancialPeriodSummarySchema,
+  FinancialPeriodStateSchema,
   FinancialPeriodUpdateSchema,
   IncomeAndPeriodUpdateSchema,
   UserSchema,
 } from '@core/openapi/schemas';
 import { ok, route } from '@core/openapi/route';
 import {
+  adjustExpectedEndSchema,
+  closeFinancialPeriodSchema,
   periodIdParamSchema,
+  startFinancialPeriodSchema,
   updateFinancialPeriodSchema,
   updateIncomeAndPeriodSchema,
 } from './schemas/user.schema';
@@ -45,7 +50,40 @@ route({
   path: '/user/financial-periods',
   tag: 'User',
   summary: 'Listar períodos financeiros',
-  ok: ok(wrapSuccess(z.array(FinancialPeriodSummarySchema))),
+  ok: ok(wrapSuccess(z.array(FinancialPeriodListItemSchema))),
+});
+route({
+  method: 'post',
+  path: '/user/financial-periods/start',
+  tag: 'User',
+  summary:
+    'Primeiro acesso: definir o início do período atual e a data prevista (exclusiva); 409 depois dele',
+  body: startFinancialPeriodSchema,
+  ok: ok(wrapSuccess(FinancialPeriodStateSchema)),
+});
+route({
+  method: 'post',
+  path: '/user/financial-periods/close',
+  tag: 'User',
+  summary:
+    'Fechar o período aberto no último dia e abrir o seguinte com a data prevista (exclusiva)',
+  body: closeFinancialPeriodSchema,
+  ok: ok(wrapSuccess(FinancialPeriodCloseSchema)),
+});
+route({
+  method: 'patch',
+  path: '/user/financial-periods/open',
+  tag: 'User',
+  summary: 'Ajustar a data prevista (exclusiva) do período aberto',
+  body: adjustExpectedEndSchema,
+  ok: ok(wrapSuccess(FinancialPeriodStateSchema)),
+});
+route({
+  method: 'post',
+  path: '/user/financial-periods/reopen',
+  tag: 'User',
+  summary: 'Desfazer o último fechamento',
+  ok: ok(wrapSuccess(FinancialPeriodStateSchema)),
 });
 route({
   method: 'get',
