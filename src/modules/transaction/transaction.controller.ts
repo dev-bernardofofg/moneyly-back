@@ -1,5 +1,9 @@
 import { formatCents } from '@core/helpers/amount';
-import { formatBrazilianDate, formatIsoDateSaoPaulo } from '@core/helpers/dates';
+import {
+  formatBrazilianDate,
+  formatIsoDateSaoPaulo,
+  parseTransactionDate,
+} from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import type { PaginationParams } from '@core/helpers/pagination.types';
 import { buildTransactionFilters } from './helpers/transaction-filters';
@@ -92,7 +96,8 @@ export const updateTransaction = asyncHandler<AuthRequest>(async (req, res) => {
     req.body;
 
   const updateData: UpdateTransactionData = {};
-  if (date) updateData.date = new Date(date);
+  // 'yyyy-MM-dd' em new Date vira meia-noite UTC = dia anterior em SP
+  if (date) updateData.date = parseTransactionDate(date);
   if (type) updateData.type = type;
   if (title) updateData.title = title;
   if (amount) updateData.amount = amount;
