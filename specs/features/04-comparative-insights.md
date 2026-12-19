@@ -1,3 +1,9 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F4 — Insights Comparativos
 
 > **Atualização 2026-10-26:** o endpoint `GET /overview/insights/comparison` foi removido. O comparativo por categoria vs média agora vem em `GET /overview/insights?periodId=` (`categories` e `spending`), agrupado por período financeiro. O helper `buildComparison` continua nas prévias do dashboard (F5).
@@ -74,8 +80,8 @@ Comparar o período atual com a média dos N períodos anteriores (default 3), p
 
 ## Roadmap / contrato
 
-- `moneyly/.specs/03-feature-roadmap.md`: F4 Back WIP→Done; Front: cards comparativos em `/insights` (setas + cores por signal).
-- Front spec: `moneyly-front/.specs/features/04-comparative-insights.md`.
+- `moneyly/specs/03-feature-roadmap.md`: F4 Back WIP→Done; Front: cards comparativos em `/insights` (setas + cores por signal).
+- Front spec: `moneyly-front/specs/features/04-comparative-insights.md`.
 - Não altera `FinancialInsights` — aditivo.
 
 ## DoD

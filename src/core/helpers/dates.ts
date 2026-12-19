@@ -4,7 +4,7 @@ import { formatInTimeZone, fromZonedTime, toZonedTime } from 'date-fns-tz';
 const SAO_PAULO_TIMEZONE = 'America/Sao_Paulo';
 
 /**
- * CONTRATO DE DATAS (ver .specs/02-conventions.md §Datas):
+ * CONTRATO DE DATAS (ver specs/02-conventions.md §Datas):
  * - Date em código/banco = instante UTC real. NUNCA persistir/comparar o retorno
  *   de toZonedTime (wall-clock deslocado — só para exibição/extração legada).
  * - Datas de negócio (transactions.date, recurring.startDate/nextExecution) são

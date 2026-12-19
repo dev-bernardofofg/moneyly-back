@@ -1,7 +1,13 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F5 — Prévias no Dashboard
 
 **Tipo:** feature (read-only, aditivo). **Status:** spec. **Esforço:** baixo. **Schema novo:** nenhum.
-**Origem:** pedido do front em `moneyly-front/.specs/features/05-dashboard-previews.md`. `/dashboard` é a home pós-login; F3/F4 são pesados → não chamar separado lá. Dobrar prévia resumida na 1 call agregada que já existe (`GET /overview/dashboard`).
+**Origem:** pedido do front em `moneyly-front/specs/features/05-dashboard-previews.md`. `/dashboard` é a home pós-login; F3/F4 são pesados → não chamar separado lá. Dobrar prévia resumida na 1 call agregada que já existe (`GET /overview/dashboard`).
 
 ## Objetivo
 

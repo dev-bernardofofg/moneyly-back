@@ -4,7 +4,7 @@ import { generateOpenApiDocument } from '@core/openapi/generate';
 
 const doc = generateOpenApiDocument();
 
-// Routers de módulos migrados (src/modules/<x>/<x>.router.ts — ver .specs/06)
+// Routers de módulos migrados (src/modules/<x>/<x>.router.ts — ver specs/06)
 const MODULE_ROUTER_PREFIX: Record<string, string> = {
   'notification/notification.router.ts': '/notifications',
   'overtime/company.router.ts': '/companies',

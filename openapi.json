@@ -3,7 +3,7 @@
   "info": {
     "title": "Moneyly API",
     "version": "1.0.0",
-    "description": "ARQUIVO GERADO por `pnpm openapi:gen` (zod-to-openapi). NÃO editar à mão. Ver moneyly/.specs/01-api-contract.md"
+    "description": "ARQUIVO GERADO por `pnpm openapi:gen` (zod-to-openapi). NÃO editar à mão. Ver moneyly/specs/01-api-contract.md"
   },
   "servers": [
     {

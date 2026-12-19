@@ -1,9 +1,15 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F1 / F21 — Saldo Livre
 
 **Tipo:** feature (read-only). **Status:** Done. **Schema novo:** nenhum no endpoint; o F21 acrescenta
 `accounts.data_through` e `accounts.statement_key` (migration `0018`) e `bill_payment_outflows`
 (migration `0019`).
-**Design:** `.specs/features/2026-11-05-check-in-semanal-design.md` na raiz. Esta spec descreve o que o
+**Design:** `specs/features/2026-11-05-check-in-semanal-design.md` na raiz. Esta spec descreve o que o
 código faz hoje.
 
 ## Objetivo
@@ -108,7 +114,7 @@ e subtrai `billPaymentOutflowRepository.sumAfter`. Schema OpenAPI do `ForecastRe
 
 ## Validação
 
-Mudanças na fórmula dependem do registro em `.specs/validation/free-balance-validation.md`: uma linha por
+Mudanças na fórmula dependem do registro em `specs/validation/free-balance-validation.md`: uma linha por
 check-in, comparando o Saldo Livre com o saldo real.
 
 ## Histórico

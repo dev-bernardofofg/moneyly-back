@@ -27,9 +27,9 @@ A cada check-in concluído, acrescente uma linha na tabela do período:
 - Fim: `AAAA-MM-DD`
 - Mudança na fórmula: em 2026-12-13 o F28 passou a descontar as parcelas futuras do cartão e o valor da fatura aberta informado no check-in. Check-ins antes e depois dessa data não se comparam direto.
 
-| Data | Saldo Livre | Saldo real | Diferença | Faltou ou sobrou | Dúvida (interface/fórmula) |
-| ---- | ----------- | ---------- | --------- | ---------------- | -------------------------- |
-| 2026-12-13 | R$ 61,10 | | | Fatura Nubank de 02/01 ainda não importada, e vence antes do salário. Nubank PJ (conta e cartão) sem dados | Interface: "Dados até 05/11" com as contas "em dia" (é a última compra importada de um cartão) |
+| Data       | Saldo Livre | Saldo real | Diferença | Faltou ou sobrou                                                                                           | Dúvida (interface/fórmula)                                                                     |
+| ---------- | ----------- | ---------- | --------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 2026-12-13 | R$ 61,10    |            |           | Fatura Nubank de 02/01 ainda não importada, e vence antes do salário. Nubank PJ (conta e cartão) sem dados | Interface: "Dados até 05/11" com as contas "em dia" (é a última compra importada de um cartão) |
 
 ### Avaliação do período 1
 

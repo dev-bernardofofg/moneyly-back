@@ -1,3 +1,9 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F8 — Lembrete de Contas a Vencer
 
 **Tipo:** feature (scheduler, sem endpoint novo). **Status:** Done. **Esforço:** baixo. **Schema novo:** nenhum (extensão de enum TS).

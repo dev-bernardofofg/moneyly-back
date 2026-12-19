@@ -1,3 +1,9 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F7 — Registro de Horas Extras (Overtime)
 
 ## Objetivo

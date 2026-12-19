@@ -61,7 +61,7 @@ Ordem canônica, camada por camada (bottom-up). Feature vive em `src/modules/<x>
 ## 10. Docs & geração front
 
 - `pnpm openapi:gen` regenera `openapi.json`; no front, `pnpm generate-hooks`.
-- Atualizar `.specs/05-feature-catalog.md` e `03-domain-model.md`; spec da feature em `.specs/features/`.
+- Atualizar `specs/05-feature-catalog.md` e `03-domain-model.md`; spec da feature em `specs/features/`.
 - `client/requests/x.http` opcional para testes manuais.
 
 ## Checklist final
