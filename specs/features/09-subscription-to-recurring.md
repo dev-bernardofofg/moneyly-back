@@ -1,3 +1,9 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F10 — Converter Assinatura Detectada em Recorrente
 
 **Tipo:** feature (write, 1 endpoint). **Status:** Done. **Esforço:** baixo. **Schema novo:** nenhum.

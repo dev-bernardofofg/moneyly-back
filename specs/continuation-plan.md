@@ -11,7 +11,7 @@ A pergunta central do produto é:
 
 Desde o F21 a promessa é: em 5 minutos por semana, saber quanto posso gastar até receber. O **Saldo
 Livre** parte do saldo real das contas e prevê só o que ainda não apareceu no extrato. A spec de
-referência é `.specs/features/2026-11-05-check-in-semanal-design.md` na raiz do workspace, e o que o código
+referência é `specs/features/2026-11-05-check-in-semanal-design.md` na raiz do workspace, e o que o código
 faz hoje está em `features/01-cash-flow-forecast.md`.
 
 ## Estado atual
@@ -72,7 +72,7 @@ Belvo, Open Finance) continua bloqueada até a evidência.
 
 ### Decisão de escopo (2026-10-16): multi-carteira
 
-Contas e cartões (F12, `.specs/features/12-accounts-and-cards.md`) entraram antes da validação,
+Contas e cartões (F12, `specs/features/12-accounts-and-cards.md`) entraram antes da validação,
 por decisão do produto. Compra no cartão conta no período em que a fatura vence; o pagamento da
 fatura não é despesa. Isso muda **quando** gastos de cartão pesam no Saldo Livre: na validação,
 registrar se o valor por período ficou mais próximo do que o usuário esperava.
@@ -199,9 +199,9 @@ pnpm build
 Continue o Moneyly a partir do check-in semanal (F21).
 
 Leia primeiro:
-- .specs/features/2026-11-05-check-in-semanal-design.md (raiz do workspace)
-- moneyly-back/.specs/features/01-cash-flow-forecast.md
-- moneyly-back/.specs/validation/free-balance-validation.md
+- specs/features/2026-11-05-check-in-semanal-design.md (raiz do workspace)
+- moneyly-back/specs/features/01-cash-flow-forecast.md
+- moneyly-back/specs/validation/free-balance-validation.md
 
 O Saldo Livre vem do back e o front só exibe. Não duplique regras financeiras no frontend.
 

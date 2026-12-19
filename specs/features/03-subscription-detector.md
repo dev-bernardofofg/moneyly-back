@@ -1,3 +1,9 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F3 — Detector de Assinaturas
 
 **Tipo:** feature (read-only). **Status:** spec. **Esforço:** médio. **Schema novo:** nenhum.
@@ -17,7 +23,9 @@
 6. Resultado por candidato: `title`, `averageAmount`, `occurrences`, `cadence`, `lastDate`, `nextEstimatedDate`, `monthlyCost` (normalizado p/ mês), `categoryId/categoryName` (categoria mais comum do grupo).
 
 ### Response (envelope `wrapSuccess`)
+
 `data: SubscriptionCandidate[]`
+
 ```
 {
   title: string,
@@ -32,6 +40,7 @@
   monthlyCost: number  // custo mensal estimado (normaliza weekly*~4.33, yearly/12)
 }
 ```
+
 Ordenar por `monthlyCost` desc (maior desperdício primeiro).
 
 ## Camadas (seguir `04-feature-playbook.md`)
@@ -61,8 +70,8 @@ Ordenar por `monthlyCost` desc (maior desperdício primeiro).
 
 ## Roadmap / contrato
 
-- `moneyly/.specs/03-feature-roadmap.md`: F3 Back WIP→Done; Front consome hook gerado (lista "Possíveis assinaturas" + CTA "virar recorrente" → reusa POST /recurring-transactions).
-- Front spec: `moneyly-front/.specs/features/03-subscription-detector.md`.
+- `moneyly/specs/03-feature-roadmap.md`: F3 Back WIP→Done; Front consome hook gerado (lista "Possíveis assinaturas" + CTA "virar recorrente" → reusa POST /recurring-transactions).
+- Front spec: `moneyly-front/specs/features/03-subscription-detector.md`.
 
 ## DoD
 

@@ -2,7 +2,7 @@
  * Schemas Zod de RESPONSE registrados como components.schemas (I1 parte-2).
  *
  * Fonte: shapes reais devolvidos pelos controllers/services/handlers.
- * Invariantes (ver moneyly/.specs/02-shared-domain.md):
+ * Invariantes (ver moneyly/specs/02-shared-domain.md):
  *  - dinheiro = INTEIRO em centavos (R$ 10,50 → 1050), persistido e calculado assim
  *  - datas = STRING (Date serializa p/ ISO no JSON; algumas já vêm formatadas dd/MM/yyyy)
  *  - valores derivados/calculados em runtime = number

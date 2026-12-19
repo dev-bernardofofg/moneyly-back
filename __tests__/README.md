@@ -44,7 +44,7 @@ Projetos Jest: `unit` (`jest.unit-setup.ts`, `DATABASE_URL` falsa: query acident
 - Unit: mockar repositórios/use-cases de outros módulos com `jest.mock`; sem banco.
 - Integration: criar usuário via `POST /auth/sign-up` no `beforeAll` (limite de 10 sign-ups
   por processo pelo rate limit — reaproveitar usuários sem estado quando possível).
-- Datas: contrato de São Paulo (ver `.specs/02-conventions.md`); horas extras usam
+- Datas: contrato de São Paulo (ver `specs/02-conventions.md`); horas extras usam
   `currentPeriodAnchor` para não cair no período anterior perto da meia-noite.
 
 ## Debug

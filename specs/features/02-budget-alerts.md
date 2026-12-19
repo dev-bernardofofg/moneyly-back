@@ -1,3 +1,9 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F2 — Alertas de Orçamento
 
 **Tipo:** feature. **Status:** spec. **Esforço:** médio. **Schema novo:** tabela `notifications`.
@@ -10,6 +16,7 @@ Gerar notificações quando o gasto de uma categoria cruza limiar do orçamento 
 ## Schema DB (novo)
 
 `notifications` (Drizzle, `src/db/schema.ts`):
+
 ```
 id            uuid pk default random
 userId        uuid not null → users.id (cascade)
@@ -23,6 +30,7 @@ dedupeKey     text not null                          // ex `budget:<budgetId>:<p
 isRead        boolean default false not null
 createdAt     timestamp default now not null
 ```
+
 - Índice/unique em `dedupeKey` (idempotência).
 - `relations`: `user one`. Exports `Notification`/`NewNotification`.
 - `pnpm db:generate` → revisar migration → `db:push`.
@@ -38,12 +46,14 @@ createdAt     timestamp default now not null
 ## Geração de alertas
 
 `processBudgetAlerts()` em `src/services/notification.service.ts`:
+
 - Para cada user com orçamentos: reusa lógica de `getUserBudgetsService`/`getBudgetProgressService` (spent/percentage/status do período atual).
 - Para cada budget com `percentage >= 75`: nível = mapeamento (`attention`→info, `warning`→warning, `exceeded`→danger).
 - `dedupeKey = budget:<budgetId>:<periodId>:<level>`. Se já existe → skip (idempotente). Senão insere.
 - Não rebaixa: se já tem `exceeded`, não cria `warning` depois.
 
 **Gatilho:** adicionar ao scheduler existente em `src/server.ts` (mesmo bloco `setInterval` 1h + run startup). Não criar novo scheduler. Try/catch + `logger.error` igual recurring.
+
 > Opção complementar (v1.1): disparar checagem pontual após criar transação de expense (hook no `createTransactionService`) — fora do escopo v1, registrar.
 
 ## Camadas (seguir `04-feature-playbook.md`)
@@ -74,9 +84,9 @@ createdAt     timestamp default now not null
 
 ## Roadmap / contrato
 
-- `moneyly/.specs/03-feature-roadmap.md`: F2 Back WIP→Done; Front consome hooks gerados (sininho + lista).
-- Front spec: `moneyly-front/.specs/features/02-budget-alerts.md` (badge não-lidas + dropdown).
-- `moneyly-back/.specs/03-domain-model.md`: adicionar tabela `notifications` ao mergear.
+- `moneyly/specs/03-feature-roadmap.md`: F2 Back WIP→Done; Front consome hooks gerados (sininho + lista).
+- Front spec: `moneyly-front/specs/features/02-budget-alerts.md` (badge não-lidas + dropdown).
+- `moneyly-back/specs/03-domain-model.md`: adicionar tabela `notifications` ao mergear.
 
 ## DoD
 

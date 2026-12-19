@@ -60,7 +60,7 @@ Cada módulo segue camadas: `routes/<x>.router.ts` → `controllers/<x>.controll
 
 - CRUD de transações recorrentes (`daily|weekly|monthly|yearly`, parcelas).
 - `recurring-transaction.*`. Recorrência é só previsão desde o F21: criá-la não gera transação. **Scheduler:** `processRecurringTransactions()` (job diário em `jobs/scheduled-jobs.ts`) só avança `nextExecution` e `executedInstallments`, para manter lembretes e parcelas.
-- `POST /recurring-transactions/from-subscription` (F10) converte candidato do detector F3 em recorrente: `convertSubscriptionToRecurringService` (subscription.service). 409 se título normalizado já existe ativo; `startDate` avançada p/ futuro (evita relançar despesa já registrada). Ver `.specs/features/09-subscription-to-recurring.md`.
+- `POST /recurring-transactions/from-subscription` (F10) converte candidato do detector F3 em recorrente: `convertSubscriptionToRecurringService` (subscription.service). 409 se título normalizado já existe ativo; `startDate` avançada p/ futuro (evita relançar despesa já registrada). Ver `specs/features/09-subscription-to-recurring.md`.
 
 ## Notifications (`/notifications`) — F2/F8/F9
 
@@ -68,9 +68,9 @@ Cada módulo segue camadas: `routes/<x>.router.ts` → `controllers/<x>.controll
 - **F21:** o job de alertas de orçamento e o de alertas de gasto saíram do scheduler (`JOBS` = recorrências, lembretes de conta e de fatura e check-in). Criar, apagar ou importar transação também não dispara alerta de gasto. `notifyGoalMilestones` continua ligado a `POST /goals/:id/add-amount`, que o front não chama mais.
 - **Lembrete de check-in (F21):** `processCheckInReminders` (cron diário) envia `check_in_reminder` quando alguma conta ativa está `stale` ou `empty`, no máximo um por usuário a cada 7 dias. O push abre `/check-in`. `dedupeKey` `check-in:<userId>:<yyyy-MM-dd>`.
 - **Migrado para `src/modules/notification/`** (piloto da estrutura modular — ver `06`): use-cases 1-operação, repositório + interface no módulo, `notification.paths.ts` próprio. `processBudgetAlerts` continua exportado pelo módulo, mas não está em `JOBS` (`jobs/scheduled-jobs.ts`) desde o F21, então não roda. Idempotência via `notifications.dedupeKey` unique. Geração reusa `getBudgetProgressService`.
-- **F8 lembrete de contas:** `processBillReminders` (bill-reminder.service) no mesmo scheduler — despesas recorrentes ativas com `nextExecution` em ≤3 dias → `type: bill_reminder`. Ver `.specs/features/07-bill-reminders.md`.
-- **F9 milestones de meta:** `notifyGoalMilestones` (notification.service) chamado por `addAmountToGoalService` quando milestone 25/50/75/100 é recém-atingido → `type: goal_milestone`. Falha de notificação não quebra o add-amount. Ver `.specs/features/08-goal-milestone-alerts.md`.
-- **Transação criada:** `notifyTransactionCreated` no `createTransactionUseCase` (e hora extra) → `transaction_income` / `transaction_expense`. Título/mensagem com valor e data. Push leva `url=/transactions?id=<id>`, `icon` e `relatedId`. Ver `.specs/features/10-transaction-created-alerts.md`.
+- **F8 lembrete de contas:** `processBillReminders` (bill-reminder.service) no mesmo scheduler — despesas recorrentes ativas com `nextExecution` em ≤3 dias → `type: bill_reminder`. Ver `specs/features/07-bill-reminders.md`.
+- **F9 milestones de meta:** `notifyGoalMilestones` (notification.service) chamado por `addAmountToGoalService` quando milestone 25/50/75/100 é recém-atingido → `type: goal_milestone`. Falha de notificação não quebra o add-amount. Ver `specs/features/08-goal-milestone-alerts.md`.
+- **Transação criada:** `notifyTransactionCreated` no `createTransactionUseCase` (e hora extra) → `transaction_income` / `transaction_expense`. Título/mensagem com valor e data. Push leva `url=/transactions?id=<id>`, `icon` e `relatedId`. Ver `specs/features/10-transaction-created-alerts.md`.
 
 ## Financial Periods (interno, sem router próprio)
 
@@ -84,4 +84,4 @@ Cada módulo segue camadas: `routes/<x>.router.ts` → `controllers/<x>.controll
 - `helpers/`: `response-handler` (ResponseHandler + normalizeDecimals), `errors` (isHttpError), `dates`, `pagination`, `token`, `bcrypt`.
 - `lib/`: `logger`, `axios-instance`, `seed-categories`.
 - Geração front: `kubb.config.ts`, `orval.config.ts`, `openapi.json` → `pnpm api:generate`.
-- **`openapi.json`:** gerado por `pnpm openapi:gen` (zod-to-openapi, task I1 — ver `.specs/features/00-openapi-generator.md`). Hoje ainda manual/podre até I1. Nunca editar à mão.
+- **`openapi.json`:** gerado por `pnpm openapi:gen` (zod-to-openapi, task I1 — ver `specs/features/00-openapi-generator.md`). Hoje ainda manual/podre até I1. Nunca editar à mão.

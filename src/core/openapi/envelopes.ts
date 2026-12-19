@@ -1,7 +1,7 @@
 import { z } from './registry';
 
 /**
- * Envelopes de resposta do ResponseHandler (ver moneyly-back/.specs/02-conventions.md).
+ * Envelopes de resposta do ResponseHandler (ver moneyly-back/specs/02-conventions.md).
  * Os schemas Zod do projeto validam só REQUEST; o envelope de RESPONSE é montado aqui.
  *
  * TODO(I1): trocar `z.unknown()` por schemas de resposta reais por endpoint

@@ -1,3 +1,9 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F9 — Alertas de Milestone de Meta
 
 **Tipo:** feature (gatilho em request, sem endpoint novo). **Status:** Done. **Esforço:** baixo. **Schema novo:** nenhum.

@@ -1,6 +1,6 @@
 /**
  * Helper de registro de endpoint no OpenAPI. Extraído de paths.ts para que
- * cada módulo registre suas rotas em <modulo>/<x>.paths.ts (ver .specs/06).
+ * cada módulo registre suas rotas em <modulo>/<x>.paths.ts (ver specs/06).
  */
 import { registry, z } from './registry';
 import { errorResponse, wrapSuccess } from './envelopes';

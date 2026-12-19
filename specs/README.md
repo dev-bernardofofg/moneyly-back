@@ -16,8 +16,8 @@ Mantida manualmente. Atualizar sempre que padrão ou domínio mudar.
 
 ## Specs compartilhados (Front ↔ Back)
 
-Contrato entre `moneyly-back` e `moneyly-front` fica em `../../.specs/` (raiz `moneyly/`).
-Mudou endpoint/payload/invariante de domínio → atualizar `../../.specs/01-api-contract.md` / `02-shared-domain.md` e regenerar `openapi.json`.
+Contrato entre `moneyly-back` e `moneyly-front` fica em `../../specs/` (raiz `moneyly/`).
+Mudou endpoint/payload/invariante de domínio → atualizar `../../specs/01-api-contract.md` / `02-shared-domain.md` e regenerar `openapi.json`.
 
 ## Como usar (para o assistente)
 

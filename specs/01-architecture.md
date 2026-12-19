@@ -13,7 +13,7 @@
 - **Auth:** JWT (access + refresh token), Google OAuth opcional
 - **Testes:** Jest (unit + integração contra Postgres em Docker)
 - **Docs:** OpenAPI/Swagger em `/api-docs` (lê `openapi.json` da raiz)
-- **Contrato:** `pnpm openapi:gen` gera `openapi.json`; o front gera tipos/hooks a partir dele (ver `../../.specs/04-sync-protocol.md`)
+- **Contrato:** `pnpm openapi:gen` gera `openapi.json`; o front gera tipos/hooks a partir dele (ver `../../specs/04-sync-protocol.md`)
 - **Deploy:** Vercel (`api/index.js` requer `dist/src/server`; `src/server.ts` é o entrypoint local). Jobs via Vercel Cron (`vercel.json` → `GET /internal/cron/daily`)
 - **Package manager:** pnpm
 

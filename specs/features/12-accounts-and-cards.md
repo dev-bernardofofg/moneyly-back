@@ -1,3 +1,9 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F12 — Contas e cartões (multi-carteira)
 
 **Status:** Done (back + front). **Esforço:** alto. **Schema novo:** `accounts` +

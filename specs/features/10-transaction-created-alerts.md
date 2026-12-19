@@ -1,3 +1,9 @@
+---
+tipo: feature
+status: concluida
+lado: back
+---
+
 # F11 — Notificação de transação criada + payload rico no push
 
 **Tipo:** feature (gatilho em request, sem endpoint novo). **Status:** Done. **Schema novo:** nenhum (enum TS).
