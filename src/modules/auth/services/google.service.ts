@@ -2,6 +2,7 @@ import { createDefaultPreferencesForUser } from '@infra/db/seed';
 import { logger } from '@core/lib/logger';
 import { userRepository } from '@modules/user';
 import { UnauthorizedError } from '@core/errors';
+import { refreshTokenRepository } from '../repositories/refresh-token.repository';
 import { verifyGoogleToken } from '../validations/google.validation';
 
 export const authenticateWithGoogle = async (idToken: string) => {
@@ -14,7 +15,10 @@ export const authenticateWithGoogle = async (idToken: string) => {
       user = await userRepository.findByEmail(googleUser.email);
 
       if (user) {
-        user = await userRepository.updateGoogleInfo(user.id, {
+        // Conta criada com senha antes do Google: a senha deixa de valer e as sessões abertas
+        // caem. Sem isso, quem cadastrou o e-mail antes do dono seguiria com acesso.
+        await refreshTokenRepository.deleteByUserId(user.id);
+        user = await userRepository.linkGoogleAccount(user.id, {
           googleId: googleUser.sub,
           avatar: googleUser.picture,
         });

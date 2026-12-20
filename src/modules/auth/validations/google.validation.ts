@@ -17,6 +17,11 @@ export const verifyGoogleToken = async (idToken: string): Promise<GoogleUserInfo
       throw new HttpError(401, 'Token inválido');
     }
 
+    // Sem o e-mail verificado pelo Google, o e-mail não prova quem é o dono da conta
+    if (!payload.email_verified) {
+      throw new HttpError(401, 'E-mail do Google não verificado');
+    }
+
     return {
       sub: payload.sub,
       name: payload.name || '',

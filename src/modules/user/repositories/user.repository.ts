@@ -55,10 +55,15 @@ export const userRepository = {
     return user;
   },
 
-  async updateGoogleInfo(id: string, googleInfo: GoogleInfo): Promise<User | null> {
+  async linkGoogleAccount(id: string, googleInfo: GoogleInfo): Promise<User | null> {
     const [user] = await db
       .update(users)
-      .set({ googleId: googleInfo.googleId, avatar: googleInfo.avatar, updatedAt: new Date() })
+      .set({
+        googleId: googleInfo.googleId,
+        avatar: googleInfo.avatar,
+        password: null,
+        updatedAt: new Date(),
+      })
       .where(eq(users.id, id))
       .returning();
     if (!user) return null;
