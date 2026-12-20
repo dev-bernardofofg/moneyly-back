@@ -47,7 +47,10 @@ export const errorHandler = (
   }
 
   // Database constraint errors (Drizzle/PostgreSQL)
-  if (error.code === '23503') {
+  // DrizzleQueryError embrulha o erro do Postgres e deixa o código em cause
+  const dbCode = error.code || error.cause?.code;
+
+  if (dbCode === '23503') {
     // Foreign key constraint violation
     ResponseHandler.error(
       res,
@@ -58,13 +61,13 @@ export const errorHandler = (
     return;
   }
 
-  if (error.code === '23505') {
+  if (dbCode === '23505') {
     // Unique constraint violation
     ResponseHandler.error(res, 'Dados duplicados', undefined, 409);
     return;
   }
 
-  if (error.code === '23514') {
+  if (dbCode === '23514') {
     // Check constraint violation
     ResponseHandler.error(res, 'Dados inválidos', undefined, 400);
     return;
