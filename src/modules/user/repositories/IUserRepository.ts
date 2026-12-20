@@ -9,7 +9,7 @@ export interface IUserRepository {
   findByGoogleId(googleId: string): Promise<User | null>;
   findById(id: string): Promise<User | null>;
   findByIdWithoutPassword(id: string): Promise<Omit<User, 'password'> | null>;
-  updateGoogleInfo(id: string, googleInfo: GoogleInfo): Promise<User | null>;
+  linkGoogleAccount(id: string, googleInfo: GoogleInfo): Promise<User | null>;
   updateFinancialPeriod(
     id: string,
     financialDayStart: number,
