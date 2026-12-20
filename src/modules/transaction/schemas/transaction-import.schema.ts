@@ -1,4 +1,9 @@
-import { spMidnight } from '@core/helpers/dates';
+import { isWithinYearsOfToday, spMidnight } from '@core/helpers/dates';
+import {
+  BUSINESS_DATE_MAX_FUTURE_YEARS,
+  BUSINESS_DATE_MAX_PAST_YEARS,
+  BUSINESS_DATE_WINDOW_MESSAGE,
+} from '@core/helpers/dates.constants';
 import { z } from 'zod';
 
 const MAX_IMPORT_ITEMS = 500;
@@ -18,6 +23,11 @@ export const previewImportSchema = z.object({
 const isoDay = z
   .string()
   .datetime({ message: 'A data deve estar no formato ISO 8601.' })
+  .refine(
+    (value) =>
+      isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS),
+    BUSINESS_DATE_WINDOW_MESSAGE
+  )
   .transform((value) => spMidnight(new Date(value)));
 
 export const confirmImportSchema = z
@@ -34,10 +44,7 @@ export const confirmImportSchema = z
             title: z.string().min(1).max(100),
             amount: z.number().int().positive().max(999999999),
             // Contrato: dia-semântica → meia-noite SP.
-            date: z
-              .string()
-              .datetime({ message: 'A data deve estar no formato ISO 8601.' })
-              .transform((value) => spMidnight(new Date(value))),
+            date: isoDay,
             categoryId: z.string().uuid('O ID da categoria deve ser um UUID válido.').optional(),
             // Transação da outra conta que é a outra ponta: as duas viram uma transferência.
             transferOf: z.string().uuid('O ID da transação deve ser um UUID válido.').optional(),

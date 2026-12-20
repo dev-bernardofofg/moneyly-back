@@ -1,3 +1,8 @@
+import { isWithinYearsOfToday } from '@core/helpers/dates';
+import {
+  BUSINESS_DATE_MAX_FUTURE_YEARS,
+  BUSINESS_DATE_MAX_PAST_YEARS,
+} from '@core/helpers/dates.constants';
 import { z } from 'zod';
 
 export const transactionSchema = z.object({
@@ -48,6 +53,12 @@ export const transactionSchema = z.object({
       {
         message: 'A data não pode ser no futuro. Use uma data de hoje ou anterior.',
       }
+    )
+    .refine(
+      (value) =>
+        !value ||
+        isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS),
+      { message: `A data deve estar nos últimos ${BUSINESS_DATE_MAX_PAST_YEARS} anos.` }
     ),
 });
 

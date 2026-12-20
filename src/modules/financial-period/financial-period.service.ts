@@ -4,7 +4,7 @@ import type { FinancialPeriod } from '@infra/db/schema.types';
 import { periodLabelOf } from './helpers/financial-period';
 import { isOverdue, periodsBefore, pickContaining, rangesToCover } from './helpers/timeline';
 import { financialPeriodRepository } from './repositories/financial-period.repository';
-import { DEFAULT_NEXT_PERIODS } from './financial-period.constants';
+import { DEFAULT_NEXT_PERIODS, MAX_NEXT_PERIODS } from './financial-period.constants';
 import type {
   ClosePeriodInput,
   ClosePeriodResult,
@@ -99,14 +99,15 @@ export const financialPeriodService = {
     return periodsBefore(periods, open, count);
   },
 
-  /** O aberto e os seguintes, até somar `numberOfPeriods`. */
+  /** O aberto e os seguintes, até somar `numberOfPeriods`, limitado a `MAX_NEXT_PERIODS`. */
   async createNextPeriods(
     userId: string,
     numberOfPeriods: number = DEFAULT_NEXT_PERIODS
   ): Promise<FinancialPeriod[]> {
+    const target = Math.min(numberOfPeriods, MAX_NEXT_PERIODS);
     let current = await this.ensureCurrentPeriodExists(userId);
     const periods: FinancialPeriod[] = [current];
-    while (periods.length < numberOfPeriods) {
+    while (periods.length < target) {
       current = await this.findOrCreatePeriodRowForDate(userId, current.endDate);
       periods.push(current);
     }

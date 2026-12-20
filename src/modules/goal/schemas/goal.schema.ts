@@ -1,4 +1,12 @@
+import { isWithinYearsOfToday } from '@core/helpers/dates';
+import { BUSINESS_DATE_MAX_PAST_YEARS } from '@core/helpers/dates.constants';
 import { z } from 'zod';
+import { GOAL_TARGET_DATE_MAX_YEARS } from '../goal.constants';
+
+const isWithinTargetDateWindow = (value: string) =>
+  isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, GOAL_TARGET_DATE_MAX_YEARS);
+
+const targetDateWindowMessage = `A data alvo deve estar entre ${BUSINESS_DATE_MAX_PAST_YEARS} anos atrás e ${GOAL_TARGET_DATE_MAX_YEARS} anos à frente.`;
 
 export const createSavingsGoalSchema = z.object({
   title: z
@@ -30,7 +38,8 @@ export const createSavingsGoalSchema = z.object({
     .refine((val) => {
       const date = new Date(val);
       return !isNaN(date.getTime());
-    }, 'A data alvo deve ser uma data válida.'),
+    }, 'A data alvo deve ser uma data válida.')
+    .refine(isWithinTargetDateWindow, targetDateWindowMessage),
 });
 
 export const updateSavingsGoalSchema = z.object({
@@ -60,6 +69,7 @@ export const updateSavingsGoalSchema = z.object({
       const date = new Date(val);
       return !isNaN(date.getTime());
     }, 'A data alvo deve ser uma data válida.')
+    .refine(isWithinTargetDateWindow, targetDateWindowMessage)
     .optional(),
   currentAmount: z
     .union([z.string(), z.number()])
