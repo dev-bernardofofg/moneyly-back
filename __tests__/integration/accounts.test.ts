@@ -493,7 +493,8 @@ describe('Card recurrences', () => {
         categoryId,
         accountId: cardId,
         frequency: 'monthly',
-        startDate: '2099-01-10T03:00:00.000Z',
+        // dentro da janela de datas aceitas pelo schema (até 5 anos à frente)
+        startDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
       })
       .expect(201);
 
