@@ -10,3 +10,6 @@ export const GOAL_STATUS_THRESHOLD = {
 } as const;
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Meta de longo prazo (aposentadoria de quem começa cedo) cabe em 50 anos; além disso é erro de digitação.
+export const GOAL_TARGET_DATE_MAX_YEARS = 50;

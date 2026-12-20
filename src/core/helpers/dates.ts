@@ -53,6 +53,23 @@ export function parseTransactionDate(input?: Date | string | null): Date {
   return spMidnight(input);
 }
 
+/**
+ * Data entre o mesmo dia de `pastYears` anos atrás e o de `futureYears` anos à frente (calendário SP).
+ * Texto inválido devolve false.
+ */
+export function isWithinYearsOfToday(
+  input: Date | string,
+  pastYears: number,
+  futureYears: number
+): boolean {
+  const date = typeof input === 'string' ? parseFlexible(input) : input;
+  if (isNaN(date.getTime())) return false;
+  const today = spParts(parseTransactionDate());
+  const min = spMidnightOf(today.year - pastYears, today.month, today.day);
+  const max = spEndOfDay(spMidnightOf(today.year + futureYears, today.month, today.day));
+  return date.getTime() >= min.getTime() && date.getTime() <= max.getTime();
+}
+
 export const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 'yyyy-MM-dd' → meia-noite SP; demais strings → Date(string). */

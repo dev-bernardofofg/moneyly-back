@@ -1,4 +1,14 @@
+import { isWithinYearsOfToday } from '@core/helpers/dates';
+import {
+  BUSINESS_DATE_MAX_FUTURE_YEARS,
+  BUSINESS_DATE_MAX_PAST_YEARS,
+  BUSINESS_DATE_WINDOW_MESSAGE,
+} from '@core/helpers/dates.constants';
 import { z } from 'zod';
+import { MAX_TOTAL_INSTALLMENTS } from '../recurring-transaction.constants';
+
+const isWithinDateWindow = (value: string) =>
+  isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS);
 
 const amountField = z
   .union([z.string(), z.number()])
@@ -48,10 +58,15 @@ const recurringTransactionBaseSchema = z.object({
     .number()
     .int()
     .min(1, 'O número de parcelas deve ser pelo menos 1.')
+    .max(
+      MAX_TOTAL_INSTALLMENTS,
+      `O número de parcelas pode ser no máximo ${MAX_TOTAL_INSTALLMENTS}.`
+    )
     .optional(),
   startDate: z
     .string()
     .datetime({ message: 'A data de início deve ser uma data válida no formato ISO 8601.' })
+    .refine(isWithinDateWindow, BUSINESS_DATE_WINDOW_MESSAGE)
     .optional()
     .transform((val) => (val ? new Date(val) : undefined)),
 });
@@ -97,6 +112,7 @@ export const fromSubscriptionSchema = z.object({
   nextEstimatedDate: z
     .string({ required_error: 'A data estimada da próxima cobrança é obrigatória.' })
     .datetime({ message: 'A data estimada deve ser uma data válida no formato ISO 8601.' })
+    .refine(isWithinDateWindow, BUSINESS_DATE_WINDOW_MESSAGE)
     .transform((val) => new Date(val)),
   description: z.string().max(500, 'A descrição pode ter no máximo 500 caracteres.').optional(),
 });
