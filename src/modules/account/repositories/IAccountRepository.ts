@@ -1,4 +1,5 @@
 import type { Account, NewAccount } from '@infra/db/schema.types';
+import type { DbExecutor } from '@modules/financial-period/financial-period.types';
 
 export type AccountUpdate = Partial<
   Pick<
@@ -35,5 +36,10 @@ export interface IAccountRepository {
   recordImport(id: string, userId: string, data: AccountImportRecord): Promise<void>;
   findDefault(userId: string): Promise<Account | null>;
   ensureDefault(userId: string): Promise<Account>;
-  update(id: string, userId: string, data: AccountUpdate): Promise<Account | null>;
+  update(
+    id: string,
+    userId: string,
+    data: AccountUpdate,
+    executor?: DbExecutor
+  ): Promise<Account | null>;
 }

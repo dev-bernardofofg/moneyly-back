@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { cardBillPayments } from '@infra/db/schema';
 import type { CardBillPayment } from '@infra/db/schema.types';
+import type { DbExecutor } from '@modules/financial-period/financial-period.types';
 import { byKey } from '../helpers/card-bill-payment-key';
 import type { CardBillPaymentKey, ICardBillPaymentRepository } from './ICardBillPaymentRepository';
 
@@ -44,8 +45,12 @@ export const cardBillPaymentRepository = {
   },
 
   // Tudo ou nada: apaga antes de gravar porque a data nova de um pagamento pode ser a antiga de outro.
-  async replace(removed: CardBillPaymentKey[], added: CardBillPayment[]): Promise<void> {
-    await db.transaction(async (tx) => {
+  async replace(
+    removed: CardBillPaymentKey[],
+    added: CardBillPayment[],
+    executor: DbExecutor = db
+  ): Promise<void> {
+    await executor.transaction(async (tx) => {
       for (const key of removed) await tx.delete(cardBillPayments).where(byKey(key));
       for (const row of added) {
         await tx

@@ -3,6 +3,7 @@ import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { db } from '@infra/db';
 import { accounts } from '@infra/db/schema';
 import type { Account } from '@infra/db/schema.types';
+import type { DbExecutor } from '@modules/financial-period/financial-period.types';
 import { DEFAULT_ACCOUNT_NAME } from '../account.constants';
 import type {
   AccountCreate,
@@ -130,8 +131,13 @@ export const accountRepository = {
     return created;
   },
 
-  async update(id: string, userId: string, data: AccountUpdate): Promise<Account | null> {
-    const [account] = await db
+  async update(
+    id: string,
+    userId: string,
+    data: AccountUpdate,
+    executor: DbExecutor = db
+  ): Promise<Account | null> {
+    const [account] = await executor
       .update(accounts)
       .set({ ...data, updatedAt: new Date() })
       .where(and(eq(accounts.id, id), eq(accounts.userId, userId)))

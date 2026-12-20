@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { cardOpenBills } from '@infra/db/schema';
 import type { CardOpenBill } from '@infra/db/schema.types';
+import type { DbExecutor } from '@modules/financial-period/financial-period.types';
 import { byKey } from '../helpers/card-open-bill-key';
 import type {
   CardOpenBillKey,
@@ -32,8 +33,12 @@ export const cardOpenBillRepository = {
   },
 
   // Tudo ou nada: apaga antes de gravar porque a data nova de uma linha pode ser a antiga de outra.
-  async replace(removed: CardOpenBillKey[], added: CardOpenBillValue[]): Promise<void> {
-    await db.transaction(async (tx) => {
+  async replace(
+    removed: CardOpenBillKey[],
+    added: CardOpenBillValue[],
+    executor: DbExecutor = db
+  ): Promise<void> {
+    await executor.transaction(async (tx) => {
       for (const key of removed) await tx.delete(cardOpenBills).where(byKey(key));
       for (const value of added) {
         await tx

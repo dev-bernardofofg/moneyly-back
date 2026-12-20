@@ -1,9 +1,15 @@
 import type { Account } from '@infra/db/schema.types';
+import type { DbTransaction } from '@modules/financial-period/financial-period.types';
 import { rebilledDueDate } from '@modules/account/helpers/billing-date';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 
 // "Paga" é o par exato (cartão, vencimento): sem acompanhar a fatura, o pagamento quitaria a vizinha.
-export const moveBillPayments = async (userId: string, previous: Account, card: Account) => {
+export const moveBillPayments = async (
+  tx: DbTransaction,
+  userId: string,
+  previous: Account,
+  card: Account
+) => {
   const payments = await cardBillPaymentRepository.findByAccountIds(userId, [card.id]);
   // Dois pagamentos podem cair na mesma fatura (sobra de dias antigos): vale o mais recente.
   const moved = [...payments]
@@ -12,5 +18,5 @@ export const moveBillPayments = async (userId: string, previous: Account, card: 
       ...payment,
       dueDate: rebilledDueDate(payment.dueDate, previous, card)!,
     }));
-  await cardBillPaymentRepository.replace(payments, moved);
+  await cardBillPaymentRepository.replace(payments, moved, tx);
 };
