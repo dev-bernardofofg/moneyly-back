@@ -7,8 +7,11 @@ import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { accountFreshness } from '@modules/account/helpers/freshness';
 import { accountRepository } from '@modules/account/repositories/account.repository';
+import { financialPeriodService } from '@modules/financial-period';
+import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import type { Account } from '@infra/db/schema.types';
 import {
   validateActiveAccount,
   validateUniqueAccountName,
@@ -23,9 +26,9 @@ import type {
   UpdateAccountInput,
 } from '../account-management.types';
 import { moveBillPayments } from '../helpers/move-bill-payments';
-import { moveOpenBills } from '../helpers/move-open-bills';
+import { planOpenBillMove } from '../helpers/move-open-bills';
 import { openBillOf } from '../helpers/open-bill';
-import { reassignBillingPeriods } from '../helpers/reassign-billing-periods';
+import { applyBillingPeriods, planBillingPeriods } from '../helpers/reassign-billing-periods';
 import { estimateSavingsYield } from '../helpers/savings-yield';
 
 export const listAccountsUseCase = async (userId: string) => {
@@ -172,15 +175,26 @@ export const updateAccountUseCase = async (
     changes.openingBalanceDate = openingBalanceDate;
     if (openingBalanceDate === null) changes.openingBalance = 0;
   }
-  const updated = (await accountRepository.update(id, userId, changes))!;
   const dueDayChanged = data.dueDay !== undefined && data.dueDay !== account.dueDay;
   const billingChanged =
     (data.closingDay !== undefined && data.closingDay !== account.closingDay) || dueDayChanged;
-  if (billingChanged) {
-    await reassignBillingPeriods(userId, account, updated);
-    await moveOpenBills(userId, account, updated);
-    await moveBillPayments(userId, account, updated);
-  }
+  if (!billingChanged) return (await accountRepository.update(id, userId, changes))!;
+
+  const card: Account = { ...account };
+  if (data.closingDay !== undefined) card.closingDay = data.closingDay;
+  if (data.dueDay !== undefined) card.dueDay = data.dueDay;
+  // Períodos antes da transação: criá-los pega a trava da linha do tempo em outra conexão.
+  const billing = await planBillingPeriods(userId, account, card);
+  const openBills = await planOpenBillMove(userId, account, card);
+  // Cartão e faturas mudam juntos: se cair no meio, o cartão fica com os dias antigos e repetir recalcula.
+  const updated = await financialPeriodRepository.withTimelineLock(userId, async (tx) => {
+    const saved = (await accountRepository.update(id, userId, changes, tx))!;
+    await applyBillingPeriods(tx, userId, billing);
+    await cardOpenBillRepository.replace(openBills.removed, openBills.added, tx);
+    await moveBillPayments(tx, userId, account, saved);
+    return saved;
+  });
+  await financialPeriodService.settleRows(userId, billing.rowIds);
   return updated;
 };
 

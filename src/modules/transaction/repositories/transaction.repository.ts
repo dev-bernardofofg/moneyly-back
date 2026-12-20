@@ -19,6 +19,7 @@ import {
 import { db } from '@infra/db';
 import { accounts, categories, transactions } from '@infra/db/schema';
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
+import type { DbExecutor } from '@modules/financial-period/financial-period.types';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import {
@@ -433,9 +434,14 @@ export const transactionRepository = {
       .where(and(eq(transactions.userId, userId), eq(transactions.accountId, accountId)));
   },
 
-  async setBilling(userId: string, ids: string[], data: BillingData): Promise<void> {
+  async setBilling(
+    userId: string,
+    ids: string[],
+    data: BillingData,
+    executor: DbExecutor = db
+  ): Promise<void> {
     if (ids.length === 0) return;
-    await db
+    await executor
       .update(transactions)
       .set({ ...data, updatedAt: new Date() })
       .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids)));

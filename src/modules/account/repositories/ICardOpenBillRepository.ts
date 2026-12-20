@@ -1,4 +1,5 @@
 import type { CardOpenBill } from '@infra/db/schema.types';
+import type { DbExecutor } from '@modules/financial-period/financial-period.types';
 
 export type CardOpenBillKey = { userId: string; accountId: string; dueDate: Date };
 
@@ -8,5 +9,9 @@ export interface ICardOpenBillRepository {
   findByUserId(userId: string): Promise<CardOpenBill[]>;
   upsert(value: CardOpenBillValue): Promise<CardOpenBill>;
   remove(key: CardOpenBillKey): Promise<boolean>;
-  replace(removed: CardOpenBillKey[], added: CardOpenBillValue[]): Promise<void>;
+  replace(
+    removed: CardOpenBillKey[],
+    added: CardOpenBillValue[],
+    executor?: DbExecutor
+  ): Promise<void>;
 }

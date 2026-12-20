@@ -6,6 +6,7 @@ import { accountRepository } from '@modules/account/repositories/account.reposit
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { validateActiveAccount } from '@modules/account/validations/account.validation';
+import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 
 jest.mock('@modules/account/repositories/account.repository');
@@ -13,6 +14,7 @@ jest.mock('@modules/account/repositories/card-bill-payment.repository');
 jest.mock('@modules/account/repositories/card-open-bill.repository');
 jest.mock('@modules/account/validations/account.validation');
 jest.mock('@modules/financial-period');
+jest.mock('@modules/financial-period/repositories/financial-period.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 
 const mockedAccounts = accountRepository as jest.Mocked<typeof accountRepository>;
@@ -20,6 +22,7 @@ const mockedPayments = cardBillPaymentRepository as jest.Mocked<typeof cardBillP
 const mockedOpenBills = cardOpenBillRepository as jest.Mocked<typeof cardOpenBillRepository>;
 const mockedValidate = validateActiveAccount as jest.MockedFunction<typeof validateActiveAccount>;
 const mockedTransactions = transactionRepository as jest.Mocked<typeof transactionRepository>;
+const mockedTimeline = financialPeriodRepository as jest.Mocked<typeof financialPeriodRepository>;
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
 const card = (closingDay: number, dueDay: number) =>
@@ -56,6 +59,10 @@ beforeEach(() => {
   payments = [];
   mockedTransactions.findDatesByAccountId.mockResolvedValue([]);
   mockedOpenBills.findByUserId.mockResolvedValue([]);
+  mockedTimeline.withTimelineLock.mockImplementation((async (
+    _user: string,
+    work: (tx: never) => Promise<unknown>
+  ) => work({} as never)) as never);
   mockedPayments.findByAccountIds.mockImplementation(async () => payments);
   mockedPayments.replace.mockImplementation(async (_removed, added) => {
     payments = added;

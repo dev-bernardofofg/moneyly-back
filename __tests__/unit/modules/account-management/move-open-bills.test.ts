@@ -1,6 +1,7 @@
 import { spMidnight } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import { moveOpenBills } from '@modules/account-management/helpers/move-open-bills';
+import type { OpenBillMove } from '@modules/account-management/account-management.types';
+import { planOpenBillMove } from '@modules/account-management/helpers/move-open-bills';
 import { billDueDateFor, rebilledDueDate } from '@modules/account/helpers/billing-date';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
@@ -24,21 +25,22 @@ const informed = (dueDate: string, informedAt: string, amount = 80000) => ({
   informedAt: spMidnight(informedAt),
   dueDate: spMidnight(dueDate),
 });
-const written = () => mockedOpenBills.replace.mock.calls[0]![1];
+let move: OpenBillMove;
+const written = () => move.added;
 
 beforeEach(() => {
   jest.resetAllMocks();
   mockedPayments.findByAccountIds.mockResolvedValue([]);
 });
 
-describe('moveOpenBills', () => {
+describe('planOpenBillMove', () => {
   it('keeps the informed bill on the bill of the purchase of the same day', async () => {
     mockedOpenBills.findByUserId.mockResolvedValue([informed('2026-02-05', '2026-01-10')] as never);
     const before = card(25, 5);
     const after = card(5, 5);
     const purchaseBill = billDueDateFor(before, spMidnight('2026-01-10'))!;
 
-    await moveOpenBills(USER_ID, before, after);
+    move = await planOpenBillMove(USER_ID, before, after);
 
     expect(rebilledDueDate(purchaseBill, before, after)).toEqual(spMidnight('2026-02-05'));
     expect(written()).toEqual([informed('2026-02-05', '2026-01-10')]);
@@ -50,7 +52,7 @@ describe('moveOpenBills', () => {
       informed('2026-01-31', '2026-01-27', 10000),
     ] as never);
 
-    await moveOpenBills(USER_ID, card(25, 31), card(25, 15));
+    move = await planOpenBillMove(USER_ID, card(25, 31), card(25, 15));
 
     expect(written()).toEqual([
       informed('2026-02-15', '2026-01-27', 10000),
@@ -69,7 +71,7 @@ describe('moveOpenBills', () => {
       informed('2026-02-12', '2026-01-20', 10000),
     ] as never);
 
-    await moveOpenBills(USER_ID, card(25, 10), card(25, 15));
+    move = await planOpenBillMove(USER_ID, card(25, 10), card(25, 15));
 
     // O replace grava em ordem com upsert: o último informe da mesma fatura prevalece.
     expect(written()).toEqual([
@@ -83,7 +85,7 @@ describe('moveOpenBills', () => {
     mockedOpenBills.findByUserId.mockResolvedValue([paid] as never);
     mockedPayments.findByAccountIds.mockResolvedValue([{ dueDate: paid.dueDate }] as never);
 
-    await moveOpenBills(USER_ID, card(25, 5), card(25, 15));
+    move = await planOpenBillMove(USER_ID, card(25, 5), card(25, 15));
 
     expect(written()).toEqual([]);
   });

@@ -1,5 +1,6 @@
 import type { Account, NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
+import type { DbExecutor } from '@modules/financial-period/financial-period.types';
 import type {
   BillingData,
   BillLine,
@@ -84,7 +85,12 @@ export interface ITransactionRepository {
     userId: string,
     accountId: string
   ): Promise<Pick<Transaction, 'id' | 'date' | 'billDueDate'>[]>;
-  setBilling(userId: string, ids: string[], data: BillingData): Promise<void>;
+  setBilling(
+    userId: string,
+    ids: string[],
+    data: BillingData,
+    executor?: DbExecutor
+  ): Promise<void>;
   createManyImported(
     rows: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>[]
   ): Promise<Transaction[]>;

@@ -3,9 +3,15 @@ import { financialPeriodService } from '@modules/financial-period';
 import { closingDateOf, rebilledDueDate } from '@modules/account/helpers/billing-date';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import type { OpenBillMove } from '../account-management.types';
 
 // Fechamento ou vencimento mudou: o informado acompanha as compras da mesma fatura, senão soma sobre elas.
-export const moveOpenBills = async (userId: string, previous: Account, card: Account) => {
+// Lê antes de mover os pagamentos: "paga" compara com o vencimento antigo.
+export const planOpenBillMove = async (
+  userId: string,
+  previous: Account,
+  card: Account
+): Promise<OpenBillMove> => {
   const [rows, payments] = await Promise.all([
     cardOpenBillRepository.findByUserId(userId),
     cardBillPaymentRepository.findByAccountIds(userId, [card.id]),
@@ -29,5 +35,5 @@ export const moveOpenBills = async (userId: string, previous: Account, card: Acc
     const closing = closingDateOf(dueDate, card.closingDay!, card.dueDay!);
     await financialPeriodService.findOrCreatePeriodForDate(userId, closing);
   }
-  await cardOpenBillRepository.replace(own, moved);
+  return { removed: own, added: moved };
 };

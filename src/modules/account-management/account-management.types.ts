@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { CardOpenBill } from '@infra/db/schema.types';
+import type { CardOpenBillValue } from '@modules/account/repositories/ICardOpenBillRepository';
 import type { CdiRate } from '@modules/market-rate';
 import type { TransferLeg } from '@modules/transfer/transfer.types';
 import { createAccountSchema, updateAccountSchema } from './schemas/account.schema';
@@ -16,6 +18,22 @@ export interface BillingDayGroup {
   date: Date;
   billDueDate: Date | null;
   ids: string[];
+}
+
+export interface BillingAssignment {
+  periodId: string;
+  billDueDate: Date | null;
+  ids: string[];
+}
+
+export interface BillingPlan {
+  assignments: BillingAssignment[];
+  rowIds: string[];
+}
+
+export interface OpenBillMove {
+  removed: CardOpenBill[];
+  added: CardOpenBillValue[];
 }
 
 export interface SavingsYieldInput {
