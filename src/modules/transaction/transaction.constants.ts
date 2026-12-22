@@ -11,6 +11,9 @@ export const BILL_PAYMENT_MAX_GAP_DAYS = 20;
 export const NUBANK_PDF_PREFIX = 'nubank-pdf:';
 export const INTER_PDF_PREFIX = 'inter-pdf:';
 export const BILL_LINE_PREFIXES = [NUBANK_PDF_PREFIX, INTER_PDF_PREFIX];
+// Linhas de PDF sem o prefixo: rendimento do extrato e ajuste da fatura Nubank.
+export const NUBANK_YIELD_ID = /^nubank:conta:\d+-\d+:rendimento:/;
+export const NUBANK_ADJUSTMENT_ID = /^nubank:fatura:[\d-]+:ajuste/;
 
 // A 1ª parcela leva o resto da divisão: até 1 centavo por parcela ainda é a mesma compra.
 export const INSTALLMENT_TOLERANCE_CENTS = 1;

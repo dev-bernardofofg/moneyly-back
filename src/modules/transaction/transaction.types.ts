@@ -211,6 +211,7 @@ export type ReconcileMatch =
 
 export interface ReconcileOptions {
   samePeriod?: boolean;
+  canMatch?: (row: ReconcileRow, candidate: ReconcileCandidate) => boolean;
 }
 
 export interface ReconcileBest {
