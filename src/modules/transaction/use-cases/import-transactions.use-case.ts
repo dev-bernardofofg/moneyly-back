@@ -198,13 +198,12 @@ export const previewTransactionImportUseCase = async (
     if (match?.kind === 'existing') return 'possible_duplicate';
     return 'new';
   };
-  // Só linha que vira transação nova concorre a salário: uma transferência ou duplicata maior
-  // levaria a sugestão e sairia da lista, deixando o salário de verdade sem marca.
-  const salaryOfRows = await salaryOfPendingRows(
-    userId,
-    account,
-    statement.transactions.filter((transaction) => statusOf(transaction) === 'new')
-  );
+  // Transferência pode ser registrada como entrada, então também aceita a marca de salário. Só
+  // linha nova concorre à sugestão: uma transferência maior deixaria o salário de verdade sem ela.
+  const salaryRows = statement.transactions
+    .filter((transaction) => ['new', 'transfer'].includes(statusOf(transaction)))
+    .map((transaction) => ({ ...transaction, canSuggest: statusOf(transaction) === 'new' }));
+  const salaryOfRows = await salaryOfPendingRows(userId, account, salaryRows);
 
   return {
     accountId: account.id,
