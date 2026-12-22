@@ -178,6 +178,11 @@ describe('previewTransactionImportUseCase bill', () => {
 });
 
 describe('previewTransactionImportUseCase reconcile source', () => {
+  beforeEach(() => {
+    jest.mocked(findTransferMatches).mockResolvedValue(new Map());
+    jest.mocked(salaryOfPendingRows).mockResolvedValue(new Map());
+  });
+
   const OFX_ID = '0260:123:old';
   const PDF_IDS = [
     'nubank-pdf:nubank:conta:98765-4:2026-12-06:expense:2000:uber:1',
@@ -219,8 +224,6 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
     jest.mocked(transferRepository.findExternalIds).mockResolvedValue([]);
     jest.mocked(billPaymentOutflowRepository.findExternalIds).mockResolvedValue([]);
-    jest.mocked(findTransferMatches).mockResolvedValue(new Map());
-    jest.mocked(salaryOfPendingRows).mockResolvedValue(new Map());
 
     const result = await previewTransactionImportUseCase(USER_ID, 'JVBERi0x', 'account');
     return result.items[0]!;
@@ -247,6 +250,23 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     const earlier = stored('a', 'nubank:conta:98765-4:rendimento:2026-12-06');
 
     expect(await preview(true, [earlier], yieldLine)).toMatchObject({ status: 'imported' });
+  });
+
+  it('offers salary to a transfer row without letting it compete for the suggestion', async () => {
+    jest
+      .mocked(findTransferMatches)
+      .mockResolvedValue(new Map([['new-line', { transactionId: 't', accountId: 'other' }]]));
+    const salaryOf = { recurringTransactionId: 'r' } as never;
+    jest
+      .mocked(salaryOfPendingRows)
+      .mockResolvedValue(new Map([['new-line', { salaryOf, suggested: false }]]));
+
+    const item = await preview(false, []);
+
+    expect(item).toMatchObject({ status: 'transfer', salaryOf, salarySuggested: false });
+    expect(jest.mocked(salaryOfPendingRows).mock.calls[0]![2]).toEqual([
+      expect.objectContaining({ externalId: 'new-line', canSuggest: false }),
+    ]);
   });
 
   it('matches the manual transaction instead of the same source one', async () => {
