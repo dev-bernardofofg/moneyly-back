@@ -32,6 +32,7 @@ import { decodeOfxFile, parseOfx } from '../helpers/ofx-parser';
 import { periodDateFor } from '../helpers/period-date';
 import { reconcile } from '../helpers/reconcile';
 import { savingsDirectionOf } from '../helpers/savings-move';
+import { isPdfExternalId, isYieldExternalId } from '../helpers/statement-source';
 import { extractPdfText, isPdf } from '../helpers/pdf-text';
 import type { ReconcileScope } from '../repositories/ITransactionRepository';
 import { transactionRepository } from '../repositories/transaction.repository';
@@ -61,8 +62,9 @@ export const previewTransactionImportUseCase = async (
   accountId?: string
 ) => {
   const bytes = Buffer.from(fileBase64Url, 'base64url');
+  const fromPdf = isPdf(bytes);
   let statement: OfxStatement | BillStatement;
-  if (isPdf(bytes)) {
+  if (fromPdf) {
     let pdfStatement: OfxStatement | BillStatement | null = null;
     try {
       const pdfText = await extractPdfText(bytes);
@@ -169,15 +171,15 @@ export const previewTransactionImportUseCase = async (
   const pendingRows = statement.transactions.filter(
     (transaction) => !importedIds.has(transaction.externalId) && !isBillMovement(transaction)
   );
-  // A linha que já foi importada por id não pode "gastar" um candidato de outra linha.
-  const linkedIds = new Set(
-    candidates.flatMap((c) => (c.externalId && importedIds.has(c.externalId) ? [c.id] : []))
-  );
-  const matches = reconcile(
-    pendingRows,
-    candidates.filter((candidate) => !linkedIds.has(candidate.id)),
-    { samePeriod: 'billDueDate' in scope }
-  );
+  // No mesmo formato quem reconhece a linha é o externalId: valor e data iguais são outra linha.
+  // Exceção: o id do rendimento leva o fim do período, então extratos sobrepostos só casam por valor.
+  const matches = reconcile(pendingRows, candidates, {
+    samePeriod: 'billDueDate' in scope,
+    canMatch: (row, { externalId }) =>
+      externalId === null ||
+      isPdfExternalId(externalId) !== fromPdf ||
+      (isYieldExternalId(row.externalId) && isYieldExternalId(externalId)),
+  });
   const transferMatches = await findTransferMatches(
     userId,
     account,
@@ -196,13 +198,12 @@ export const previewTransactionImportUseCase = async (
     if (match?.kind === 'existing') return 'possible_duplicate';
     return 'new';
   };
-  // Só linha que vira transação nova concorre a salário: uma transferência ou duplicata maior
-  // levaria a sugestão e sairia da lista, deixando o salário de verdade sem marca.
-  const salaryOfRows = await salaryOfPendingRows(
-    userId,
-    account,
-    statement.transactions.filter((transaction) => statusOf(transaction) === 'new')
-  );
+  // Transferência pode ser registrada como entrada, então também aceita a marca de salário. Só
+  // linha nova concorre à sugestão: uma transferência maior deixaria o salário de verdade sem ela.
+  const salaryRows = statement.transactions
+    .filter((transaction) => ['new', 'transfer'].includes(statusOf(transaction)))
+    .map((transaction) => ({ ...transaction, canSuggest: statusOf(transaction) === 'new' }));
+  const salaryOfRows = await salaryOfPendingRows(userId, account, salaryRows);
 
   return {
     accountId: account.id,

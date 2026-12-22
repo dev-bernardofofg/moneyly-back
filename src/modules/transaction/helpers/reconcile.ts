@@ -20,13 +20,14 @@ const RECURRING_TOLERANCE = 0.1;
 export function reconcile(
   rows: ReconcileRow[],
   candidates: ReconcileCandidate[],
-  { samePeriod = false }: ReconcileOptions = {}
+  { samePeriod = false, canMatch = () => true }: ReconcileOptions = {}
 ): Map<string, ReconcileMatch> {
   const matches = new Map<string, ReconcileMatch>();
   const used = new Set<string>();
 
   const score = (row: ReconcileRow, candidate: ReconcileCandidate) => {
     if (used.has(candidate.id) || candidate.type !== row.type) return null;
+    if (!canMatch(row, candidate)) return null;
     const dateGap = Math.abs(candidate.date.getTime() - row.date.getTime());
     if (!samePeriod && dateGap > DATE_WINDOW_MS) return null;
     const amountGap = Math.abs(candidate.amount - row.amount);
@@ -41,8 +42,8 @@ export function reconcile(
   // Valor exato primeiro: evita que uma estimativa de recorrência roube a linha certa.
   const ordered = [...rows].sort(
     (a, b) =>
-      Number(candidates.some((c) => c.amount === b.amount)) -
-      Number(candidates.some((c) => c.amount === a.amount))
+      Number(candidates.some((c) => c.amount === b.amount && canMatch(b, c))) -
+      Number(candidates.some((c) => c.amount === a.amount && canMatch(a, c)))
   );
   for (const row of ordered) {
     let best: ReconcileBest | null = null;
