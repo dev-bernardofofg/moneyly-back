@@ -1,9 +1,12 @@
 import { spMidnight } from '@core/helpers/dates';
+import { accountRepository } from '@modules/account/repositories/account.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { parseNubankBill } from '@modules/transaction/helpers/nubank-bill-parser';
+import { parseNubankStatement } from '@modules/transaction/helpers/nubank-statement-parser';
+import { parseOfx } from '@modules/transaction/helpers/ofx-parser';
 import { extractPdfText, isPdf } from '@modules/transaction/helpers/pdf-text';
 import {
   confirmTransactionImportUseCase,
@@ -29,6 +32,8 @@ jest.mock('@modules/transaction/validations/transaction.validation');
 jest.mock('@modules/transaction/helpers/pdf-text');
 jest.mock('@modules/transaction/helpers/inter-bill-parser');
 jest.mock('@modules/transaction/helpers/nubank-bill-parser');
+jest.mock('@modules/transaction/helpers/nubank-statement-parser');
+jest.mock('@modules/transaction/helpers/ofx-parser');
 
 const mockedTransactions = transactionRepository as jest.Mocked<typeof transactionRepository>;
 const mockedResolveAccount = resolveAccount as jest.MockedFunction<typeof resolveAccount>;
@@ -169,5 +174,84 @@ describe('previewTransactionImportUseCase bill', () => {
 
   it('reconciles by date on a card without closing day, which has no bill', async () => {
     expect(await preview({ ...CARD, closingDay: null })).toHaveProperty('start');
+  });
+});
+
+describe('previewTransactionImportUseCase reconcile source', () => {
+  const OFX_ID = '0260:123:old';
+  const PDF_IDS = [
+    'nubank-pdf:nubank:conta:98765-4:2026-12-06:expense:2000:uber:1',
+    'inter-pdf:2026-12-06:2000:UBER:1',
+    'nubank:conta:98765-4:rendimento:2026-12-07',
+    'nubank:fatura:2026-12-07:ajuste',
+  ];
+  const stored = (id: string, externalId: string | null) => ({
+    id,
+    type: 'expense' as const,
+    amount: 2000,
+    date: spMidnight('2026-12-06'),
+    externalId,
+    recurringTransactionId: null,
+  });
+  const line = {
+    externalId: 'new-line',
+    type: 'expense' as const,
+    title: 'IFOOD',
+    amount: 2000,
+    date: spMidnight('2026-12-08'),
+  };
+
+  const preview = async (fromPdf: boolean, candidates: ReturnType<typeof stored>[], row = line) => {
+    const statement = {
+      accountKey: 'nubank:conta:1',
+      through: row.date,
+      transactions: [row],
+    };
+    jest.mocked(isPdf).mockReturnValue(fromPdf);
+    jest.mocked(extractPdfText).mockResolvedValue('extrato');
+    jest.mocked(parseNubankStatement).mockReturnValue(statement);
+    jest.mocked(parseOfx).mockReturnValue(statement);
+    mockedResolveAccount.mockResolvedValue({ id: 'checking', type: 'checking' } as never);
+    jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
+    mockedTransactions.findImportedExternalIds.mockResolvedValue([]);
+    mockedTransactions.findReconcileCandidates.mockResolvedValue(candidates);
+    mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
+    jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
+    jest.mocked(transferRepository.findExternalIds).mockResolvedValue([]);
+    jest.mocked(billPaymentOutflowRepository.findExternalIds).mockResolvedValue([]);
+    jest.mocked(findTransferMatches).mockResolvedValue(new Map());
+    jest.mocked(salaryOfPendingRows).mockResolvedValue(new Map());
+
+    const result = await previewTransactionImportUseCase(USER_ID, 'JVBERi0x', 'account');
+    return result.items[0]!;
+  };
+
+  it('treats a line as new when the same amount came from another OFX file', async () => {
+    expect(await preview(false, [stored('a', OFX_ID)])).toMatchObject({ status: 'new' });
+  });
+
+  it.each(PDF_IDS)('treats a PDF line as new next to the PDF id %s', async (externalId) => {
+    expect(await preview(true, [stored('a', externalId)])).toMatchObject({ status: 'new' });
+  });
+
+  it.each(PDF_IDS)('flags an OFX line as imported next to the PDF id %s', async (externalId) => {
+    expect(await preview(false, [stored('a', externalId)])).toMatchObject({ status: 'imported' });
+  });
+
+  it('flags a PDF line as imported when it came from OFX', async () => {
+    expect(await preview(true, [stored('a', OFX_ID)])).toMatchObject({ status: 'imported' });
+  });
+
+  it('keeps the yield of an overlapping PDF as imported', async () => {
+    const yieldLine = { ...line, externalId: 'nubank:conta:98765-4:rendimento:2026-12-08' };
+    const earlier = stored('a', 'nubank:conta:98765-4:rendimento:2026-12-06');
+
+    expect(await preview(true, [earlier], yieldLine)).toMatchObject({ status: 'imported' });
+  });
+
+  it('matches the manual transaction instead of the same source one', async () => {
+    const item = await preview(false, [stored('a', OFX_ID), stored('manual', null)]);
+
+    expect(item).toMatchObject({ status: 'possible_duplicate', duplicateOf: 'manual' });
   });
 });
