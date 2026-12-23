@@ -164,6 +164,7 @@ export const RecurringTransactionSchema = registry.register(
     nextExecution: isoDate,
     isActive: z.boolean(),
     description: z.string().nullable(),
+    idempotencyKey: z.string().nullable(),
     createdAt: isoDate,
     updatedAt: isoDate,
   })

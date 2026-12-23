@@ -544,10 +544,16 @@ export const recurringTransactions = pgTable(
     nextExecution: timestamp('next_execution').notNull(),
     isActive: boolean('is_active').default(true).notNull(),
     description: text('description'),
+    // Chave que o cliente gera por envio: o reenvio devolve a linha em vez de duplicar. Nulo sem chave.
+    idempotencyKey: text('idempotency_key'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => [
+    unique('recurring_transactions_user_idempotency_key_unique').on(
+      table.userId,
+      table.idempotencyKey
+    ),
     index('recurring_transactions_user_id_idx').on(table.userId),
     // O cron varre as ativas pela data da próxima execução.
     index('recurring_transactions_active_next_execution_idx').on(

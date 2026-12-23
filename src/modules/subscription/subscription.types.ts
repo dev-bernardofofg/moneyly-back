@@ -20,6 +20,7 @@ export interface ConvertSubscriptionInput {
   cadence: SubscriptionCadence;
   nextEstimatedDate: Date;
   description?: string;
+  idempotencyKey?: string;
 }
 
 export interface TitledRecurrence {

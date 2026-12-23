@@ -15,6 +15,32 @@ export const recurringTransactionRepository = {
     return recurring;
   },
 
+  // null: outro envio com a mesma chave de idempotência gravou primeiro. Sem chave nunca conflita.
+  async createOnce(
+    data: Omit<NewRecurringTransaction, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<RecurringTransaction | null> {
+    const [recurring] = await db
+      .insert(recurringTransactions)
+      .values(data)
+      .onConflictDoNothing({
+        target: [recurringTransactions.userId, recurringTransactions.idempotencyKey],
+      })
+      .returning();
+    if (!recurring) return null;
+    return recurring;
+  },
+
+  async findByIdempotencyKey(userId: string, key: string): Promise<RecurringTransaction | null> {
+    const [recurring] = await db
+      .select()
+      .from(recurringTransactions)
+      .where(
+        and(eq(recurringTransactions.userId, userId), eq(recurringTransactions.idempotencyKey, key))
+      );
+    if (!recurring) return null;
+    return recurring;
+  },
+
   async findByUserId(userId: string, includeInactive = false): Promise<RecurringTransaction[]> {
     const conditions = [eq(recurringTransactions.userId, userId)];
     if (!includeInactive) conditions.push(eq(recurringTransactions.isActive, true));

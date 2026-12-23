@@ -20,6 +20,7 @@ export interface CreateRecurringTransactionInput {
   description?: string;
   totalInstallments?: number;
   startDate?: Date;
+  idempotencyKey?: string;
 }
 
 export interface UpdateRecurringTransactionInput {

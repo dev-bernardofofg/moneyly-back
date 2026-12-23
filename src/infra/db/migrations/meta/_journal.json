@@ -232,6 +232,13 @@
       "when": 1798017229833,
       "tag": "0033_idempotency_keys_transactions_transfers",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798017634003,
+      "tag": "0034_idempotency_key_recurring_transactions",
+      "breakpoints": true
     }
   ]
 }

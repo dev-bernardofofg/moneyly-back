@@ -24,6 +24,7 @@ export const createRecurringTransaction = asyncHandler<AuthRequest>(async (req, 
     description,
     totalInstallments,
     startDate,
+    idempotencyKey,
   } = req.body;
   const recurring = await createRecurringTransactionUseCase(req.user.id, {
     type,
@@ -37,6 +38,7 @@ export const createRecurringTransaction = asyncHandler<AuthRequest>(async (req, 
     description,
     totalInstallments,
     startDate,
+    idempotencyKey,
   });
   return ResponseHandler.created(res, recurring, 'Transação recorrente criada com sucesso');
 });

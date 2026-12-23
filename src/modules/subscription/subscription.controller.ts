@@ -10,7 +10,8 @@ export const getSubscriptions = asyncHandler<AuthRequest>(async (req, res) => {
 });
 
 export const createRecurringFromSubscription = asyncHandler<AuthRequest>(async (req, res) => {
-  const { title, amount, categoryId, cadence, nextEstimatedDate, description } = req.body;
+  const { title, amount, categoryId, cadence, nextEstimatedDate, description, idempotencyKey } =
+    req.body;
   const recurring = await convertSubscriptionToRecurringUseCase(req.user.id, {
     title,
     amount,
@@ -18,6 +19,7 @@ export const createRecurringFromSubscription = asyncHandler<AuthRequest>(async (
     cadence,
     nextEstimatedDate,
     description,
+    idempotencyKey,
   });
   return ResponseHandler.created(
     res,

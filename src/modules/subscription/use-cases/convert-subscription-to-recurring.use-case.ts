@@ -12,10 +12,28 @@ export const convertSubscriptionToRecurringUseCase = async (
   userId: string,
   input: ConvertSubscriptionInput
 ): Promise<RecurringTransaction> => {
+  // Antes da checagem de título: o reenvio de uma conversão que deu certo acharia a própria
+  // recorrência como duplicata e responderia 409.
+  if (input.idempotencyKey) {
+    const replay = await recurringTransactionRepository.findByIdempotencyKey(
+      userId,
+      input.idempotencyKey
+    );
+    if (replay) return replay;
+  }
+
   const normalized = normalizeTitle(input.title);
   const activeRecurring = await recurringTransactionRepository.findByUserId(userId);
   const duplicate = activeRecurring.some((r) => normalizeTitle(r.title) === normalized);
   if (duplicate) {
+    // Um envio simultâneo com a mesma chave pode ter gravado entre a leitura da chave e esta.
+    if (input.idempotencyKey) {
+      const winner = await recurringTransactionRepository.findByIdempotencyKey(
+        userId,
+        input.idempotencyKey
+      );
+      if (winner) return winner;
+    }
     throw new ConflictError('Já existe uma transação recorrente ativa com este título.');
   }
 
@@ -40,5 +58,6 @@ export const convertSubscriptionToRecurringUseCase = async (
     dayOfWeek: input.cadence === 'weekly' ? startParts.weekday : undefined,
     description: input.description,
     startDate,
+    idempotencyKey: input.idempotencyKey,
   });
 };

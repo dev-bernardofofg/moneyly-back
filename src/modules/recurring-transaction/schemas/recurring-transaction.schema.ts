@@ -6,6 +6,7 @@ import {
   BUSINESS_DATE_WINDOW_MESSAGE,
 } from '@core/helpers/dates.constants';
 import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
+import { idempotencyKeyField } from '@core/schemas/idempotency-key.schema';
 import { z } from 'zod';
 import { MAX_TOTAL_INSTALLMENTS } from '../recurring-transaction.constants';
 
@@ -77,7 +78,9 @@ const recurringTransactionBaseSchema = z.object({
     }),
 });
 
-export const recurringTransactionSchema = recurringTransactionBaseSchema;
+export const recurringTransactionSchema = recurringTransactionBaseSchema.extend({
+  idempotencyKey: idempotencyKeyField,
+});
 
 export const recurringTransactionUpdateSchema = recurringTransactionBaseSchema
   .omit({ type: true })
@@ -121,4 +124,5 @@ export const fromSubscriptionSchema = z.object({
     .refine(isWithinDateWindow, BUSINESS_DATE_WINDOW_MESSAGE)
     .transform((val) => new Date(val)),
   description: z.string().max(500, 'A descrição pode ter no máximo 500 caracteres.').optional(),
+  idempotencyKey: idempotencyKeyField,
 });
