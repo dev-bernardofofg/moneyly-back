@@ -1,6 +1,6 @@
 ---
 tipo: feature
-status: concluida
+status: descontinuada
 lado: back
 ---
 
