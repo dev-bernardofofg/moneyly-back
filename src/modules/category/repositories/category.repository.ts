@@ -194,11 +194,11 @@ export const categoryRepository = {
     return global;
   },
 
-  async update(id: string, data: NewCategory): Promise<Category | undefined> {
+  async update(id: string, userId: string, data: NewCategory): Promise<Category | undefined> {
     const [category] = await db
       .update(categoriesTable)
       .set(data)
-      .where(eq(categoriesTable.id, id))
+      .where(and(eq(categoriesTable.id, id), eq(categoriesTable.userId, userId)))
       .returning();
     return category;
   },

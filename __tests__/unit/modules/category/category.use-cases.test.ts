@@ -191,7 +191,7 @@ describe('CategoryService', () => {
       expect(validateCategoryExists).toHaveBeenCalledWith(mockNewName);
       expect(validateCategoryIsNotGlobal).toHaveBeenCalledWith(mockCategoryId, mockUserId);
       expect(validateCategoryNameIsNotInUse).toHaveBeenCalledWith(mockNewName, mockUserId);
-      expect(categoryRepository.update).toHaveBeenCalledWith(mockCategoryId, {
+      expect(categoryRepository.update).toHaveBeenCalledWith(mockCategoryId, mockUserId, {
         name: mockNewName,
         userId: mockUserId,
       });

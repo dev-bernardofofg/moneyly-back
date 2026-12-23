@@ -12,7 +12,7 @@ export interface ICategoryRepository {
   findByName(name: string): Promise<Category | null>;
   findByNameAndUserId(name: string, userId: string): Promise<Category | null>;
   findByIdAndUserId(id: string, userId: string): Promise<Category | null>;
-  update(id: string, data: NewCategory): Promise<Category | undefined>;
+  update(id: string, userId: string, data: NewCategory): Promise<Category | undefined>;
   delete(id: string, userId: string): Promise<Category[]>;
   findGlobalCategories(): Promise<Category[]>;
   createGlobalCategory(name: string): Promise<Category | undefined>;

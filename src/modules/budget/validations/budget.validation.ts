@@ -10,13 +10,6 @@ export const validateBudgetExistsByUserId = async (categoryId: string, userId: s
   }
 };
 
-export const validateBudgetExistsByCategoryId = async (categoryId: string) => {
-  const budget = await budgetRepository.findByCategoryId(categoryId);
-  if (!budget) {
-    throw new HttpError(404, 'Categoria não encontrada');
-  }
-};
-
 export const validateBudgetExists = async (budgetId: string, userId: string) => {
   const budget = await budgetRepository.findByIdAndUserId(budgetId, userId);
   if (!budget) {

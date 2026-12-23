@@ -12,8 +12,8 @@ export interface IGoalRepository {
   findByIdAndUserId(id: string, userId: string): Promise<Goal | null>;
   findByUserId(userId: string): Promise<Goal[]>;
   findByUserIdActive(userId: string): Promise<Goal[]>;
-  update(id: string, data: Partial<NewGoal>): Promise<Goal | null>;
-  delete(id: string): Promise<boolean>;
+  update(id: string, userId: string, data: Partial<NewGoal>): Promise<Goal | null>;
+  delete(id: string, userId: string): Promise<boolean>;
   addAmount(id: string, amount: number): Promise<Goal | null>;
   createMilestone(data: NewGoalMilestone): Promise<GoalMilestone>;
   findMilestonesByGoalId(goalId: string): Promise<GoalMilestone[]>;
