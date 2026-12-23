@@ -10,7 +10,7 @@ import { cardOpenBillRepository } from '@modules/account/repositories/card-open-
 import { isBill, isWeakStatementKey, requiredAccountType } from '../helpers/statement-key';
 import { assertAccountType, findStatementAccount } from '../helpers/statement-account';
 import { BadRequestError } from '@core/errors';
-import type { NewTransaction } from '@infra/db/schema.types';
+import type { Account, NewTransaction } from '@infra/db/schema.types';
 import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
 import {
@@ -19,7 +19,7 @@ import {
   nearestDueDate,
   statementDueOf,
 } from '@modules/account/helpers/billing-date';
-import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
+import { withResolvedAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
@@ -334,19 +334,16 @@ export const previewTransactionImportUseCase = async (
   };
 };
 
-export const confirmTransactionImportUseCase = async (
+export const confirmTransactionImportUseCase = async (userId: string, input: ConfirmImportInput) =>
+  withResolvedAccount(userId, input.accountId, (account) =>
+    confirmImportOnAccount(userId, input, account)
+  );
+
+const confirmImportOnAccount = async (
   userId: string,
-  {
-    items,
-    billPayments,
-    billDueDate,
-    accountId: requestedAccountId,
-    accountKey,
-    from,
-    through,
-  }: ConfirmImportInput
+  { items, billPayments, billDueDate, accountKey, from, through }: ConfirmImportInput,
+  account: Account
 ) => {
-  const account = await resolveAccount(userId, requestedAccountId);
   assertAccountType(account, requiredAccountType(accountKey, Boolean(billDueDate)));
   const transferItems = items.filter((item) => item.transferOf);
   const linkItems = items.filter((item) => !item.transferOf && item.duplicateOf);

@@ -10,6 +10,7 @@ import { accountRepository } from '@modules/account/repositories/account.reposit
 import { financialPeriodService } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
+import { cardLockRepository } from '@modules/account/repositories/card-lock.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import type { Account } from '@infra/db/schema.types';
 import {
@@ -140,6 +141,13 @@ export const updateAccountUseCase = async (
   userId: string,
   data: UpdateAccountInput
 ) => {
+  const { type } = await validateActiveAccount(id, userId);
+  if (type !== 'credit_card') return updateAccount(id, userId, data);
+  return cardLockRepository.withLock(id, () => updateAccount(id, userId, data));
+};
+
+// Com a trava do cartão, lê a conta de novo: compra, importação ou pagamento que a precedeu já gravou.
+const updateAccount = async (id: string, userId: string, data: UpdateAccountInput) => {
   const account = await validateActiveAccount(id, userId);
   if (
     account.type !== 'credit_card' &&
