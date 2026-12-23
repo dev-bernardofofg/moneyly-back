@@ -1,4 +1,9 @@
-import { spDayString, spEndOfDay, spMidnight } from '@core/helpers/dates';
+import { isWithinYearsOfToday, spDayString, spEndOfDay, spMidnight } from '@core/helpers/dates';
+import {
+  BUSINESS_DATE_MAX_FUTURE_YEARS,
+  BUSINESS_DATE_MAX_PAST_YEARS,
+  BUSINESS_DATE_WINDOW_MESSAGE,
+} from '@core/helpers/dates.constants';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
@@ -24,6 +29,7 @@ import {
   isBillPayment,
   isCarriedBalance,
 } from '../helpers/import-category-suggester';
+import { limitImportRows } from '../helpers/import-row-limits';
 import { parseInterBill } from '../helpers/inter-bill-parser';
 import { parseInterStatement } from '../helpers/inter-statement-parser';
 import { parseNubankBill } from '../helpers/nubank-bill-parser';
@@ -37,6 +43,7 @@ import { extractPdfText, isPdf } from '../helpers/pdf-text';
 import type { ReconcileScope } from '../repositories/ITransactionRepository';
 import { transactionRepository } from '../repositories/transaction.repository';
 import {
+  IMPORT_MAX_ITEMS,
   RECONCILE_MARGIN_MS,
   SALARY_CHECKING_ONLY_MESSAGE,
   TITLE_HISTORY_LIMIT,
@@ -55,6 +62,9 @@ import {
   validateCategoryExistsForUser,
   validateIncomeRecurrence,
 } from '../validations/transaction.validation';
+
+const isInBusinessWindow = (date: Date) =>
+  isWithinYearsOfToday(date, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS);
 
 export const previewTransactionImportUseCase = async (
   userId: string,
@@ -88,10 +98,24 @@ export const previewTransactionImportUseCase = async (
       throw new BadRequestError('Arquivo não é um extrato OFX válido');
     }
   }
+  // Mesmos limites da confirmação: linha fora deles sai da prévia em vez de derrubar o lote.
+  const limited = limitImportRows(statement.transactions);
+  let discardedRows = limited.discarded;
+  if (statement.discarded) discardedRows += statement.discarded;
+  if (limited.rows.length > IMPORT_MAX_ITEMS) {
+    throw new BadRequestError(
+      `O arquivo tem ${limited.rows.length} lançamentos e o limite é ${IMPORT_MAX_ITEMS} por importação. Exporte um período menor.`
+    );
+  }
+  statement = { ...statement, transactions: limited.rows };
+
   // Semana sem movimento gera OFX válido sem lançamentos: o DTEND ainda atualiza a cobertura.
   const { through } = statement;
   let from: Date | null = null;
-  if (statement.from != null) from = statement.from;
+  if (statement.from != null && isInBusinessWindow(statement.from)) from = statement.from;
+  if (through && !isInBusinessWindow(through)) {
+    throw new BadRequestError(BUSINESS_DATE_WINDOW_MESSAGE);
+  }
   if (statement.transactions.length === 0 && !through) {
     throw new BadRequestError('Nenhuma transação encontrada no extrato');
   }
@@ -110,6 +134,7 @@ export const previewTransactionImportUseCase = async (
       from,
       through,
       bill,
+      discardedRows,
       items: [],
     };
   }
@@ -124,6 +149,7 @@ export const previewTransactionImportUseCase = async (
       from,
       through,
       bill,
+      discardedRows,
       items: [],
     };
   }
@@ -213,6 +239,7 @@ export const previewTransactionImportUseCase = async (
     from,
     through,
     bill,
+    discardedRows,
     items: statement.transactions.map((transaction) => {
       const match = matches.get(transaction.externalId);
       const duplicateOf = match?.kind === 'existing' ? match.transactionId : null;

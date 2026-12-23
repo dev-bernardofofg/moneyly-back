@@ -134,6 +134,13 @@ export interface OfxStatement {
   // Ausente quando o arquivo não traz nenhum dos dois: cobertura desconhecida.
   through?: Date;
   transactions: OfxTransaction[];
+  // Lançamentos que o parser não conseguiu ler e deixou de fora.
+  discarded?: number;
+}
+
+export interface LimitedImportRows {
+  rows: OfxTransaction[];
+  discarded: number;
 }
 
 export interface BillStatement extends OfxStatement {
@@ -248,12 +255,7 @@ export interface ImportCategorySuggester {
 }
 
 export type ImportItemStatus =
-  | 'new'
-  | 'imported'
-  | 'possible_duplicate'
-  | 'bill_payment'
-  | 'transfer'
-  | 'savings';
+  'new' | 'imported' | 'possible_duplicate' | 'bill_payment' | 'transfer' | 'savings';
 
 export type SavingsDirection = 'deposit' | 'withdraw';
 

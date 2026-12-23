@@ -387,6 +387,8 @@ export const TransactionImportPreviewSchema = registry.register(
     through: isoDate,
     // Só na fatura em PDF: vencimento e total impressos nela.
     bill: z.object({ dueDate: isoDate, total: z.number().nullable() }).nullable(),
+    // Linhas que o arquivo trazia e a prévia deixou de fora por não serem importáveis.
+    discardedRows: z.number().int(),
     items: z.array(
       z.object({
         externalId: z.string(),
