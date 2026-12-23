@@ -7,7 +7,7 @@ import {
 } from '@modules/notification';
 import { syncCdiRates } from '@modules/market-rate';
 import { processRecurringTransactions } from '@modules/recurring-transaction';
-import { cleanupStaleData } from '../../../src/jobs/cleanup-stale-data';
+import { purgeExpiredRefreshTokensUseCase } from '@modules/auth/use-cases/purge-expired-refresh-tokens.use-case';
 
 jest.mock('@modules/market-rate', () => ({
   syncCdiRates: jest.fn(),
@@ -23,6 +23,10 @@ jest.mock('../../../src/jobs/cleanup-stale-data', () => ({
 }));
 jest.mock('@modules/recurring-transaction', () => ({
   processRecurringTransactions: jest.fn(),
+}));
+
+jest.mock('@modules/auth/use-cases/purge-expired-refresh-tokens.use-case', () => ({
+  purgeExpiredRefreshTokensUseCase: jest.fn(),
 }));
 
 beforeEach(() => jest.clearAllMocks());
@@ -43,6 +47,12 @@ describe('runScheduledJobs', () => {
     (cleanupStaleData as jest.Mock).mockRejectedValueOnce(new Error('falha'));
 
     await expect(runScheduledJobs()).resolves.toEqual({ failed: ['cleanup stale data'] });
+  });
+
+  it('purges the expired refresh tokens', async () => {
+    await runScheduledJobs();
+
+    expect(purgeExpiredRefreshTokensUseCase).toHaveBeenCalledTimes(1);
   });
 
   it('does not run spending alerts', async () => {
