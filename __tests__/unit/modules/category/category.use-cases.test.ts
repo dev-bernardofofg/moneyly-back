@@ -8,11 +8,10 @@ import { deleteCategoryUseCase } from '@modules/category/use-cases/delete-catego
 import { listCategoriesUseCase } from '@modules/category/use-cases/list-categories.use-case';
 import { updateCategoryUseCase } from '@modules/category/use-cases/update-category.use-case';
 import {
-  validateCategoryExists,
   validateCategoryExistsByUserId,
   validateCategoryIsNotGlobal,
   validateCategoryIsNotInUse,
-  validateCategoryNameIsNotInUse,
+  validateCategoryNameAvailable,
   validateHideGlobalCategory,
 } from '@modules/category/validations/category.validation';
 import { validatePagination } from '@core/validations/pagination.validation';
@@ -42,12 +41,11 @@ describe('CategoryService', () => {
     };
 
     it('creates a category successfully', async () => {
-      (validateCategoryExists as jest.Mock).mockResolvedValue(undefined);
       (categoryRepository.create as jest.Mock).mockResolvedValue(mockCreatedCategory);
 
       const result = await createCategoryUseCase(mockCategoryName, mockUserId);
 
-      expect(validateCategoryExists).toHaveBeenCalledWith(mockCategoryName);
+      expect(validateCategoryNameAvailable).toHaveBeenCalledWith(mockCategoryName, mockUserId);
       expect(categoryRepository.create).toHaveBeenCalledWith({
         name: mockCategoryName,
         userId: mockUserId,
@@ -56,7 +54,9 @@ describe('CategoryService', () => {
     });
 
     it('validates whether the category already exists before creating', async () => {
-      (validateCategoryExists as jest.Mock).mockRejectedValue(new Error('Categoria já existe'));
+      (validateCategoryNameAvailable as jest.Mock).mockRejectedValue(
+        new Error('Categoria já existe')
+      );
 
       await expect(createCategoryUseCase(mockCategoryName, mockUserId)).rejects.toThrow(
         'Categoria já existe'
@@ -181,17 +181,19 @@ describe('CategoryService', () => {
 
     it('updates a category successfully', async () => {
       (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryExists as jest.Mock).mockResolvedValue(undefined);
       (validateCategoryIsNotGlobal as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryNameIsNotInUse as jest.Mock).mockResolvedValue(undefined);
+      (validateCategoryNameAvailable as jest.Mock).mockResolvedValue(undefined);
       (categoryRepository.update as jest.Mock).mockResolvedValue(mockUpdatedCategory);
 
       const result = await updateCategoryUseCase(mockCategoryId, mockNewName, mockUserId);
 
       expect(validateCategoryExistsByUserId).toHaveBeenCalledWith(mockCategoryId, mockUserId);
-      expect(validateCategoryExists).toHaveBeenCalledWith(mockNewName);
       expect(validateCategoryIsNotGlobal).toHaveBeenCalledWith(mockCategoryId, mockUserId);
-      expect(validateCategoryNameIsNotInUse).toHaveBeenCalledWith(mockNewName, mockUserId);
+      expect(validateCategoryNameAvailable).toHaveBeenCalledWith(
+        mockNewName,
+        mockUserId,
+        mockCategoryId
+      );
       expect(categoryRepository.update).toHaveBeenCalledWith(mockCategoryId, {
         name: mockNewName,
         userId: mockUserId,
@@ -213,7 +215,6 @@ describe('CategoryService', () => {
 
     it('throws an error when trying to update a global category', async () => {
       (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryExists as jest.Mock).mockResolvedValue(undefined);
       (validateCategoryIsNotGlobal as jest.Mock).mockRejectedValue(
         new Error('Não é possível atualizar categoria global')
       );
@@ -227,9 +228,8 @@ describe('CategoryService', () => {
 
     it('throws an error when the new name is already in use', async () => {
       (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryExists as jest.Mock).mockResolvedValue(undefined);
       (validateCategoryIsNotGlobal as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryNameIsNotInUse as jest.Mock).mockRejectedValue(
+      (validateCategoryNameAvailable as jest.Mock).mockRejectedValue(
         new Error('Nome já está em uso')
       );
 
