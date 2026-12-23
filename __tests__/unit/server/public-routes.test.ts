@@ -6,6 +6,7 @@ jest.mock('@core/lib/logger');
 
 describe('routes reachable without an Origin header in production', () => {
   const originalNodeEnv = env.NODE_ENV;
+  const originalOrigins = env.ALLOWED_ORIGINS;
 
   beforeEach(() => {
     env.NODE_ENV = 'production';
@@ -13,12 +14,32 @@ describe('routes reachable without an Origin header in production', () => {
 
   afterEach(() => {
     env.NODE_ENV = originalNodeEnv;
+    env.ALLOWED_ORIGINS = originalOrigins;
   });
 
   it('answers the health check', async () => {
     const res = await request(app).get('/health').expect(200);
 
     expect(res.body.status).toBe('OK');
+  });
+
+  it('keeps the security headers and the rate limit on the health check', async () => {
+    const res = await request(app).get('/health').expect(200);
+
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['ratelimit-limit']).toBeDefined();
+  });
+
+  it('still sends CORS headers to an allowed origin', async () => {
+    env.ALLOWED_ORIGINS = ['https://app.example.com'];
+
+    const res = await request(app).get('/health').set('Origin', 'https://app.example.com');
+
+    expect(res.headers['access-control-allow-origin']).toBe('https://app.example.com');
+  });
+
+  it('does not open a POST without an Origin on a public path', async () => {
+    await request(app).post('/health').expect(403);
   });
 
   it('serves the OpenAPI document', async () => {
