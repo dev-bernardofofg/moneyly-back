@@ -51,8 +51,10 @@ const CASES: IPlanCase[] = [
 describe('query indexes (OPS-07)', () => {
   it.each(CASES)('$title', async ({ query, index }) => {
     // Com a tabela quase vazia o planner prefere Seq Scan; desligá-lo mostra se o índice serve à consulta.
+    // Sem enable_sort, outro índice de user_id empata no custo e ganha da ordenação por índice.
     const plan = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL enable_seqscan = off`);
+      await tx.execute(sql`SET LOCAL enable_sort = off`);
       const rows = await tx.execute(sql.raw(`EXPLAIN ${query}`));
       return JSON.stringify(rows);
     });
