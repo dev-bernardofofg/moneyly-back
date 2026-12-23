@@ -20,3 +20,8 @@ export const indexExists = async (name: string): Promise<boolean> => {
   );
   return rows.length > 0;
 };
+
+export const constraintExists = async (name: string): Promise<boolean> => {
+  const rows = await db.execute(sql`SELECT 1 FROM pg_constraint WHERE conname = ${name}`);
+  return rows.length > 0;
+};
