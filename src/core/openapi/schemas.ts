@@ -234,9 +234,9 @@ export const MonthlySummaryItemSchema = registry.register(
   z.object({
     month: z.string().openapi({ example: '2026-04' }),
     label: z.string().openapi({ example: 'Abril 2026' }),
-    income: z.number(),
-    expense: z.number(),
-    balance: z.number(),
+    income: money,
+    expense: money,
+    balance: money,
   })
 );
 
@@ -245,7 +245,7 @@ export const RecentTransactionItemSchema = registry.register(
   z.object({
     id: z.string().uuid(),
     type: z.enum(['income', 'expense']),
-    amount: z.number(),
+    amount: money,
     date: z.string().openapi({ example: '17/05/2026', description: 'dd/MM/yyyy' }),
     category: z.string(),
     description: z.string(),
@@ -255,18 +255,18 @@ export const RecentTransactionItemSchema = registry.register(
 export const DashboardStatsSchema = registry.register(
   'DashboardStats',
   z.object({
-    totalIncome: z.number(),
-    totalExpense: z.number(),
-    balance: z.number(),
+    totalIncome: money,
+    totalExpense: money,
+    balance: money,
     percentUsed: z.number().nullable(),
-    remainingBudget: z.number(),
+    remainingBudget: money,
   })
 );
 
 const ChartCategoryItem = z.object({
   name: z.string(),
-  income: z.number(),
-  expense: z.number(),
+  income: money,
+  expense: money,
 });
 
 export const DashboardOverviewSchema = registry.register(
@@ -362,7 +362,7 @@ export const SubscriptionCandidateSchema = registry.register(
     title: z.string(),
     categoryId: z.string().uuid(),
     categoryName: z.string(),
-    averageAmount: z.number(),
+    averageAmount: money,
     occurrences: z.number().int(),
     cadence: z.enum(['weekly', 'monthly', 'yearly']),
     firstDate: isoDate,
@@ -728,7 +728,7 @@ export const OvertimeSummarySchema = registry.register(
     month: z.number().int(),
     year: z.number().int(),
     totalHours: z.number(),
-    totalAmount: z.number(),
+    totalAmount: money,
     byCompany: z.array(
       z.object({
         companyId: z.string().uuid(),

@@ -690,13 +690,19 @@
             "example": "Abril 2026"
           },
           "income": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "expense": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "balance": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           }
         },
         "required": [
@@ -722,7 +728,9 @@
             ]
           },
           "amount": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "date": {
             "type": "string",
@@ -749,20 +757,28 @@
         "type": "object",
         "properties": {
           "totalIncome": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "totalExpense": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "balance": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "percentUsed": {
             "type": "number",
             "nullable": true
           },
           "remainingBudget": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           }
         },
         "required": [
@@ -832,10 +848,14 @@
                       "type": "string"
                     },
                     "income": {
-                      "type": "number"
+                      "type": "integer",
+                      "description": "Valor em centavos",
+                      "example": 123450
                     },
                     "expense": {
-                      "type": "number"
+                      "type": "integer",
+                      "description": "Valor em centavos",
+                      "example": 123450
                     }
                   },
                   "required": [
@@ -1137,7 +1157,9 @@
             "type": "string"
           },
           "averageAmount": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "occurrences": {
             "type": "integer"
@@ -2490,7 +2512,9 @@
             "type": "number"
           },
           "totalAmount": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "byCompany": {
             "type": "array",
