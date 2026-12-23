@@ -22,6 +22,7 @@ export const suggestSalaryRows = (
     const occurrenceDate = salaryOccurrenceNear(recurrence, row.date);
     if (!occurrenceDate) continue;
     suggestions.set(row.externalId, { occurrenceDate, suggested: false });
+    if (row.canSuggest === false) continue;
     const largest = largestByOccurrence.get(occurrenceDate.getTime());
     if (!largest || row.amount > largest.amount) {
       largestByOccurrence.set(occurrenceDate.getTime(), row);

@@ -76,7 +76,12 @@ export type SalaryRecurrenceDay = Pick<RecurringTransaction, 'dayOfMonth' | 'nex
 
 export type SalaryRecurrenceInput = SalaryRecurrenceDay & Pick<RecurringTransaction, 'amount'>;
 
-export type SalaryRowInput = Pick<OfxTransaction, 'externalId' | 'type' | 'amount' | 'date'>;
+export interface SalaryRowInput extends Pick<
+  OfxTransaction,
+  'externalId' | 'type' | 'amount' | 'date'
+> {
+  canSuggest?: boolean;
+}
 
 export interface SalaryRowSuggestion {
   occurrenceDate: Date;
@@ -211,6 +216,7 @@ export type ReconcileMatch =
 
 export interface ReconcileOptions {
   samePeriod?: boolean;
+  canMatch?: (row: ReconcileRow, candidate: ReconcileCandidate) => boolean;
 }
 
 export interface ReconcileBest {

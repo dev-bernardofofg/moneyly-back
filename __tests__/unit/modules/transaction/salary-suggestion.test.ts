@@ -50,6 +50,14 @@ describe('suggestSalaryRows', () => {
     expect(result.get('dec')).toEqual({ occurrenceDate: occurrence, suggested: true });
   });
 
+  it('lists a row that cannot be suggested without taking the suggestion from another', () => {
+    const transfer = { ...row('transfer', 990000, '2026-12-04'), canSuggest: false };
+    const result = suggestSalaryRows([transfer, row('pix', 944000, '2026-12-04')], salary, []);
+
+    expect(result.get('transfer')).toEqual({ occurrenceDate: occurrence, suggested: false });
+    expect(result.get('pix')).toEqual({ occurrenceDate: occurrence, suggested: true });
+  });
+
   it('suggests nothing without a salary recurrence', () => {
     expect(suggestSalaryRows([row('pix', 944000, '2026-12-04')], null, []).size).toBe(0);
   });

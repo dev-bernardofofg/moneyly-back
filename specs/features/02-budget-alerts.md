@@ -84,7 +84,7 @@ createdAt     timestamp default now not null
 
 ## Roadmap / contrato
 
-- `moneyly/specs/03-feature-roadmap.md`: F2 Back WIP→Done; Front consome hooks gerados (sininho + lista).
+- `moneyly/docs/specs/03-feature-roadmap.md`: F2 Back WIP→Done; Front consome hooks gerados (sininho + lista).
 - Front spec: `moneyly-front/specs/features/02-budget-alerts.md` (badge não-lidas + dropdown).
 - `moneyly-back/specs/03-domain-model.md`: adicionar tabela `notifications` ao mergear.
 

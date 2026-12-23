@@ -55,7 +55,7 @@ export function generateOpenApiDocument(): ReturnType<OpenApiGeneratorV3['genera
       title: 'Moneyly API',
       version: '1.0.0',
       description:
-        'ARQUIVO GERADO por `pnpm openapi:gen` (zod-to-openapi). NÃO editar à mão. Ver moneyly/specs/01-api-contract.md',
+        'ARQUIVO GERADO por `pnpm openapi:gen` (zod-to-openapi). NÃO editar à mão. Ver moneyly/docs/specs/01-api-contract.md',
     },
     servers: [
       { url: 'http://localhost:5000', description: 'Local' },
