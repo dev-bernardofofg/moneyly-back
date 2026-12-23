@@ -184,3 +184,28 @@ describe('parseOfx unsafe rows', () => {
     expect(transactions[0]!.title).toBe('Loja');
   });
 });
+
+describe('parseOfx ambiguous files', () => {
+  const block = (fitId: string, memo: string) =>
+    `<STMTTRN><DTPOSTED>20261005<TRNAMT>-5.00<FITID>${fitId}<MEMO>${memo}`;
+
+  it('keeps a repeated FITID as a distinct row instead of dropping it silently', () => {
+    const { transactions } = parseOfx(
+      `<OFX><BANKID>1<ACCTID>2<STMTRS>${block('same', 'Primeira')}${block('same', 'Segunda')}</STMTRS></OFX>`
+    );
+
+    expect(transactions.map((row) => row.externalId)).toEqual(['1:2:same', '1:2:same#2']);
+  });
+
+  it('refuses a file with more than one account statement', () => {
+    const twice = `<OFX><STMTRS><ACCTID>1${block('a', 'A')}</STMTRS><STMTRS><ACCTID>2${block('b', 'B')}</STMTRS></OFX>`;
+
+    expect(() => parseOfx(twice)).toThrow('mais de uma conta');
+  });
+
+  it('refuses a file mixing bank and card statements', () => {
+    const mixed = `<OFX><STMTRS><ACCTID>1${block('a', 'A')}</STMTRS><CCSTMTRS><ACCTID>2${block('b', 'B')}</CCSTMTRS></OFX>`;
+
+    expect(() => parseOfx(mixed)).toThrow('mais de uma conta');
+  });
+});

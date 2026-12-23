@@ -162,7 +162,7 @@ describe('previewTransactionImportUseCase bill', () => {
         },
       ],
     } as never);
-    mockedTransactions.findImportedExternalIds.mockResolvedValue([]);
+    mockedTransactions.findImportedOwners.mockResolvedValue([]);
     mockedTransactions.findReconcileCandidates.mockResolvedValue([]);
     mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
     jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
@@ -226,7 +226,7 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     jest.mocked(parseOfx).mockReturnValue(statement);
     mockedResolveAccount.mockResolvedValue({ id: 'checking', type: 'checking' } as never);
     jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
-    mockedTransactions.findImportedExternalIds.mockResolvedValue([]);
+    mockedTransactions.findImportedOwners.mockResolvedValue([]);
     mockedTransactions.findReconcileCandidates.mockResolvedValue(candidates as never);
     mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
     jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
@@ -278,7 +278,7 @@ describe('previewTransactionImportUseCase reconcile source', () => {
       jest.mocked(parseNubankStatement).mockReturnValue(statement);
       mockedResolveAccount.mockResolvedValue({ id: 'checking', type: 'checking' } as never);
       jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
-      mockedTransactions.findImportedExternalIds.mockResolvedValue([]);
+      mockedTransactions.findImportedOwners.mockResolvedValue([]);
       mockedTransactions.findReconcileCandidates.mockResolvedValue(candidates as never);
       mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
       jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
@@ -360,7 +360,7 @@ describe('previewTransactionImportUseCase invalid rows', () => {
     } as never);
     mockedResolveAccount.mockResolvedValue({ id: 'checking', type: 'checking' } as never);
     jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
-    mockedTransactions.findImportedExternalIds.mockResolvedValue([]);
+    mockedTransactions.findImportedOwners.mockResolvedValue([]);
     mockedTransactions.findReconcileCandidates.mockResolvedValue([]);
     mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
     jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
@@ -540,5 +540,89 @@ describe('confirmTransactionImportUseCase atomic write', () => {
     jest.mocked(registerImportedBillPayments).mockRejectedValue(new Error('read failed'));
 
     await expect(run([fresh])).resolves.toMatchObject({ created: 1, billsPaid: 0 });
+  });
+});
+
+describe('previewTransactionImportUseCase ids without the account', () => {
+  const MINE = '11111111-1111-1111-1111-111111111111';
+  const OTHER = '22222222-2222-2222-2222-222222222222';
+  const UBER = 'inter-pdf:2026-09-01:1290:Uber:1';
+  const line = {
+    externalId: UBER,
+    type: 'expense' as const,
+    title: 'Uber',
+    amount: 1290,
+    date: spMidnight('2026-09-01'),
+  };
+
+  const preview = async (
+    accountKey: string,
+    owners: { externalId: string; accountId: string }[],
+    bill = true
+  ) => {
+    jest.mocked(isPdf).mockReturnValue(bill);
+    jest.mocked(extractPdfText).mockResolvedValue('fatura');
+    const statement = {
+      accountKey,
+      through: line.date,
+      transactions: [line],
+      ...(bill ? { dueDate: spMidnight('2026-09-10'), total: null } : {}),
+    };
+    jest.mocked(parseInterBill).mockReturnValue(bill ? (statement as never) : null);
+    jest.mocked(parseOfx).mockReturnValue(statement);
+    mockedResolveAccount.mockResolvedValue({
+      id: MINE,
+      type: bill ? 'credit_card' : 'checking',
+      closingDay: 1,
+      dueDay: 10,
+    } as never);
+    jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
+    mockedTransactions.findImportedOwners.mockResolvedValue(owners);
+    mockedTransactions.findReconcileCandidates.mockResolvedValue([]);
+    mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
+    jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
+    jest.mocked(transferRepository.findExternalIds).mockResolvedValue([]);
+    jest.mocked(billPaymentOutflowRepository.findExternalIds).mockResolvedValue([]);
+    jest.mocked(findTransferMatches).mockResolvedValue(new Map());
+    jest.mocked(salaryOfPendingRows).mockResolvedValue(new Map());
+
+    const result = await previewTransactionImportUseCase(USER_ID, 'JVBERi0x', MINE);
+    return result.items[0]!;
+  };
+
+  it('imports the same card line of a second card instead of calling it imported', async () => {
+    const item = await preview('inter:2222', [{ externalId: UBER, accountId: OTHER }]);
+
+    expect(item).toMatchObject({ status: 'new', externalId: `${UBER}#${MINE}` });
+  });
+
+  it('still recognizes a line imported before the id carried the account', async () => {
+    const item = await preview('inter:1111', [{ externalId: UBER, accountId: MINE }]);
+
+    expect(item).toMatchObject({ status: 'imported', externalId: UBER });
+  });
+
+  it('recognizes the qualified line of the second card on the next preview', async () => {
+    const owners = [
+      { externalId: UBER, accountId: OTHER },
+      { externalId: `${UBER}#${MINE}`, accountId: MINE },
+    ];
+
+    expect(await preview('inter:2222', owners)).toMatchObject({
+      status: 'imported',
+      externalId: `${UBER}#${MINE}`,
+    });
+  });
+
+  it('qualifies an OFX without account number, whose ids repeat across banks accounts', async () => {
+    const item = await preview('0001:unknown', [{ externalId: UBER, accountId: OTHER }], false);
+
+    expect(item.externalId).toBe(`${UBER}#${MINE}`);
+  });
+
+  it('leaves an OFX that carries its account number untouched', async () => {
+    const item = await preview('0001:777', [{ externalId: UBER, accountId: OTHER }], false);
+
+    expect(item).toMatchObject({ status: 'imported', externalId: UBER });
   });
 });
