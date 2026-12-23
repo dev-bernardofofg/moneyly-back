@@ -120,7 +120,12 @@ Fluxo de um request: `Router → authenticateUser → ensurePeriodExists → val
 # Servidor
 NODE_ENV=development
 PORT=5000
-ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5000
+
+# CORS: origens do front separadas por vírgula, sem barra no final. Em produção (Vercel) é
+# obrigatória: sem ela só localhost é aceito e todo request do front real leva 403.
+# Padrão: http://localhost:5000,http://localhost:3000 (o front Next roda na 3000).
+# Requisição sem Origin (curl, monitor) só passa em /health e /api-docs em produção.
+ALLOWED_ORIGINS=http://localhost:3000
 
 # Banco de Dados
 DATABASE_URL=postgresql://user:password@host:port/database
@@ -128,8 +133,14 @@ DATABASE_URL=postgresql://user:password@host:port/database
 # JWT
 JWT_SECRET=your-secret-key
 
-# Google OAuth (opcional)
+# Google OAuth: o client id precisa ser o mesmo configurado no front
 GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+
+# Rate limit (janela em ms) e timeout de requisição (ms). Valores abaixo são os padrões.
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX=100
+REQUEST_TIMEOUT=30000
 
 # Criação de conta, por e-mail ou Google. Fechada por padrão; só 'true' abre.
 SIGN_UP_ENABLED=false

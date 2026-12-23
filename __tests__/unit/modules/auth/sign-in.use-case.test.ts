@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { hash } from '@core/helpers/bcrypt';
 import { hashRefreshToken } from '@core/helpers/token';
 import { refreshTokenRepository } from '@modules/auth/repositories/refresh-token.repository';
@@ -40,24 +41,70 @@ describe('signInUseCase', () => {
   it('rejects with 401 on a wrong password and issues no token', async () => {
     await expect(signInUseCase({ ...credentials, password: 'wrong' })).rejects.toMatchObject({
       status: 401,
-      message: 'Senha inválida',
+      message: 'Credenciais inválidas',
     });
     expect(refreshTokenRepository.create).not.toHaveBeenCalled();
   });
 
-  it('rejects with 404 when the email is not registered', async () => {
+  it('answers an unknown email exactly like a wrong password', async () => {
     (userRepository.findByEmail as jest.Mock).mockResolvedValue(null);
 
-    await expect(signInUseCase(credentials)).rejects.toMatchObject({ status: 404 });
+    await expect(signInUseCase(credentials)).rejects.toMatchObject({
+      status: 401,
+      message: 'Credenciais inválidas',
+    });
     expect(refreshTokenRepository.create).not.toHaveBeenCalled();
   });
 
-  it('rejects with 400 for an account created only through Google', async () => {
+  it('answers a Google-only account exactly like a wrong password', async () => {
     storedUser.password = null;
 
     await expect(signInUseCase(credentials)).rejects.toMatchObject({
-      status: 400,
-      message: 'Conta não possui senha cadastrada',
+      status: 401,
+      message: 'Credenciais inválidas',
+    });
+  });
+
+  it.each([
+    ['an unknown email', null],
+    ['a Google-only account', { id: 'user-2', email: 'g@example.com', password: null }],
+  ])('spends a password comparison for %s', async (_label, found) => {
+    (userRepository.findByEmail as jest.Mock).mockResolvedValue(found);
+    const compareSpy = jest.spyOn(bcrypt, 'compare');
+
+    await expect(signInUseCase(credentials)).rejects.toMatchObject({ status: 401 });
+
+    expect(compareSpy).toHaveBeenCalled();
+    compareSpy.mockRestore();
+  });
+
+  describe('passwords hashed while the middleware still sanitized them', () => {
+    it.each([
+      ['angle brackets', 'ab<c>d', 'abcd'],
+      ['surrounding spaces', '  secret  ', 'secret'],
+      ['an event handler look-alike', 'pre on1=x', 'pre x'],
+    ])('still signs in a hash made without %s', async (_label, typed, stored) => {
+      storedUser.password = await hash(stored);
+
+      const result = await signInUseCase({ ...credentials, password: typed });
+
+      expect(result.user).toEqual(storedUser);
+    });
+
+    it('signs in a hash made from the exact password', async () => {
+      storedUser.password = await hash('ab<c>d');
+
+      const result = await signInUseCase({ ...credentials, password: 'ab<c>d' });
+
+      expect(result.user).toEqual(storedUser);
+    });
+
+    it('still rejects a different password', async () => {
+      storedUser.password = await hash('abcd');
+
+      await expect(signInUseCase({ ...credentials, password: 'ab<c>e' })).rejects.toMatchObject({
+        status: 401,
+      });
     });
   });
 });

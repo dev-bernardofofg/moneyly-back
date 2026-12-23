@@ -7,6 +7,7 @@ import {
 } from '@modules/notification';
 import { syncCdiRates } from '@modules/market-rate';
 import { processRecurringTransactions } from '@modules/recurring-transaction';
+import { purgeExpiredRefreshTokensUseCase } from '@modules/auth/use-cases/purge-expired-refresh-tokens.use-case';
 
 jest.mock('@modules/market-rate', () => ({
   syncCdiRates: jest.fn(),
@@ -21,6 +22,10 @@ jest.mock('@modules/recurring-transaction', () => ({
   processRecurringTransactions: jest.fn(),
 }));
 
+jest.mock('@modules/auth/use-cases/purge-expired-refresh-tokens.use-case', () => ({
+  purgeExpiredRefreshTokensUseCase: jest.fn(),
+}));
+
 beforeEach(() => jest.clearAllMocks());
 
 describe('runScheduledJobs', () => {
@@ -32,6 +37,12 @@ describe('runScheduledJobs', () => {
     expect(processCardBillReminders).toHaveBeenCalledTimes(1);
     expect(processCheckInReminders).toHaveBeenCalledTimes(1);
     expect(syncCdiRates).toHaveBeenCalledTimes(1);
+  });
+
+  it('purges the expired refresh tokens', async () => {
+    await runScheduledJobs();
+
+    expect(purgeExpiredRefreshTokensUseCase).toHaveBeenCalledTimes(1);
   });
 
   it('does not run spending alerts', async () => {

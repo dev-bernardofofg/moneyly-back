@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import { parseAllowedOrigins } from './origins.util';
 
 // Carregar variáveis de ambiente
 dotenv.config();
@@ -19,7 +20,7 @@ if (missingEnvVars.length > 0) {
 // Configuração das variáveis de ambiente
 export const env = {
   // Configurações do servidor
-  PORT: process.env.PORT || 3000,
+  PORT: process.env.PORT || 5000,
   NODE_ENV,
 
   // Configurações do banco de dados
@@ -27,7 +28,6 @@ export const env = {
 
   // Configurações JWT
   JWT_SECRET: process.env.JWT_SECRET || '',
-  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
 
   // Configurações do Google OAuth
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
@@ -47,9 +47,7 @@ export const env = {
   CRON_SECRET: process.env.CRON_SECRET || '',
 
   // Configurações de CORS
-  ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS
-    ? process.env.ALLOWED_ORIGINS.split(',')
-    : ['http://localhost:5000', 'http://localhost:3000'],
+  ALLOWED_ORIGINS: parseAllowedOrigins(process.env.ALLOWED_ORIGINS),
 
   // Configurações de rate limiting
   RATE_LIMIT_WINDOW_MS: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000'), // 15 minutos

@@ -17,6 +17,7 @@ route({
   path: '/budgets/',
   tag: 'Budgets',
   summary: 'Criar orçamento por categoria',
+  errors: [409],
   body: createCategoryBudgetSchema,
   ok: created(wrapSuccess(BudgetSchema)),
 });
