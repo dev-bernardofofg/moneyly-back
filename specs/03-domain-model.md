@@ -14,7 +14,7 @@ Fonte de verdade: `src/infra/db/schema.ts` (Drizzle). Atualizar este doc quando 
 
 ### `transactions`
 
-`id` · `userId`→users (cascade) · `type` enum `income|expense` · `title` · `amount` int centavos · `categoryId`→categories (cascade) · `periodId`→financial_periods (cascade, nullable) · `recurringTransactionId` uuid nullable · `overtimeRecordId` uuid nullable (FK→overtime_records; transação derivada de horas extras) · `description` · `date` default now · timestamps.
+`id` · `userId`→users (cascade) · `type` enum `income|expense` · `title` · `amount` int centavos · `categoryId`→categories (cascade) · `periodId`→financial_periods (cascade, nullable) · `recurringTransactionId` uuid nullable · `overtimeRecordId` uuid nullable (FK→overtime_records; transação derivada de horas extras) · `accountId`→accounts · `billDueDate` timestamp nullable (vencimento da fatura em que a compra de cartão cai; fecha a fatura por vencimento) · `externalId` (único por usuário, chave da importação) · `description` · `date` default now · timestamps.
 
 ### `categories`
 
