@@ -12,4 +12,5 @@ export {
 } from './financial-period.constants';
 export { financialPeriodRepository } from './repositories/financial-period.repository';
 export { containing, lastDayOf, missingPeriods } from './helpers/timeline';
+export { reconcileRowPeriods } from './use-cases/reconcile-row-periods.use-case';
 export { startPeriod } from './use-cases/start-period.use-case';

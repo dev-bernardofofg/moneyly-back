@@ -1,4 +1,15 @@
-import { and, count, desc, eq, inArray, isNotNull, notExists, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  notExists,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { db } from '@infra/db';
 import {
   accounts,
@@ -12,6 +23,7 @@ import type { FinancialPeriod } from '@infra/db/schema.types';
 import type {
   DbExecutor,
   DbTransaction,
+  IWrittenRow,
   PeriodOpenState,
   PeriodRange,
   PeriodWindow,
@@ -134,6 +146,13 @@ export const financialPeriodRepository = {
         eq(transactions.recurringTransactionId, recurringTransactions.id)
       )
       .where(and(eq(transactions.userId, userId), filter));
+  },
+
+  async findRowsWrittenSince(since: Date): Promise<IWrittenRow[]> {
+    return db
+      .select({ id: transactions.id, userId: transactions.userId })
+      .from(transactions)
+      .where(gte(transactions.updatedAt, since));
   },
 
   async setTransactionsPeriod(

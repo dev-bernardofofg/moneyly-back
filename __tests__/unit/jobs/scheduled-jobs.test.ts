@@ -5,10 +5,14 @@ import {
   processCheckInReminders,
   processSpendingAlerts,
 } from '@modules/notification';
+import { reconcileRowPeriods } from '@modules/financial-period';
 import { syncCdiRates } from '@modules/market-rate';
 import { processRecurringTransactions } from '@modules/recurring-transaction';
 import { cleanupStaleData } from '../../../src/jobs/cleanup-stale-data';
 
+jest.mock('@modules/financial-period', () => ({
+  reconcileRowPeriods: jest.fn(),
+}));
 jest.mock('@modules/market-rate', () => ({
   syncCdiRates: jest.fn(),
 }));
@@ -32,6 +36,7 @@ describe('runScheduledJobs', () => {
     await expect(runScheduledJobs()).resolves.toEqual({ failed: [] });
 
     expect(processRecurringTransactions).toHaveBeenCalledTimes(1);
+    expect(reconcileRowPeriods).toHaveBeenCalledTimes(1);
     expect(processBillReminders).toHaveBeenCalledTimes(1);
     expect(processCardBillReminders).toHaveBeenCalledTimes(1);
     expect(processCheckInReminders).toHaveBeenCalledTimes(1);
