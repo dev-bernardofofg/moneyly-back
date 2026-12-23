@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
 import { logger } from '@core/lib/logger';
-import { userCategoryPreferencesRepository } from '@modules/category';
 import { db } from './index';
 import { categories } from './schema';
 
@@ -58,44 +57,6 @@ export async function createGlobalCategories() {
     return insertedCategories;
   } catch (error) {
     logger.error('Erro ao criar categorias globais', error as Error);
-    throw error;
-  }
-}
-
-export async function createDefaultPreferencesForUser(userId: string) {
-  try {
-    let globalCategoriesData = await db
-      .select()
-      .from(categories)
-      .where(eq(categories.isGlobal, true));
-
-    if (globalCategoriesData.length === 0) {
-      logger.warn('Nenhuma categoria global encontrada, criando agora');
-      try {
-        await createGlobalCategories();
-        globalCategoriesData = await db
-          .select()
-          .from(categories)
-          .where(eq(categories.isGlobal, true));
-      } catch (error) {
-        logger.error('Falha ao criar categorias globais automaticamente', error as Error);
-        if (globalCategoriesData.length === 0) {
-          logger.warn('Usuário criado sem categorias padrão', { userId });
-          return [];
-        }
-      }
-    }
-
-    const categoryIds = globalCategoriesData.map((cat) => cat.id);
-    const preferences = await userCategoryPreferencesRepository.createDefaultPreferencesForUser(
-      userId,
-      categoryIds
-    );
-
-    logger.info('Preferências padrão criadas', { userId, count: preferences.length });
-    return preferences;
-  } catch (error) {
-    logger.error('Erro ao criar preferências padrão', error as Error, { userId });
     throw error;
   }
 }

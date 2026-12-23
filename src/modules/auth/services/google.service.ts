@@ -1,4 +1,4 @@
-import { createDefaultPreferencesForUser } from '@infra/db/seed';
+import { createDefaultPreferencesForUser } from '@modules/category';
 import { logger } from '@core/lib/logger';
 import { userRepository } from '@modules/user';
 import { ForbiddenError, UnauthorizedError } from '@core/errors';
