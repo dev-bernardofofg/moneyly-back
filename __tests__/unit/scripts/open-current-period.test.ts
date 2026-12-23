@@ -246,13 +246,16 @@ describe('planTimeline', () => {
     });
   });
 
-  it('não apaga o período que só tem fatura informada', () => {
+  it('keeps a period that only has an informed bill and fills the hole after it', () => {
     const periods = [period('aug', '2026-08-01', '2026-08-31'), ...monthly];
 
-    expect(planTimeline(periods, activity([], ['2026-08-25']), today)).toEqual({
-      ...emptyWrites,
-      conflicts: [{ id: 'aug', reason: 'gap' }],
-    });
+    const plan = planTimeline(periods, activity([], ['2026-08-25']), today);
+
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.deleteIds).toEqual([]);
+    expect(plan.fills).toEqual([
+      { startDate: spMidnight('2026-09-01'), endDate: spMidnight('2026-10-01') },
+    ]);
   });
 
   it('apaga o sobreposto vazio quando a fatura informada já cabe num encadeado', () => {
@@ -270,11 +273,40 @@ describe('planTimeline', () => {
     expect(planTimeline(periods, activity(['oct']), today).deleteIds).toEqual(['aug']);
   });
 
-  it('lista o período com movimento solto antes de um buraco', () => {
+  it('keeps a period with transactions loose before a hole, with no conflict', () => {
     const periods = [period('aug', '2026-08-01', '2026-08-31'), ...monthly];
 
-    expect(planTimeline(periods, activity(['aug']), today).conflicts).toEqual([
-      { id: 'aug', reason: 'gap' },
+    const plan = planTimeline(periods, activity(['aug']), today);
+
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.deleteIds).toEqual([]);
+    expect(plan.fills).toEqual([
+      { startDate: spMidnight('2026-09-01'), endDate: spMidnight('2026-10-01') },
+    ]);
+  });
+
+  it('keeps the history from before a change of days and fills the hole up to the open period', () => {
+    const periods = [
+      period('oct', '2026-10-01', '2026-10-31'),
+      period('nov', '2026-11-01', '2026-11-30'),
+      { ...period('dec', '2026-12-05', '2027-01-05'), expectedEnd: spMidnight('2027-01-05') },
+    ];
+
+    const plan = planTimeline(periods, activity(['oct', 'nov', 'dec']), today);
+
+    expect(plan.openId).toBe('dec');
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.deleteIds).toEqual([]);
+    expect(plan.fills).toEqual([
+      { startDate: spMidnight('2026-12-01'), endDate: spMidnight('2026-12-05') },
+    ]);
+  });
+
+  it('still stops when history with transactions overlaps another period', () => {
+    const periods = [...monthly, period('old', '2026-10-15', '2026-11-14')];
+
+    expect(planTimeline(periods, activity(['oct', 'old']), today).conflicts).toEqual([
+      { id: 'old', reason: 'overlap' },
     ]);
   });
 
