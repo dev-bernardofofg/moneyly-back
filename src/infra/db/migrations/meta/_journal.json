@@ -176,6 +176,13 @@
       "when": 1797500000000,
       "tag": "0024_period_expected_end",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798008019876,
+      "tag": "0028_domain_constraints",
+      "breakpoints": true
     }
   ]
 }
