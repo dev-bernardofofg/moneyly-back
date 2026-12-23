@@ -1,4 +1,4 @@
-import { isWithinYearsOfToday } from '@core/helpers/dates';
+import { isAfterTodaySp, isWithinYearsOfToday } from '@core/helpers/dates';
 import {
   BUSINESS_DATE_MAX_FUTURE_YEARS,
   BUSINESS_DATE_MAX_PAST_YEARS,
@@ -44,16 +44,9 @@ export const transactionSchema = z.object({
   date: z
     .string()
     .optional()
-    .refine(
-      (value) => {
-        if (!value) return true;
-        const parsed = new Date(value);
-        return parsed <= new Date();
-      },
-      {
-        message: 'A data não pode ser no futuro. Use uma data de hoje ou anterior.',
-      }
-    )
+    .refine((value) => !value || !isAfterTodaySp(value), {
+      message: 'A data não pode ser no futuro. Use uma data de hoje ou anterior.',
+    })
     .refine(
       (value) =>
         !value ||
