@@ -24,8 +24,14 @@ const AMOUNT_END = /(\+\s*)?R\$\s*([\d.]+,\d{2})\s*$/;
 const DUE_DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 // Detalhe do Pix parcelado: só repete valores que já estão no total da linha.
 const INSTALLMENT_BREAKDOWN = /Principal \(R\$ [\d.,]+\) \+ Juros \(R\$ [\d.,]+\)/;
-// Quebra de página ou fim da tabela no meio de um lançamento: descarta o pedaço.
-const BREAKS = /^(-- \d+ of \d+ --|Total CARTÃO|CARTÃO \d{4}|Data\s+Movimentação)/;
+// Fim da tabela ou outro cartão no meio de um lançamento: descarta o pedaço.
+const CARD_TOTAL = /^Total CARTÃO/;
+const CARD_HEADER = /^CARTÃO \d{4}/;
+const TABLE_HEADER = /^Data\s+Movimentação/;
+const BREAKS = new RegExp(`${CARD_TOTAL.source}|${CARD_HEADER.source}|${TABLE_HEADER.source}`);
+// Quebra de página no meio de um lançamento: o cabeçalho da página nova é pulado e o valor, na
+// linha seguinte, ainda fecha o lançamento. O cabeçalho termina na linha "CARTÃO ####".
+const PAGE_BREAK = /^-- \d+ of \d+ --/;
 
 const toCents = (value: string) => Number(value.replace(/\D/g, ''));
 
@@ -45,6 +51,8 @@ export function parseInterBill(text: string): BillStatement | null {
   const transactions: OfxTransaction[] = [];
   const occurrences = new Map<string, number>();
   let pending: PendingBillLine | null = null;
+  let inPageHeader = false;
+  let afterPageHeader = false;
 
   const finish = (entry: PendingBillLine) => {
     const joined = entry.parts.join('\t');
@@ -75,6 +83,21 @@ export function parseInterBill(text: string): BillStatement | null {
 
   for (const line of lines) {
     const start = line.match(ENTRY_START);
+    if (!start && pending && PAGE_BREAK.test(line)) {
+      inPageHeader = true;
+      continue;
+    }
+    if (!start && pending && inPageHeader) {
+      if (CARD_TOTAL.test(line)) pending = null;
+      else if (CARD_HEADER.test(line)) {
+        inPageHeader = false;
+        afterPageHeader = true;
+      }
+      continue;
+    }
+    if (!start && pending && afterPageHeader && TABLE_HEADER.test(line)) continue;
+    inPageHeader = false;
+    afterPageHeader = false;
     if (start) {
       const [, day, month, year, rest] = start;
       pending = {
