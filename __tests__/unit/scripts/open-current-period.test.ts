@@ -668,6 +668,13 @@ describe('parseArgs', () => {
     expect(parseArgs(['a@b.com', '--confirm'])).toEqual({ email: 'a@b.com', confirm: true });
   });
 
+  it('ignores the host flag, which only the confirmation reads', () => {
+    expect(parseArgs(['a@b.com', '--confirm', '--expect-host=ep.neon.tech'])).toEqual({
+      email: 'a@b.com',
+      confirm: true,
+    });
+  });
+
   it.each([[[]], [['--confirm']], [['a@b.com', '--confrim']], [['a@b.com', '-confirm']]])(
     'rejeita %j',
     (args) => {
