@@ -199,6 +199,19 @@ describe('previewTransactionImportUseCase bill', () => {
   });
 });
 
+describe('previewTransactionImportUseCase long PDF', () => {
+  it('shows the page limit message instead of the unrecognized PDF one', async () => {
+    jest.mocked(isPdf).mockReturnValue(true);
+    jest
+      .mocked(extractPdfText)
+      .mockRejectedValue(new BadRequestError('O PDF tem 400 páginas e o limite é 100.'));
+
+    await expect(previewTransactionImportUseCase(USER_ID, 'JVBERi0x')).rejects.toThrow(
+      'O PDF tem 400 páginas'
+    );
+  });
+});
+
 describe('previewTransactionImportUseCase reconcile source', () => {
   beforeEach(() => {
     jest.mocked(findTransferMatches).mockResolvedValue(new Map());
