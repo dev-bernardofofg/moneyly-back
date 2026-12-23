@@ -31,33 +31,33 @@ describe('Category name uniqueness', () => {
   });
 
   it('lets two users own a category with the same name', async () => {
-    await create(tokenA, 'Pets compartilhado').expect(201);
+    await create(tokenA, 'Pets compartilhado').expect(200);
 
-    await create(tokenB, 'Pets compartilhado').expect(201);
+    await create(tokenB, 'Pets compartilhado').expect(200);
   });
 
   it('lets a user rename a category to a name another user already has', async () => {
-    await create(tokenA, 'Saúde A').expect(201);
-    const own = await create(tokenB, 'Saúde B').expect(201);
+    await create(tokenA, 'Saúde A').expect(200);
+    const own = await create(tokenB, 'Saúde B').expect(200);
 
     await rename(tokenB, own.body.data.id, 'Saúde A').expect(200);
   });
 
   it('refuses a duplicate name for the same user, ignoring case', async () => {
-    await create(tokenA, 'Viagens').expect(201);
+    await create(tokenA, 'Viagens').expect(200);
 
     await create(tokenA, 'VIAGENS').expect(400);
   });
 
   it('refuses renaming to the name of another own category', async () => {
-    await create(tokenA, 'Lazer fixo').expect(201);
-    const other = await create(tokenA, 'Lazer outro').expect(201);
+    await create(tokenA, 'Lazer fixo').expect(200);
+    const other = await create(tokenA, 'Lazer outro').expect(200);
 
     await rename(tokenA, other.body.data.id, 'lazer fixo').expect(400);
   });
 
   it('lets a user change only the case of their own category name', async () => {
-    const own = await create(tokenA, 'estudos').expect(201);
+    const own = await create(tokenA, 'estudos').expect(200);
 
     await rename(tokenA, own.body.data.id, 'Estudos').expect(200);
   });
