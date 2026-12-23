@@ -279,32 +279,45 @@ export const categories = pgTable(
 );
 
 // Nova tabela para controlar preferências de categorias globais por usuário
-export const userCategoryPreferences = pgTable('user_category_preferences', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  categoryId: uuid('category_id')
-    .notNull()
-    .references(() => categories.id, { onDelete: 'cascade' }),
-  isVisible: boolean('is_visible').default(true).notNull(), // Se a categoria global deve ser visível para o usuário
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const userCategoryPreferences = pgTable(
+  'user_category_preferences',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+    isVisible: boolean('is_visible').default(true).notNull(), // Se a categoria global deve ser visível para o usuário
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('user_category_preferences_user_category_unique').on(
+      table.userId,
+      table.categoryId
+    ),
+  ]
+);
 
 // Tabela de orçamentos por categoria
-export const budgets = pgTable('budgets', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  categoryId: uuid('category_id')
-    .notNull()
-    .references(() => categories.id, { onDelete: 'no action' }),
-  monthlyLimit: integer('monthly_limit').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const budgets = pgTable(
+  'budgets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'no action' }),
+    monthlyLimit: integer('monthly_limit').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('budgets_user_category_unique').on(table.userId, table.categoryId)]
+);
 
 // Tabela de objetivos de poupança
 export const goals = pgTable('goals', {

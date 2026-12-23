@@ -197,6 +197,13 @@
       "when": 1798008019876,
       "tag": "0028_domain_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798016380423,
+      "tag": "0029_budget_category_unique",
+      "breakpoints": true
     }
   ]
 }

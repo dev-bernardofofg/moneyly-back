@@ -16,6 +16,7 @@
     "db:baseline": "tsx src/scripts/baseline-migrations.ts",
     "db:reset-user": "tsx src/scripts/reset-user-financial-data.ts",
     "db:convert-savings": "tsx src/scripts/convert-savings-moves.ts",
+    "db:dedupe-budgets": "tsx src/scripts/dedupe-budgets.ts",
     "db:open-periods": "tsx src/scripts/open-current-period.ts",
     "restore:categories": "tsx src/modules/category/seed-categories.ts",
     "openapi:gen": "tsx src/core/openapi/generate.ts",

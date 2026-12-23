@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { userCategoryPreferences } from '@infra/db/schema';
 import type { NewUserCategoryPreference, UserCategoryPreference } from '@infra/db/schema.types';
@@ -6,7 +6,15 @@ import type { IUserCategoryPreferencesRepository } from './IUserCategoryPreferen
 
 export const userCategoryPreferencesRepository = {
   async create(data: NewUserCategoryPreference): Promise<UserCategoryPreference | undefined> {
-    const [preference] = await db.insert(userCategoryPreferences).values(data).returning();
+    // Esconder duas vezes (duplo clique) cai no índice único: a segunda escrita só repete o estado.
+    const [preference] = await db
+      .insert(userCategoryPreferences)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [userCategoryPreferences.userId, userCategoryPreferences.categoryId],
+        set: { isVisible: data.isVisible, updatedAt: sql`now()` },
+      })
+      .returning();
     return preference;
   },
 
@@ -65,7 +73,11 @@ export const userCategoryPreferencesRepository = {
       categoryId,
       isVisible: true,
     }));
-    return db.insert(userCategoryPreferences).values(preferencesToInsert).returning();
+    return db
+      .insert(userCategoryPreferences)
+      .values(preferencesToInsert)
+      .onConflictDoNothing()
+      .returning();
   },
 } satisfies IUserCategoryPreferencesRepository;
 
