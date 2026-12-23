@@ -39,9 +39,11 @@ export const transactions = pgTable(
     type: text('type', { enum: ['income', 'expense'] }).notNull(),
     title: text('title').notNull(),
     amount: integer('amount').notNull(),
+    // no action (não cascade): apagar categoria em uso falha em vez de levar o histórico junto.
+    // Não usar restrict: apagar o usuário cascateia para categorias e lançamentos no mesmo comando.
     categoryId: uuid('category_id')
       .notNull()
-      .references(() => categories.id, { onDelete: 'cascade' }),
+      .references(() => categories.id, { onDelete: 'no action' }),
     // ← NOVO CAMPO
     periodId: uuid('period_id').references(() => financialPeriods.id, {
       onDelete: 'cascade',
@@ -240,7 +242,7 @@ export const budgets = pgTable('budgets', {
     .references(() => users.id, { onDelete: 'cascade' }),
   categoryId: uuid('category_id')
     .notNull()
-    .references(() => categories.id, { onDelete: 'cascade' }),
+    .references(() => categories.id, { onDelete: 'no action' }),
   monthlyLimit: integer('monthly_limit').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -416,7 +418,7 @@ export const recurringTransactions = pgTable('recurring_transactions', {
   amount: integer('amount').notNull(),
   categoryId: uuid('category_id')
     .notNull()
-    .references(() => categories.id, { onDelete: 'cascade' }),
+    .references(() => categories.id, { onDelete: 'no action' }),
   frequency: text('frequency', {
     enum: ['daily', 'weekly', 'monthly', 'yearly'],
   }).notNull(),
