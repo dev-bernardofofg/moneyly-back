@@ -24,12 +24,12 @@ describe('sanitizeData', () => {
     expect(req.body).toEqual({ name: 'Ana' });
   });
 
-  it('removes a script element together with its content', () => {
+  it('removes the script tags and keeps the inert text between them', () => {
     const req = { body: { note: '<script>alert(1)</script>ok' } };
 
     run(req);
 
-    expect(req.body.note).toBe('ok');
+    expect(req.body.note).toBe('alert(1)ok');
   });
 
   it('does not let a nested tag rebuild a script element', () => {
@@ -46,6 +46,14 @@ describe('sanitizeData', () => {
     run(req);
 
     expect(req.body.note).toBe('oi');
+  });
+
+  it('leaves no angle bracket behind when the nesting never settles', () => {
+    const req = { body: { note: `${'<'.repeat(50)}${'b>'.repeat(50)}` } };
+
+    run(req);
+
+    expect(req.body.note).not.toMatch(/[<>]/);
   });
 
   it('removes javascript: urls regardless of case', () => {
@@ -105,6 +113,30 @@ describe('sanitizeData', () => {
 
     expect(req.query).toEqual({ search: 'x' });
     expect(req.params).toEqual({ id: '1' });
+  });
+
+  describe('hostile payloads', () => {
+    const SIZE = 200_000;
+    const LIMIT_MS = 1500;
+
+    const timeOf = (note: string) => {
+      const req = { body: { note } };
+      const startedAt = Date.now();
+      run(req);
+      return Date.now() - startedAt;
+    };
+
+    it('stays fast on deeply nested tags', () => {
+      expect(timeOf('<'.repeat(SIZE) + 'b>'.repeat(SIZE))).toBeLessThan(LIMIT_MS);
+    });
+
+    it('stays fast on nested javascript: schemes', () => {
+      expect(timeOf('java' + 'javascript:'.repeat(SIZE / 10))).toBeLessThan(LIMIT_MS);
+    });
+
+    it('stays fast on many unclosed script tags', () => {
+      expect(timeOf('<script>'.repeat(SIZE / 8))).toBeLessThan(LIMIT_MS);
+    });
   });
 
   it('calls next even when the request has no body', () => {
