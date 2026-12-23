@@ -7,7 +7,7 @@ lado: back
 # I1 — Gerador de `openapi.json` (zod-to-openapi)
 
 **Tipo:** infra / bloqueante. **Status:** spec (não implementado).
-**Por quê:** `openapi.json` hoje é mão-de-obra manual e está podre — endpoints reais (`/transactions/export`, `/overview/insights`, `/transactions/summary-by-month`) faltam. Front gera hooks errados em cima dele. Sem gerador real, o contrato front↔back (`moneyly/specs/`) é fantasia.
+**Por quê:** `openapi.json` hoje é mão-de-obra manual e está podre — endpoints reais (`/transactions/export`, `/overview/insights`, `/transactions/summary-by-month`) faltam. Front gera hooks errados em cima dele. Sem gerador real, o contrato front↔back (`moneyly/docs/specs/`) é fantasia.
 
 ## Objetivo
 
@@ -29,7 +29,7 @@ Descartado: `swagger-jsdoc` (anotação manual JSDoc = mesmo apodrecimento que t
 2. **Envelope de resposta** (`{ data }` / `{ success:false,error }` / paginado) NÃO está nos schemas Zod (eles validam só request). Criar helpers `wrapSuccess(schema)`, `wrapPaginated(schema)`, `errorResponse` que envelopam qualquer schema no shape do `ResponseHandler` (ver `02-conventions.md §Resposta`).
 3. **Auth**: registrar `bearerAuth` (http bearer JWT) como security scheme; aplicar nas rotas sob `authenticateUser`.
 4. **Convenções do domínio refletidas no doc**: dinheiro = `string` (decimal), datas = `string` ISO, ids = `string uuid`. Param `:id` inválido → resposta 404 documentada (ver `02-conventions.md`).
-5. `openapi.json` versionado continua commitado (front consome via path — ver `moneyly/specs/04-sync-protocol.md`), mas marcado como **gerado** (header `info.description` + comentário no PR template).
+5. `openapi.json` versionado continua commitado (front consome via path — ver `moneyly/docs/specs/04-sync-protocol.md`), mas marcado como **gerado** (header `info.description` + comentário no PR template).
 
 ## Arquitetura proposta
 
@@ -81,7 +81,7 @@ src/openapi/
 
 - Esforço inicial: registrar ~8 módulos de rotas à mão. Mitiga drift futuro pelo teste router↔openapi.
 - `@asteasolutions/zod-to-openapi` casa com zod v3; se subir zod p/ v4 reavaliar (front usa `^3.25` — ok).
-- Versão Kubb back (4.1) ≠ front (4.33). Alinhar ao mexer (ver `moneyly/specs/01-api-contract.md`).
+- Versão Kubb back (4.1) ≠ front (4.33). Alinhar ao mexer (ver `moneyly/docs/specs/01-api-contract.md`).
 
 ## Definition of Done
 
@@ -90,5 +90,5 @@ src/openapi/
 - [ ] `api:generate` roda `openapi:gen` antes
 - [ ] Teste router↔openapi verde
 - [ ] Guard CI configurado
-- [ ] `openapi.json` nunca mais editado à mão (regra em `moneyly/specs/04-sync-protocol.md`)
-- [ ] Front regenera hooks e R2/R4 destravados em `moneyly/specs/03-feature-roadmap.md`
+- [ ] `openapi.json` nunca mais editado à mão (regra em `moneyly/docs/specs/04-sync-protocol.md`)
+- [ ] Front regenera hooks e R2/R4 destravados em `moneyly/docs/specs/03-feature-roadmap.md`

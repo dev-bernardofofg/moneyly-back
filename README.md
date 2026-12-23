@@ -95,7 +95,7 @@ http://localhost:5000/api-docs
 
 O `moneyly-front` gera tipos (Kubb) e hooks React Query (Orval) lendo
 `../moneyly-back/openapi.json`. Mudou endpoint ou payload: `pnpm openapi:gen` aqui e
-`pnpm generate-hooks` lá. Protocolo em `../specs/04-sync-protocol.md`.
+`pnpm generate-hooks` lá. Protocolo em `../docs/specs/04-sync-protocol.md`.
 
 ## 🏗️ Arquitetura
 

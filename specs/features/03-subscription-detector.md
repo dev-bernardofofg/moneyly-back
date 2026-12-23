@@ -70,7 +70,7 @@ Ordenar por `monthlyCost` desc (maior desperdício primeiro).
 
 ## Roadmap / contrato
 
-- `moneyly/specs/03-feature-roadmap.md`: F3 Back WIP→Done; Front consome hook gerado (lista "Possíveis assinaturas" + CTA "virar recorrente" → reusa POST /recurring-transactions).
+- `moneyly/docs/specs/03-feature-roadmap.md`: F3 Back WIP→Done; Front consome hook gerado (lista "Possíveis assinaturas" + CTA "virar recorrente" → reusa POST /recurring-transactions).
 - Front spec: `moneyly-front/specs/features/03-subscription-detector.md`.
 
 ## DoD
