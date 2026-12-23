@@ -3617,7 +3617,8 @@
                   "hourlyRate": {
                     "type": "integer",
                     "minimum": 0,
-                    "exclusiveMinimum": true
+                    "exclusiveMinimum": true,
+                    "maximum": 999999999
                   }
                 },
                 "required": [
@@ -3950,7 +3951,8 @@
                   "hourlyRate": {
                     "type": "integer",
                     "minimum": 0,
-                    "exclusiveMinimum": true
+                    "exclusiveMinimum": true,
+                    "maximum": 999999999
                   }
                 }
               }
@@ -5485,7 +5487,8 @@
                   "monthlyLimit": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -5857,7 +5860,8 @@
                   "monthlyLimit": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -6251,7 +6255,8 @@
                   "targetAmount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -6782,7 +6787,8 @@
                   "targetAmount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -6795,7 +6801,8 @@
                   "currentAmount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -7191,7 +7198,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -9361,12 +9369,12 @@
                 "type": "object",
                 "properties": {
                   "financialDayStart": {
-                    "type": "number",
+                    "type": "integer",
                     "minimum": 1,
                     "maximum": 31
                   },
                   "financialDayEnd": {
-                    "type": "number",
+                    "type": "integer",
                     "minimum": 1,
                     "maximum": 31
                   }
@@ -9534,12 +9542,12 @@
                 "type": "object",
                 "properties": {
                   "financialDayStart": {
-                    "type": "number",
+                    "type": "integer",
                     "minimum": 1,
                     "maximum": 31
                   },
                   "financialDayEnd": {
-                    "type": "number",
+                    "type": "integer",
                     "minimum": 1,
                     "maximum": 31
                   }
@@ -10827,7 +10835,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -10872,8 +10881,7 @@
                     "maximum": 420
                   },
                   "startDate": {
-                    "type": "string",
-                    "format": "date-time"
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -11279,7 +11287,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -11324,8 +11333,7 @@
                     "maximum": 420
                   },
                   "startDate": {
-                    "type": "string",
-                    "format": "date-time"
+                    "type": "string"
                   },
                   "isActive": {
                     "type": "boolean"
@@ -12309,7 +12317,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -12797,7 +12806,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -14452,7 +14462,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -14826,22 +14837,6 @@
             },
             "required": false,
             "name": "periodId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "startDate",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "endDate",
             "in": "query"
           }
         ],
