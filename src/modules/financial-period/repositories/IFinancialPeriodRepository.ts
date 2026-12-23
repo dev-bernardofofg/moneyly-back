@@ -2,6 +2,7 @@ import type { FinancialPeriod } from '@infra/db/schema.types';
 import type {
   DbExecutor,
   DbTransaction,
+  IWrittenRow,
   PeriodOpenState,
   PeriodRange,
   PeriodWindow,
@@ -30,6 +31,7 @@ export interface IFinancialPeriodRepository {
     state: PeriodOpenState
   ): Promise<void>;
   findRebucketRows(tx: DbTransaction, userId: string, scope: RebucketScope): Promise<RebucketRow[]>;
+  findRowsWrittenSince(since: Date): Promise<IWrittenRow[]>;
   setTransactionsPeriod(
     tx: DbTransaction,
     userId: string,

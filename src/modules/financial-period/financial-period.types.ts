@@ -80,6 +80,11 @@ export interface ClosePeriodResult {
   open: PeriodState;
 }
 
+export interface IWrittenRow {
+  id: string;
+  userId: string;
+}
+
 export type RebucketScope = { periodIds: string[] } | { rowIds: string[] };
 
 // Período que concorre com outros sobrepostos: sem estado conhecido, perde para o aberto e o ativo.
