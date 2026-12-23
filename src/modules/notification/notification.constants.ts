@@ -7,6 +7,9 @@ export const PERCENT_ROUNDING_FACTOR = 10000;
 export const REMINDER_WINDOW_DAYS = 3;
 export const CHECK_IN_REMINDER_INTERVAL_DAYS = 7;
 
+// O push aparece na tela bloqueada: sem título nem valor. O texto completo fica dentro do app.
+export const PUSH_TITLE = 'Moneyly';
+export const PUSH_BODY = 'Você tem uma nova notificação. Abra o app para ver.';
 export const DEFAULT_PUSH_URL = '/';
 export const PUSH_BADGE = '/icons/badge.png';
 export const FCM_MAX_BATCH_SIZE = 500;

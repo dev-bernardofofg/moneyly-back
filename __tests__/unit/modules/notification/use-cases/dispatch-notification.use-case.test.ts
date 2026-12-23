@@ -54,5 +54,13 @@ describe('dispatchNotification', () => {
         notificationId: NOTIF_ID,
       })
     );
+    // A tela bloqueada não pode mostrar título nem valor da transação.
+    expect(mockedPush).toHaveBeenCalledWith(
+      USER,
+      expect.objectContaining({
+        title: 'Moneyly',
+        body: 'Você tem uma nova notificação. Abra o app para ver.',
+      })
+    );
   });
 });

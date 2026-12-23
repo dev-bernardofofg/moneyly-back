@@ -3,7 +3,7 @@ import { isWithinYearsOfToday } from '@core/helpers/dates';
 import { BUSINESS_DATE_MAX_PAST_YEARS } from '@core/helpers/dates.constants';
 import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
 import { z } from 'zod';
-import { GOAL_TARGET_DATE_MAX_YEARS } from '../goal.constants';
+import { GOAL_MAX_CURRENT_AMOUNT, GOAL_TARGET_DATE_MAX_YEARS } from '../goal.constants';
 
 const isWithinTargetDateWindow = (value: string) =>
   isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, GOAL_TARGET_DATE_MAX_YEARS);
@@ -68,6 +68,7 @@ export const updateSavingsGoalSchema = z.object({
         .number()
         .int('O valor deve ser em centavos (inteiro).')
         .min(0, 'O valor atual não pode ser negativo.')
+        .max(GOAL_MAX_CURRENT_AMOUNT, MAX_AMOUNT_MESSAGE)
     )
     .optional(),
   isActive: z
