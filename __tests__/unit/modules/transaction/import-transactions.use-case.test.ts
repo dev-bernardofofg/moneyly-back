@@ -253,11 +253,68 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     expect(await preview(true, [stored('a', OFX_ID)])).toMatchObject({ status: 'imported' });
   });
 
-  it('keeps the yield of an overlapping PDF as imported', async () => {
-    const yieldLine = { ...line, externalId: 'nubank:conta:98765-4:rendimento:2026-12-08' };
-    const earlier = stored('a', 'nubank:conta:98765-4:rendimento:2026-12-06');
+  describe('yield of overlapping statements', () => {
+    const yieldId = (day: string) => `nubank:conta:98765-4:rendimento:${day}`;
+    const yieldLine = {
+      ...line,
+      externalId: yieldId('2026-12-14'),
+      type: 'income' as const,
+      amount: 210,
+      date: spMidnight('2026-12-14'),
+    };
+    const previewYield = async (
+      previous: { externalId: string; amount: number }[],
+      { amount = 210, candidates = [] as ReturnType<typeof stored>[] } = {}
+    ) => {
+      mockedTransactions.findImportedYields.mockResolvedValue(previous);
+      const statement = {
+        accountKey: 'nubank:conta:98765-4',
+        from: spMidnight('2026-12-01'),
+        through: yieldLine.date,
+        transactions: [{ ...yieldLine, amount }],
+      };
+      jest.mocked(isPdf).mockReturnValue(true);
+      jest.mocked(extractPdfText).mockResolvedValue('extrato');
+      jest.mocked(parseNubankStatement).mockReturnValue(statement);
+      mockedResolveAccount.mockResolvedValue({ id: 'checking', type: 'checking' } as never);
+      jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
+      mockedTransactions.findImportedExternalIds.mockResolvedValue([]);
+      mockedTransactions.findReconcileCandidates.mockResolvedValue(candidates);
+      mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
+      jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
+      jest.mocked(transferRepository.findExternalIds).mockResolvedValue([]);
+      jest.mocked(billPaymentOutflowRepository.findExternalIds).mockResolvedValue([]);
 
-    expect(await preview(true, [earlier], yieldLine)).toMatchObject({ status: 'imported' });
+      const result = await previewTransactionImportUseCase(USER_ID, 'JVBERi0x', 'account');
+      return result.items[0]!;
+    };
+
+    it('offers only the part of the yield not counted by an earlier statement', async () => {
+      const item = await previewYield([{ externalId: yieldId('2026-12-07'), amount: 100 }]);
+
+      expect(item).toMatchObject({ status: 'new', amount: 110, externalId: yieldId('2026-12-14') });
+    });
+
+    it('flags the yield as imported when an earlier statement already counted it all', async () => {
+      const item = await previewYield([{ externalId: yieldId('2026-12-07'), amount: 210 }]);
+
+      expect(item).toMatchObject({ status: 'imported', externalId: yieldId('2026-12-14') });
+    });
+
+    it('does not match the remaining part with an earlier yield of the same value', async () => {
+      const earlier = {
+        ...stored('earlier', yieldId('2026-12-07')),
+        type: 'income' as const,
+        amount: 110,
+      };
+
+      const item = await previewYield([{ externalId: yieldId('2026-12-07'), amount: 110 }], {
+        amount: 220,
+        candidates: [earlier],
+      });
+
+      expect(item).toMatchObject({ status: 'new', amount: 110 });
+    });
   });
 
   it('offers salary to a transfer row without letting it compete for the suggestion', async () => {
