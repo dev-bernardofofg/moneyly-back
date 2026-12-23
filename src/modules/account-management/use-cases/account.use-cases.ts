@@ -25,7 +25,7 @@ import type {
 } from '../account-management.types';
 import { moveBillPayments } from '../helpers/move-bill-payments';
 import { planOpenBillMove } from '../helpers/move-open-bills';
-import { openBillOf } from '../helpers/open-bill';
+import { openBillOf } from '../helpers/open-bill-view';
 import { applyBillingPeriods, planBillingPeriods } from '../helpers/reassign-billing-periods';
 import { estimateSavingsYield } from '../helpers/savings-yield';
 

@@ -7,7 +7,7 @@ import {
   validateActiveAccount,
 } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
-import { toOpenBill } from '../helpers/open-bill';
+import { toOpenBill } from '../helpers/open-bill-view';
 
 export const saveOpenBillUseCase = async (userId: string, accountId: string, amount: number) => {
   const account = await validateActiveAccount(accountId, userId);
