@@ -1,8 +1,10 @@
 import { compare } from '@core/helpers/bcrypt';
 import { legacySanitizeString } from '@core/middlewares/sanitize.util';
 import { HttpError } from '@core/errors/http-error';
+import { UnauthorizedError } from '@core/errors';
 import { userRepository } from '@modules/user';
 import { authenticateWithGoogle } from '../services/google.service';
+import { DUMMY_PASSWORD_HASH, INVALID_CREDENTIALS_MESSAGE } from '../auth.constants';
 
 export const ensureEmailNotExists = async (email: string) => {
   const existingUser = await userRepository.findByEmail(email);
@@ -23,19 +25,19 @@ const matchesPassword = async (password: string, hashed: string): Promise<boolea
   return compare(legacyPassword, hashed);
 };
 
+// Mesma resposta para e-mail inexistente, conta só Google e senha errada. Nos dois primeiros
+// casos a comparação roda contra um hash fixo, para o tempo de resposta não denunciar a conta.
 export const validateCreateSession = async (email: string, password: string) => {
   const user = await userRepository.findByEmail(email);
-  if (!user) {
-    throw new HttpError(404, 'Usuário não encontrado');
-  }
-  if (!user.password) {
-    throw new HttpError(400, 'Conta não possui senha cadastrada');
+
+  let storedHash = DUMMY_PASSWORD_HASH;
+  if (user && user.password) storedHash = user.password;
+
+  const isMatch = await matchesPassword(password, storedHash);
+  if (!user || !user.password || !isMatch) {
+    throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE);
   }
 
-  const isMatch = await matchesPassword(password, user.password);
-  if (!isMatch) {
-    throw new HttpError(401, 'Senha inválida');
-  }
   return user;
 };
 
