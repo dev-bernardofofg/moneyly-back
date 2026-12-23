@@ -12,7 +12,13 @@ import {
   confirmTransactionImportUseCase,
   previewTransactionImportUseCase,
 } from '@modules/transaction/use-cases/import-transactions.use-case';
-import { findTransferMatches } from '@modules/transaction/use-cases/import-transfers.use-case';
+import { BadRequestError } from '@core/errors';
+import { registerImportedBillPayments } from '@modules/transaction/use-cases/import-bill-payments.use-case';
+import {
+  assertTransferTarget,
+  convertToTransfer,
+  findTransferMatches,
+} from '@modules/transaction/use-cases/import-transfers.use-case';
 import { salaryOfPendingRows } from '@modules/transaction/use-cases/salary-of-rows.use-case';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
@@ -40,6 +46,7 @@ const mockedResolveAccount = resolveAccount as jest.MockedFunction<typeof resolv
 const mockedPeriods = financialPeriodService as jest.Mocked<typeof financialPeriodService>;
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
+const TX = { tx: true } as never;
 const CARD = { id: 'card', type: 'credit_card', closingDay: 25, dueDay: 5 };
 
 const confirm = async (
@@ -72,6 +79,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   mockedPeriods.findOrCreatePeriodForDate.mockResolvedValue('period' as never);
   mockedTransactions.createManyImported.mockResolvedValue([]);
+  mockedTransactions.runInTransaction.mockImplementation((work) => work(TX));
 });
 
 describe('confirmTransactionImportUseCase period', () => {
@@ -336,5 +344,143 @@ describe('previewTransactionImportUseCase invalid rows', () => {
     }));
 
     await expect(preview(rows)).rejects.toThrow('2000');
+  });
+});
+
+describe('confirmTransactionImportUseCase atomic write', () => {
+  const CHECKING = { id: 'account', type: 'checking' };
+  const date = spMidnight('2026-10-01');
+  const fresh = {
+    externalId: 'fresh',
+    type: 'expense' as const,
+    title: 'Padaria',
+    amount: 500,
+    date,
+    categoryId: 'category',
+  };
+  const link = {
+    externalId: 'link',
+    type: 'expense' as const,
+    title: 'Loja',
+    amount: 1000,
+    date,
+    duplicateOf: 'manual',
+  };
+  const transfer = {
+    externalId: 'transfer',
+    type: 'income' as const,
+    title: 'Pix',
+    amount: 2000,
+    date,
+    transferOf: 'other-side',
+  };
+  const run = (items: object[], billPayments: object[] = []) =>
+    confirmTransactionImportUseCase(USER_ID, {
+      accountId: 'account',
+      accountKey: '0001:777',
+      through: date,
+      billPayments,
+      items,
+    } as never);
+
+  beforeEach(() => {
+    mockedResolveAccount.mockResolvedValue(CHECKING as never);
+    mockedTransactions.createManyImported.mockResolvedValue([{ id: 'created' }] as never);
+    mockedTransactions.findByIdAndUserId.mockResolvedValue({
+      id: 'manual',
+      accountId: 'account',
+      type: 'expense',
+    } as never);
+    jest.mocked(registerImportedBillPayments).mockResolvedValue(0);
+  });
+
+  it('refuses a link to another account before writing anything', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue({
+      id: 'manual',
+      accountId: 'elsewhere',
+      type: 'expense',
+    } as never);
+
+    await expect(run([fresh, link])).rejects.toThrow('não pertence a esta conta');
+
+    expect(mockedTransactions.runInTransaction).not.toHaveBeenCalled();
+    expect(mockedTransactions.createManyImported).not.toHaveBeenCalled();
+    expect(accountRepository.recordImport).not.toHaveBeenCalled();
+  });
+
+  it('refuses a transfer whose other side is invalid before writing anything', async () => {
+    jest.mocked(assertTransferTarget).mockRejectedValue(new BadRequestError('outra ponta'));
+
+    await expect(run([fresh, transfer])).rejects.toThrow('outra ponta');
+
+    expect(mockedTransactions.createManyImported).not.toHaveBeenCalled();
+    expect(convertToTransfer).not.toHaveBeenCalled();
+  });
+
+  it('refuses two rows that claim the same other side', async () => {
+    const again = { ...transfer, externalId: 'transfer-2' };
+
+    await expect(run([transfer, again])).rejects.toThrow('mais de uma linha');
+
+    expect(mockedTransactions.createManyImported).not.toHaveBeenCalled();
+  });
+
+  it('writes rows, transfers, links, outflows and coverage with the same transaction', async () => {
+    const payment = { externalId: 'out', type: 'expense', amount: 700, date };
+
+    await run([fresh, link, transfer], [payment]);
+
+    expect(mockedTransactions.createManyImported).toHaveBeenCalledWith(expect.any(Array), TX);
+    expect(convertToTransfer).toHaveBeenCalledWith(
+      USER_ID,
+      CHECKING,
+      expect.objectContaining({ externalId: 'transfer' }),
+      TX
+    );
+    expect(mockedTransactions.linkImported).toHaveBeenCalledWith(
+      'manual',
+      USER_ID,
+      expect.any(Object),
+      TX
+    );
+    expect(billPaymentOutflowRepository.createMany).toHaveBeenCalledWith(expect.any(Array), TX);
+    expect(accountRepository.recordImport).toHaveBeenCalledWith(
+      'account',
+      USER_ID,
+      expect.any(Object),
+      TX
+    );
+  });
+
+  it('settles rows and marks bill payments only after the transaction commits', async () => {
+    const order: string[] = [];
+    mockedTransactions.runInTransaction.mockImplementation(async (work) => {
+      const result = await work(TX);
+      order.push('commit');
+      return result;
+    });
+    mockedPeriods.settleRows.mockImplementation(async () => void order.push('settle'));
+    jest
+      .mocked(registerImportedBillPayments)
+      .mockImplementation(async () => void order.push('payments'));
+
+    await run([fresh]);
+
+    expect(order).toEqual(['commit', 'settle', 'payments']);
+  });
+
+  it('records no coverage and settles nothing when a write fails', async () => {
+    jest.mocked(convertToTransfer).mockRejectedValue(new Error('db'));
+
+    await expect(run([fresh, transfer])).rejects.toThrow('db');
+
+    expect(accountRepository.recordImport).not.toHaveBeenCalled();
+    expect(mockedPeriods.settleRows).not.toHaveBeenCalled();
+  });
+
+  it('keeps the import when marking bill payments fails after the commit', async () => {
+    jest.mocked(registerImportedBillPayments).mockRejectedValue(new Error('read failed'));
+
+    await expect(run([fresh])).resolves.toMatchObject({ created: 1, billsPaid: 0 });
   });
 });
