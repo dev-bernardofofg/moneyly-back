@@ -88,7 +88,9 @@ const freezeAt = (iso: string) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockedPeriodService.createNextPeriods.mockResolvedValue([] as never);
-  mockedRepo.create.mockImplementation(async (data) => ({ ...baseRecurring, ...data }) as never);
+  mockedRepo.createOnce.mockImplementation(
+    async (data) => ({ ...baseRecurring, ...data }) as never
+  );
 });
 
 afterEach(() => {
@@ -98,11 +100,47 @@ afterEach(() => {
 describe('recurring transaction use-cases', () => {
   describe('createRecurringTransactionUseCase', () => {
     it('checks that the category belongs to the user', async () => {
-      mockedRepo.create.mockResolvedValue(baseRecurring as never);
+      mockedRepo.createOnce.mockResolvedValue(baseRecurring as never);
 
       await createRecurringTransactionUseCase('user-1', input);
 
       expect(validateCategoryExistsForUser).toHaveBeenCalledWith(input.categoryId, 'user-1');
+    });
+
+    describe('with an idempotency key', () => {
+      const keyed = { ...input, idempotencyKey: 'key-1' };
+
+      it('returns the stored recurrence without validating or extending periods again', async () => {
+        mockedRepo.findByIdempotencyKey.mockResolvedValue(baseRecurring as never);
+
+        const result = await createRecurringTransactionUseCase('user-1', keyed);
+
+        expect(result).toEqual(baseRecurring);
+        expect(validateCategoryExistsForUser).not.toHaveBeenCalled();
+        expect(mockedRepo.createOnce).not.toHaveBeenCalled();
+        expect(mockedPeriodService.createNextPeriods).not.toHaveBeenCalled();
+      });
+
+      it('reads the winner when another request with the same key inserts first', async () => {
+        mockedRepo.findByIdempotencyKey
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(baseRecurring as never);
+        mockedRepo.createOnce.mockResolvedValue(null);
+
+        const result = await createRecurringTransactionUseCase('user-1', keyed);
+
+        expect(result).toEqual(baseRecurring);
+      });
+
+      it('stores the key on the new row', async () => {
+        mockedRepo.findByIdempotencyKey.mockResolvedValue(null);
+
+        await createRecurringTransactionUseCase('user-1', keyed);
+
+        expect(mockedRepo.createOnce).toHaveBeenCalledWith(
+          expect.objectContaining({ idempotencyKey: 'key-1' })
+        );
+      });
     });
 
     it('does not create a recurrence for a category the user cannot use', async () => {
@@ -114,7 +152,7 @@ describe('recurring transaction use-cases', () => {
         status: 404,
       });
 
-      expect(mockedRepo.create).not.toHaveBeenCalled();
+      expect(mockedRepo.createOnce).not.toHaveBeenCalled();
       expect(mockedPeriodService.createNextPeriods).not.toHaveBeenCalled();
     });
 
@@ -127,7 +165,7 @@ describe('recurring transaction use-cases', () => {
         startDate: sp('2028-02-29'),
       });
 
-      expect(mockedRepo.create).toHaveBeenCalledWith(
+      expect(mockedRepo.createOnce).toHaveBeenCalledWith(
         expect.objectContaining({ dayOfMonth: 29, nextExecution: sp('2028-02-29') })
       );
     });
