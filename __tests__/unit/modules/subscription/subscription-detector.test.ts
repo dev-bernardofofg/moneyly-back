@@ -1,4 +1,6 @@
+import { spMidnight } from '@core/helpers/dates';
 import {
+  addCadence,
   groupSubscriptionCandidates,
   normalizeTitle,
 } from '@modules/subscription/helpers/subscription-detector';
@@ -74,5 +76,70 @@ describe('groupSubscriptionCandidates', () => {
       tx({ date: new Date('2026-06-01') }),
     ]);
     expect(r).toEqual([]);
+  });
+});
+
+describe('groupSubscriptionCandidates with a one-off purchase under the same title', () => {
+  const prime = [
+    tx({ title: 'Amazon', amount: 1990, date: new Date('2026-01-10') }),
+    tx({ title: 'Amazon', amount: 1990, date: new Date('2026-02-10') }),
+    tx({ title: 'Amazon', amount: 1990, date: new Date('2026-03-10') }),
+  ];
+
+  it('still suggests the subscription when a much larger purchase shares its title', () => {
+    const r = groupSubscriptionCandidates([
+      ...prime,
+      tx({ title: 'Amazon', amount: 15000, date: new Date('2026-02-20') }),
+    ]);
+
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ averageAmount: 1990, occurrences: 3 });
+  });
+
+  it('keeps a price change within the tolerance in the same subscription', () => {
+    const r = groupSubscriptionCandidates([
+      tx({ title: 'Amazon', amount: 1990, date: new Date('2026-01-10') }),
+      tx({ title: 'Amazon', amount: 2090, date: new Date('2026-02-10') }),
+      tx({ title: 'Amazon', amount: 2150, date: new Date('2026-03-10') }),
+    ]);
+
+    expect(r).toHaveLength(1);
+  });
+});
+
+describe('groupSubscriptionCandidates with installments', () => {
+  const monthly = (title: string) =>
+    ['2026-01-10', '2026-02-10', '2026-03-10', '2026-04-10'].map((date) =>
+      tx({ title, amount: 7779, date: new Date(date) })
+    );
+
+  it.each(['Loja X - Parcela 2/10', 'MLP KaBuM (Parcela 03 de 04)'])(
+    'never suggests an installment purchase: %s',
+    (title) => {
+      expect(groupSubscriptionCandidates(monthly(title))).toEqual([]);
+    }
+  );
+});
+
+describe('addCadence', () => {
+  it.each([
+    ['2026-03-31', 'monthly', '2026-04-30'],
+    ['2026-01-30', 'monthly', '2026-02-28'],
+    ['2026-12-15', 'monthly', '2027-01-15'],
+    ['2028-02-29', 'yearly', '2029-02-28'],
+    ['2026-10-03', 'weekly', '2026-10-10'],
+    ['2026-12-28', 'weekly', '2027-01-04'],
+  ] as const)('%s + %s = %s', (from, cadence, expected) => {
+    expect(addCadence(spMidnight(from), cadence)).toEqual(spMidnight(expected));
+  });
+
+  it('gives the next charge of a bill that ran on the 31st on the last day of April', () => {
+    const r = groupSubscriptionCandidates(
+      ['2026-01-31', '2026-02-28', '2026-03-31'].map((date) =>
+        tx({ title: 'Seguro', amount: 5000, date: spMidnight(date) })
+      )
+    );
+
+    expect(r[0]!.nextEstimatedDate).toBe(spMidnight('2026-04-30').toISOString());
   });
 });

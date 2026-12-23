@@ -6,12 +6,18 @@ export const paginationQuerySchema = z.object({
     .string()
     .optional()
     .transform((val) => (val ? Number(val) : undefined))
-    .refine((val) => !val || val > 0, 'Página deve ser maior que 0'),
+    .refine(
+      (val) => !val || (Number.isInteger(val) && val > 0),
+      'Página deve ser um inteiro maior que 0'
+    ),
   limit: z
     .string()
     .optional()
     .transform((val) => (val ? Number(val) : undefined))
-    .refine((val) => !val || (val > 0 && val <= 100), 'Limite deve ser entre 1 e 100'),
+    .refine(
+      (val) => !val || (Number.isInteger(val) && val > 0 && val <= 100),
+      'Limite deve ser um inteiro entre 1 e 100'
+    ),
 });
 
 export const paginationBodySchema = z.object({

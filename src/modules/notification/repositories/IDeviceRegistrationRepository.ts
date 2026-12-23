@@ -6,4 +6,5 @@ export interface IDeviceRegistrationRepository {
   deleteByFid(userId: string, fid: string): Promise<void>;
   deleteMany(fids: string[]): Promise<void>;
   deleteNotSeenSince(cutoff: Date): Promise<number>;
+  deleteWithoutActiveSession(now: Date): Promise<number>;
 }

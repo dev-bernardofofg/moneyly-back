@@ -18,7 +18,6 @@ route({
       status: z.string(),
       message: z.string(),
       timestamp: z.string(),
-      environment: z.string(),
     })
   ),
 });

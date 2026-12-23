@@ -690,13 +690,19 @@
             "example": "Abril 2026"
           },
           "income": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "expense": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "balance": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           }
         },
         "required": [
@@ -722,7 +728,9 @@
             ]
           },
           "amount": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "date": {
             "type": "string",
@@ -749,20 +757,28 @@
         "type": "object",
         "properties": {
           "totalIncome": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "totalExpense": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "balance": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "percentUsed": {
             "type": "number",
             "nullable": true
           },
           "remainingBudget": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           }
         },
         "required": [
@@ -832,10 +848,14 @@
                       "type": "string"
                     },
                     "income": {
-                      "type": "number"
+                      "type": "integer",
+                      "description": "Valor em centavos",
+                      "example": 123450
                     },
                     "expense": {
-                      "type": "number"
+                      "type": "integer",
+                      "description": "Valor em centavos",
+                      "example": 123450
                     }
                   },
                   "required": [
@@ -1137,7 +1157,9 @@
             "type": "string"
           },
           "averageAmount": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "occurrences": {
             "type": "integer"
@@ -2494,7 +2516,9 @@
             "type": "number"
           },
           "totalAmount": {
-            "type": "number"
+            "type": "integer",
+            "description": "Valor em centavos",
+            "example": 123450
           },
           "byCompany": {
             "type": "array",
@@ -2559,16 +2583,12 @@
                     },
                     "timestamp": {
                       "type": "string"
-                    },
-                    "environment": {
-                      "type": "string"
                     }
                   },
                   "required": [
                     "status",
                     "message",
-                    "timestamp",
-                    "environment"
+                    "timestamp"
                   ]
                 }
               }
@@ -3617,7 +3637,8 @@
                   "hourlyRate": {
                     "type": "integer",
                     "minimum": 0,
-                    "exclusiveMinimum": true
+                    "exclusiveMinimum": true,
+                    "maximum": 999999999
                   }
                 },
                 "required": [
@@ -3950,7 +3971,8 @@
                   "hourlyRate": {
                     "type": "integer",
                     "minimum": 0,
-                    "exclusiveMinimum": true
+                    "exclusiveMinimum": true,
+                    "maximum": 999999999
                   }
                 }
               }
@@ -5485,7 +5507,8 @@
                   "monthlyLimit": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -5857,7 +5880,8 @@
                   "monthlyLimit": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -6251,7 +6275,8 @@
                   "targetAmount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -6782,7 +6807,8 @@
                   "targetAmount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -6795,7 +6821,8 @@
                   "currentAmount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -7191,7 +7218,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -9361,12 +9389,12 @@
                 "type": "object",
                 "properties": {
                   "financialDayStart": {
-                    "type": "number",
+                    "type": "integer",
                     "minimum": 1,
                     "maximum": 31
                   },
                   "financialDayEnd": {
-                    "type": "number",
+                    "type": "integer",
                     "minimum": 1,
                     "maximum": 31
                   }
@@ -9534,12 +9562,12 @@
                 "type": "object",
                 "properties": {
                   "financialDayStart": {
-                    "type": "number",
+                    "type": "integer",
                     "minimum": 1,
                     "maximum": 31
                   },
                   "financialDayEnd": {
-                    "type": "number",
+                    "type": "integer",
                     "minimum": 1,
                     "maximum": 31
                   }
@@ -10827,7 +10855,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -10872,8 +10901,7 @@
                     "maximum": 420
                   },
                   "startDate": {
-                    "type": "string",
-                    "format": "date-time"
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -11279,7 +11307,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -11324,8 +11353,7 @@
                     "maximum": 420
                   },
                   "startDate": {
-                    "type": "string",
-                    "format": "date-time"
+                    "type": "string"
                   },
                   "isActive": {
                     "type": "boolean"
@@ -12309,12 +12337,14 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
                       }
-                    ]
+                    ],
+                    "description": "Valor em centavos: inteiro positivo até 999999999. Texto só com dígitos também é aceito."
                   },
                   "category": {
                     "type": "string",
@@ -12797,12 +12827,14 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
                       }
-                    ]
+                    ],
+                    "description": "Valor em centavos: inteiro positivo até 999999999. Texto só com dígitos também é aceito."
                   },
                   "category": {
                     "type": "string",
@@ -14452,7 +14484,8 @@
                   "amount": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^\\d+$"
                       },
                       {
                         "type": "number"
@@ -14826,22 +14859,6 @@
             },
             "required": false,
             "name": "periodId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "startDate",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "endDate",
             "in": "query"
           }
         ],

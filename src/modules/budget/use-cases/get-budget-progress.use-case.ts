@@ -1,3 +1,4 @@
+import { PERCENT_BASE } from '@core/helpers/percent.constants';
 import { findCardIds } from '@modules/account';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
@@ -5,7 +6,7 @@ import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-c
 import type { CategorizedFlowItem } from '@modules/transaction/transaction.types';
 import { financialPeriodService } from '@modules/financial-period';
 import { requireUser } from '@modules/user';
-import { PERCENT_BASE, PERCENTAGE_DECIMALS_FACTOR } from '../budget.constants';
+import { PERCENTAGE_DECIMALS_FACTOR } from '../budget.constants';
 import type { BudgetProgress } from '../budget.types';
 import { getBudgetStatus } from '../helpers/budget-status';
 import { budgetRepository } from '../repositories/budget.repository';

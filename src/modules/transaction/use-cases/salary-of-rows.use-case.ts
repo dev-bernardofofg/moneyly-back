@@ -1,6 +1,7 @@
 import { spDayString } from '@core/helpers/dates';
-import type { Account, FinancialPeriod } from '@infra/db/schema.types';
+import type { Account } from '@infra/db/schema.types';
 import { financialPeriodService } from '@modules/financial-period';
+import type { PeriodRange } from '@modules/financial-period/financial-period.types';
 import {
   pickSalaryRecurrence,
   salaryOccurrenceNear,
@@ -33,7 +34,7 @@ export const salaryOfPendingRows = async (
   });
 
   const dateById = new Map(rows.map(({ externalId, date }) => [externalId, date]));
-  const periodByDay = new Map<string, FinancialPeriod>();
+  const periodByDay = new Map<string, PeriodRange>();
   for (const [externalId, { occurrenceDate, suggested }] of suggestSalaryRows(
     rows,
     salary,
@@ -44,7 +45,8 @@ export const salaryOfPendingRows = async (
     const day = spDayString(periodDate);
     let period = periodByDay.get(day);
     if (!period) {
-      period = await financialPeriodService.findOrCreatePeriodRowForDate(userId, periodDate);
+      // Só leitura: a prévia pode ser cancelada e não deixa períodos criados para trás.
+      period = await financialPeriodService.findPeriodRangeForDate(userId, periodDate);
       periodByDay.set(day, period);
     }
     views.set(externalId, {

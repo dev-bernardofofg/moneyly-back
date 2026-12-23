@@ -24,7 +24,7 @@ export const updateGoalUseCase = async (userId: string, goalId: string, data: Up
   if (data.currentAmount !== undefined) updateData.currentAmount = data.currentAmount;
   if (data.isActive !== undefined) updateData.isActive = data.isActive;
 
-  const updatedGoal = await goalRepository.update(goalId, updateData);
+  const updatedGoal = await goalRepository.update(goalId, userId, updateData);
 
   validateUpdateGoal(updatedGoal!);
 

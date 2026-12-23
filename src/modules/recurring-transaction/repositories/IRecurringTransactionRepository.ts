@@ -16,7 +16,8 @@ export interface IRecurringTransactionRepository {
   update(
     id: string,
     userId: string,
-    data: Partial<Omit<NewRecurringTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>
+    data: Partial<Omit<NewRecurringTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>,
+    expectedNextExecution?: Date
   ): Promise<RecurringTransaction | null>;
   claimExecution(
     recurring: Pick<

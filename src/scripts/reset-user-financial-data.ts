@@ -1,11 +1,13 @@
 /**
  * Recomeço dos dados financeiros de UM usuário (destrutivo).
  *
- * Uso: pnpm db:reset-user <email> [--confirm]
- * Sem --confirm só conta; nada é escrito. Faça backup antes de confirmar.
+ * Uso: pnpm db:reset-user <email> [--confirm --expect-host=<host>]
+ * Sem --confirm só conta; nada é escrito. Com --confirm, --expect-host precisa ser o host da linha
+ * "Banco:" (trava contra rodar no banco errado). Faça backup antes de confirmar.
  */
 import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { db, disconnectDB } from '@infra/db';
+import { assertExpectedHost, readExpectedHost } from './expected-host.util';
 import type { CountRow, ResetCounts, ResetOptions } from './reset-user-financial-data.types';
 import {
   accounts,
@@ -165,9 +167,10 @@ async function main() {
   const args = process.argv.slice(2);
   const confirm = args.includes('--confirm');
   const email = args.find((arg) => !arg.startsWith('--'));
-  if (!email) throw new Error('Uso: pnpm db:reset-user <email> [--confirm]');
+  if (!email) throw new Error('Uso: pnpm db:reset-user <email> [--confirm --expect-host=<host>]');
 
   console.log(`Banco: ${describeTarget()}`);
+  if (confirm) assertExpectedHost(process.env.DATABASE_URL || '', readExpectedHost(args));
   const counts = await resetUserFinancialData(email, { confirm });
   console.log(`Transações: ${counts.transactions}`);
   console.log(`Transferências: ${counts.transfers}`);

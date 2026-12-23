@@ -73,16 +73,29 @@ Cada módulo segue camadas: `routes/<x>.router.ts` → `controllers/<x>.controll
 - **F9 milestones de meta:** `notifyGoalMilestones` (notification.service) chamado por `addAmountToGoalService` quando milestone 25/50/75/100 é recém-atingido → `type: goal_milestone`. Falha de notificação não quebra o add-amount. Ver `specs/features/08-goal-milestone-alerts.md`.
 - **Transação criada:** `notifyTransactionCreated` no `createTransactionUseCase` (e hora extra) → `transaction_income` / `transaction_expense`. Título/mensagem com valor e data. Push leva `url=/transactions?id=<id>`, `icon` e `relatedId`. Ver `specs/features/10-transaction-created-alerts.md`.
 
-## Financial Periods (interno, sem router próprio)
+## Accounts (`/accounts`)
 
-- `financial-period.service` + `financial-period.repository` + `helpers/financial-period.ts`.
+- CRUD de contas e cartões. `PUT /accounts/:id/open-bill` informa quanto falta pagar da fatura aberta (`card_open_bills`). `POST /accounts/:id/bill-payment` marca a fatura que vence na data como paga e `DELETE /accounts/:id/bill-payment/:dueDate` volta para pendente (`card_bill_payments`).
+- `GET /overview/card-bills` lista as faturas (abertas do período atual e as do período nos demais) e `GET /overview/card-bills/history` devolve o histórico mensal de um cartão com as compras parceladas.
+
+## Transfers (`/transfers`)
+
+- `GET /transfers/?periodId=` lista as transferências do período (padrão: o atual) · `POST /transfers/` cria · `DELETE /transfers/:id` remove.
+- Só entre contas correntes e caixinhas. A transferência não é receita nem despesa: entra apenas no saldo das duas contas. Código em `src/modules/transfer/`.
+
+## Financial Periods (`/user/financial-periods`)
+
+- `GET /user/financial-periods` lista · `GET /user/financial-periods/:periodId` busca um · `POST .../start` primeiro acesso (início do período atual e data prevista exclusiva; 409 depois dele) · `POST .../close` fecha o aberto no último dia e abre o seguinte · `PATCH .../open` ajusta a data prevista do aberto · `POST .../reopen` desfaz o último fechamento.
+- `GET /overview/periods` devolve os períodos disponíveis para os seletores, com `isStored` quando o período está gravado.
+- `endDate` é exclusivo (ver `03-domain-model`). Serviço: `financial-period.service` + `helpers/` (`timeline`, `reshape`, `rebucket`).
+- Também há `financial-period.service` + `financial-period.repository` + `helpers/financial-period.ts` para o período calculado pelo calendário.
 - Middleware `ensurePeriodExists` (`middlewares/auto-period-creation.ts`): garante período atual + 1 futuro por request autenticado.
 - Timezone fixo America/Sao_Paulo. Período = `financialDayStart`..`financialDayEnd` do usuário (pode cruzar meses).
 
 ## Infra transversal
 
 - `middlewares/`: `auth`, `validate`, `error-handler`, `security` (helmet/cors/rate-limit), `sanitize`, `auto-period-creation`.
-- `helpers/`: `response-handler` (ResponseHandler + normalizeDecimals), `errors` (isHttpError), `dates`, `pagination`, `token`, `bcrypt`.
+- `helpers/`: `response-handler` (ResponseHandler), `errors` (isHttpError), `dates`, `pagination`, `token`, `bcrypt`.
 - `lib/`: `logger`, `axios-instance`, `seed-categories`.
 - Geração front: `kubb.config.ts`, `orval.config.ts`, `openapi.json` → `pnpm api:generate`.
 - **`openapi.json`:** gerado por `pnpm openapi:gen` (zod-to-openapi, task I1 — ver `specs/features/00-openapi-generator.md`). Hoje ainda manual/podre até I1. Nunca editar à mão.

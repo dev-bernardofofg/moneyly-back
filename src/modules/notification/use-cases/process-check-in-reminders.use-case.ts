@@ -1,8 +1,9 @@
+import { DAY_MS } from '@core/helpers/dates.constants';
 import { formatIsoDateSaoPaulo, spMidnight } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
 import { accountFreshness } from '@modules/account/helpers/freshness';
 import { accountRepository } from '@modules/account/repositories/account.repository';
-import { CHECK_IN_REMINDER_INTERVAL_DAYS, DAY_MS } from '../notification.constants';
+import { CHECK_IN_REMINDER_INTERVAL_DAYS } from '../notification.constants';
 import { notificationRepository } from '../repositories/notification.repository';
 import { dispatchNotification } from './dispatch-notification.use-case';
 

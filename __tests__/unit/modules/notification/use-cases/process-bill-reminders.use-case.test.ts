@@ -75,11 +75,30 @@ describe('processBillReminders', () => {
     await expect(processBillReminders()).resolves.toBeUndefined();
   });
 
-  it('unexpected error propagates', async () => {
-    mockedRecurringRepo.findUpcomingExpenses.mockResolvedValue([recurring(2)] as never);
+  it('a failure on one item does not stop the reminders of the others', async () => {
+    mockedRecurringRepo.findUpcomingExpenses.mockResolvedValue([
+      recurring(2, { id: 'rec-fail' }),
+      recurring(3, { id: 'rec-ok' }),
+    ] as never);
     mockedNotificationRepo.findByDedupeKey.mockResolvedValue(null);
-    mockedNotificationRepo.create.mockRejectedValue(new Error('db down'));
+    mockedNotificationRepo.create
+      .mockRejectedValueOnce(new Error('db down'))
+      .mockResolvedValueOnce({} as never);
 
-    await expect(processBillReminders()).rejects.toThrow('db down');
+    await expect(processBillReminders()).resolves.toBeUndefined();
+
+    expect(mockedNotificationRepo.create).toHaveBeenCalledTimes(2);
+    expect(mockedNotificationRepo.create.mock.calls[1]![0].relatedId).toBe('rec-ok');
+  });
+
+  it('asks for expenses from the real clock, not the shifted wall clock', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-23T12:00:00Z') });
+    mockedRecurringRepo.findUpcomingExpenses.mockResolvedValue([]);
+
+    await processBillReminders();
+
+    const [from] = mockedRecurringRepo.findUpcomingExpenses.mock.calls[0]!;
+    expect(from).toEqual(new Date('2026-12-23T12:00:00Z'));
+    jest.useRealTimers();
   });
 });

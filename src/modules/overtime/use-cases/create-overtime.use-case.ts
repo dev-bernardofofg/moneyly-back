@@ -2,7 +2,7 @@ import { toSaoPauloTimezone } from '@core/helpers/dates';
 import { calcHours } from '../helpers/calc-hours';
 import { overtimeRepository } from '../repositories/overtime.repository';
 import { validateActiveCompany } from '../validations/company.validation';
-import { validateTimeRange } from '../validations/overtime.validation';
+import { validateNoOverlap, validateTimeRange } from '../validations/overtime.validation';
 import type { CreateOvertimeInput } from '../overtime.types';
 
 export const createOvertimeUseCase = async (userId: string, data: CreateOvertimeInput) => {
@@ -12,6 +12,7 @@ export const createOvertimeUseCase = async (userId: string, data: CreateOvertime
   validateTimeRange(startTime, endTime);
 
   const company = await validateActiveCompany(data.companyId, userId);
+  await validateNoOverlap(userId, company.id, startTime, endTime);
 
   const hoursWorked = calcHours(startTime, endTime);
   const hourlyRateSnapshot = Number(company.hourlyRate);

@@ -15,12 +15,6 @@ export const budgetRepository = {
     return db.select().from(budgets).where(eq(budgets.userId, userId));
   },
 
-  async findByCategoryId(categoryId: string): Promise<CategoryBudget | null> {
-    const [budget] = await db.select().from(budgets).where(eq(budgets.categoryId, categoryId));
-    if (budget == null) return null;
-    return budget;
-  },
-
   async findByUserIdAndCategoryId(
     userId: string,
     categoryId: string
@@ -42,18 +36,25 @@ export const budgetRepository = {
     return budget;
   },
 
-  async update(id: string, data: Partial<NewCategoryBudget>): Promise<CategoryBudget | null> {
+  async update(
+    id: string,
+    userId: string,
+    data: Partial<NewCategoryBudget>
+  ): Promise<CategoryBudget | null> {
     const [budget] = await db
       .update(budgets)
       .set({ ...data, updatedAt: new Date() })
-      .where(eq(budgets.id, id))
+      .where(and(eq(budgets.id, id), eq(budgets.userId, userId)))
       .returning();
     if (budget == null) return null;
     return budget;
   },
 
-  async delete(id: string): Promise<boolean> {
-    const result = await db.delete(budgets).where(eq(budgets.id, id)).returning();
+  async delete(id: string, userId: string): Promise<boolean> {
+    const result = await db
+      .delete(budgets)
+      .where(and(eq(budgets.id, id), eq(budgets.userId, userId)))
+      .returning();
     return result.length > 0;
   },
 

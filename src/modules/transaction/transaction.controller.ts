@@ -1,4 +1,5 @@
 import { formatCents } from '@core/helpers/amount';
+import { buildCsv, neutralizeFormula } from '@core/helpers/csv';
 import {
   formatBrazilianDate,
   formatIsoDateSaoPaulo,
@@ -142,10 +143,10 @@ export const exportTransactionsCsv = asyncHandler<AuthRequest>(async (req, res) 
   const rows = transactions.map((tx) => [
     tx.id,
     tx.type === 'income' ? 'Receita' : 'Despesa',
-    tx.title,
+    neutralizeFormula(tx.title),
     formatCents(tx.amount),
-    tx.category.name,
-    tx.description === null ? '' : tx.description,
+    neutralizeFormula(tx.category.name),
+    tx.description === null ? '' : neutralizeFormula(tx.description),
     formatBrazilianDate(tx.date),
   ]);
   for (const row of unposted) {
@@ -154,15 +155,13 @@ export const exportTransactionsCsv = asyncHandler<AuthRequest>(async (req, res) 
       'Despesa',
       CARD_UNPOSTED_TITLE,
       formatCents(row.amount),
-      row.category.name,
+      neutralizeFormula(row.category.name),
       '',
       '',
     ]);
   }
 
-  const csv = [headers, ...rows]
-    .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'))
-    .join('\r\n');
+  const csv = buildCsv([headers, ...rows]);
 
   const filename = `transacoes-${formatIsoDateSaoPaulo(new Date())}.csv`;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');

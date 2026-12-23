@@ -194,7 +194,7 @@ describe('CategoryService', () => {
         mockUserId,
         mockCategoryId
       );
-      expect(categoryRepository.update).toHaveBeenCalledWith(mockCategoryId, {
+      expect(categoryRepository.update).toHaveBeenCalledWith(mockCategoryId, mockUserId, {
         name: mockNewName,
         userId: mockUserId,
       });

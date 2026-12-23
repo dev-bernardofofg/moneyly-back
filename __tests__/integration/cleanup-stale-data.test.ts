@@ -79,4 +79,63 @@ describe('cleanupStaleData', () => {
       .where(eq(deviceRegistrations.userId, userId));
     expect(rows.map((row) => row.fid)).toEqual([`active-${SUFFIX}`]);
   });
+
+  it('removes the devices of a user whose sessions all expired', async () => {
+    const [other] = await db
+      .insert(users)
+      .values({ name: 'Sem sessão', email: `cleanup-nosession-${SUFFIX}@example.com` })
+      .returning();
+    const otherId = other!.id;
+    await db.insert(refreshTokens).values({
+      userId: otherId,
+      token: `other-expired-${SUFFIX}`,
+      expiresAt: daysAgo(1),
+    });
+    await db.insert(deviceRegistrations).values({ userId: otherId, fid: `orphan-${SUFFIX}` });
+
+    const result = await cleanupStaleData();
+
+    const rows = await db
+      .select()
+      .from(deviceRegistrations)
+      .where(eq(deviceRegistrations.userId, otherId));
+    expect(rows).toEqual([]);
+    expect(result.devicesWithoutSession).toBeGreaterThanOrEqual(1);
+    await db.delete(users).where(eq(users.id, otherId));
+  });
+
+  it('removes the devices of a user that never had a refresh token', async () => {
+    const [other] = await db
+      .insert(users)
+      .values({ name: 'Sem token', email: `cleanup-notoken-${SUFFIX}@example.com` })
+      .returning();
+    const otherId = other!.id;
+    await db.insert(deviceRegistrations).values({ userId: otherId, fid: `never-${SUFFIX}` });
+
+    await cleanupStaleData();
+
+    const rows = await db
+      .select()
+      .from(deviceRegistrations)
+      .where(eq(deviceRegistrations.userId, otherId));
+    expect(rows).toEqual([]);
+    await db.delete(users).where(eq(users.id, otherId));
+  });
+
+  it('keeps the devices of a user with a valid session', async () => {
+    await db.insert(refreshTokens).values({
+      userId,
+      token: `session-${SUFFIX}`,
+      expiresAt: new Date(Date.now() + DAY_MS),
+    });
+    await db.insert(deviceRegistrations).values({ userId, fid: `kept-${SUFFIX}` });
+
+    await cleanupStaleData();
+
+    const rows = await db
+      .select()
+      .from(deviceRegistrations)
+      .where(eq(deviceRegistrations.userId, userId));
+    expect(rows.map((row) => row.fid)).toContain(`kept-${SUFFIX}`);
+  });
 });

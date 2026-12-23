@@ -1,4 +1,5 @@
 import { spMidnight } from '@core/helpers/dates';
+import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
 import { z } from 'zod';
 
 const dayOfMonth = (label: string) =>
@@ -18,8 +19,8 @@ const name = z
 const openingBalance = z
   .number({ invalid_type_error: 'O saldo deve ser um número.' })
   .int('O saldo deve ser em centavos (inteiro).')
-  .min(-999999999)
-  .max(999999999);
+  .min(-MAX_AMOUNT_CENTS)
+  .max(MAX_AMOUNT_CENTS);
 const openingBalanceDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'A data do saldo deve estar no formato AAAA-MM-DD.')
@@ -40,7 +41,7 @@ const creditLimit = z
   .number({ invalid_type_error: 'O limite deve ser um número.' })
   .int('O limite deve ser em centavos (inteiro).')
   .positive('O limite deve ser maior que zero.')
-  .max(999999999, 'O limite não pode ser maior que R$ 9.999.999,99.');
+  .max(MAX_AMOUNT_CENTS, 'O limite não pode ser maior que R$ 9.999.999,99.');
 
 export const createAccountSchema = z.discriminatedUnion('type', [
   z.object({
@@ -95,7 +96,7 @@ export const openBillSchema = z.object({
     })
     .int('O valor deve ser em centavos (inteiro).')
     .min(0, 'O valor não pode ser negativo.')
-    .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.'),
+    .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE),
 });
 
 export const billPaymentParamsSchema = z.object({

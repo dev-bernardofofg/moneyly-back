@@ -1,3 +1,4 @@
+import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
 import { z } from 'zod';
 
 export const createTransferSchema = z
@@ -8,7 +9,7 @@ export const createTransferSchema = z
       .number({ required_error: 'O valor é obrigatório.' })
       .int('O valor deve ser em centavos (inteiro).')
       .positive('O valor deve ser maior que zero.')
-      .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.'),
+      .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE),
     date: z
       .string({ required_error: 'A data é obrigatória.' })
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'A data deve estar no formato AAAA-MM-DD.'),

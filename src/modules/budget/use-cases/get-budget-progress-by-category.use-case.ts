@@ -1,10 +1,10 @@
+import { PERCENT_BASE } from '@core/helpers/percent.constants';
 import { findCardIds } from '@modules/account';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import { financialPeriodService } from '@modules/financial-period';
 import { requireUser } from '@modules/user';
-import { PERCENT_BASE } from '../budget.constants';
 import type { BudgetPercentageStatus } from '../budget.types';
 import { getBudgetStatus } from '../helpers/budget-status';
 import { budgetRepository } from '../repositories/budget.repository';
@@ -17,7 +17,7 @@ export const getBudgetProgressByCategoryUseCase = async (
 
   const [currentPeriod, budget] = await Promise.all([
     financialPeriodService.ensureCurrentPeriodExists(userId),
-    budgetRepository.findByCategoryId(categoryId),
+    budgetRepository.findByUserIdAndCategoryId(userId, categoryId),
   ]);
 
   if (!budget) {

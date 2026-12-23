@@ -46,6 +46,7 @@ Erro de domínio: lança `HttpError` (`src/core/errors/http-error.ts`; subclasse
 
 - **Entrypoints:** `src/server.ts` (local, `app.listen` + scheduler) | `api/index.js` (Vercel, sem listen; jobs pelo cron).
 - **Middlewares globais** (`src/server.ts`): `securityMiddleware` (helmet/cors/rate-limit/slow-down), `express.json({limit:"10mb"})`, `sanitizeData`, router, `errorHandler` (último).
+- **Cadência do cron:** fora da Vercel o scheduler roda de hora em hora; na Vercel o cron roda uma vez por dia às 09:00 UTC (06:00 em São Paulo), então um lembrete que depende de horário sai no máximo uma vez por dia em produção. `vercel.json` não define `maxDuration`: vale o padrão do plano. Sem `CRON_SECRET` o endpoint responde 401 e registra o erro no log.
 - **Scheduler:** `runScheduledJobs()` (`jobs/scheduled-jobs.ts`) roda recorrências, lembretes de conta, de fatura e de check-in a cada 1h + 1x no startup (só fora de `NODE_ENV=test`), com os processadores importados via `index.ts` dos módulos. `processBudgetAlerts` e `processSpendingAlerts` seguem exportados, mas não rodam no scheduler desde o F21.
 - **DB connect:** `connectDB()` em `src/infra/db/index.ts`, exporta `db`.
 - **Health:** `GET /health`.

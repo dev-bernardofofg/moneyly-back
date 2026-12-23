@@ -3,7 +3,11 @@ import { NotFoundError } from '@core/errors';
 import { calcHours } from '../helpers/calc-hours';
 import { overtimeRepository } from '../repositories/overtime.repository';
 import { validateActiveCompany } from '../validations/company.validation';
-import { validateOvertimeOwnership, validateTimeRange } from '../validations/overtime.validation';
+import {
+  validateNoOverlap,
+  validateOvertimeOwnership,
+  validateTimeRange,
+} from '../validations/overtime.validation';
 import type { UpdateOvertimeInput } from '../overtime.types';
 
 export const updateOvertimeUseCase = async (
@@ -30,7 +34,10 @@ export const updateOvertimeUseCase = async (
   if (data.startTime) startTime = new Date(data.startTime);
   if (data.endTime) endTime = new Date(data.endTime);
 
-  if (needsRecalc) validateTimeRange(startTime, endTime);
+  if (needsRecalc) {
+    validateTimeRange(startTime, endTime);
+    await validateNoOverlap(userId, companyId, startTime, endTime, id);
+  }
 
   const updatePayload: Parameters<typeof overtimeRepository.update>[2] = {};
   if (data.description !== undefined) updatePayload.description = data.description || null;

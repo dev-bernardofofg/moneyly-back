@@ -1,6 +1,5 @@
+import { DAY_MS } from '@core/helpers/dates.constants';
 import { categories, transactions } from '@infra/db/schema';
-
-export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const TITLE_HISTORY_LIMIT = 2000;
 export const RECONCILE_MARGIN_MS = 3 * DAY_MS;
@@ -15,6 +14,8 @@ export const IMPORT_MAX_EXTERNAL_ID = 200;
 export const IMPORT_HASH_LENGTH = 32;
 // base64url de 3 MB de arquivo: o corpo JSON precisa caber nos 4,5 MB que a Vercel aceita antes do Express.
 export const IMPORT_MAX_FILE_BASE64_LENGTH = 4_000_000;
+// Fatura e extrato mensal cabem em poucas páginas; um PDF maior é lido inteiro pelo pdf.js só para ser recusado.
+export const IMPORT_MAX_PDF_PAGES = 100;
 
 // Começo do externalId das linhas lidas de PDF. Extrato usa o mesmo: filtrar também pela conta.
 export const NUBANK_PDF_PREFIX = 'nubank-pdf:';

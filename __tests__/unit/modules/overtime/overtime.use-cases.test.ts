@@ -11,7 +11,10 @@ import { createOvertimeUseCase } from '@modules/overtime/use-cases/create-overti
 import { deleteOvertimeUseCase } from '@modules/overtime/use-cases/delete-overtime.use-case';
 import { updateOvertimeUseCase } from '@modules/overtime/use-cases/update-overtime.use-case';
 import { validateActiveCompany } from '@modules/overtime/validations/company.validation';
-import { validateOvertimeOwnership } from '@modules/overtime/validations/overtime.validation';
+import {
+  validateNoOverlap,
+  validateOvertimeOwnership,
+} from '@modules/overtime/validations/overtime.validation';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { financialPeriodService } from '@modules/financial-period';
 import { notifyTransactionCreated } from '@modules/notification';
@@ -80,8 +83,55 @@ describe('overtime use-cases', () => {
       );
       expect(record.transactionId).toBeNull();
       expect(mockedTransactionRepo.create).not.toHaveBeenCalled();
-      expect(mockedOvertimeRepo.setTransactionId).not.toHaveBeenCalled();
       expect(notifyTransactionCreated).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createOvertimeUseCase hours rounding', () => {
+    it('computes the amount from the hours rounded to the stored precision', async () => {
+      mockedOvertimeRepo.create.mockResolvedValue({ id: 'ot-1' } as never);
+      mockedValidateActiveCompany.mockResolvedValue({ ...company, hourlyRate: 5000 });
+
+      await createOvertimeUseCase(USER, {
+        companyId: 'comp-1',
+        startTime: '2026-03-10T18:00:00.000Z',
+        endTime: '2026-03-10T19:20:00.000Z',
+      });
+
+      expect(mockedOvertimeRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ hoursWorked: '1.33', amount: 6650 })
+      );
+    });
+
+    it('checks the overlap with the other records of the company', async () => {
+      mockedOvertimeRepo.create.mockResolvedValue({ id: 'ot-1' } as never);
+
+      await createOvertimeUseCase(USER, {
+        companyId: 'comp-1',
+        startTime: '2026-03-10T18:00:00.000Z',
+        endTime: '2026-03-10T20:00:00.000Z',
+      });
+
+      expect(validateNoOverlap).toHaveBeenCalledWith(
+        USER,
+        'comp-1',
+        new Date('2026-03-10T18:00:00.000Z'),
+        new Date('2026-03-10T20:00:00.000Z')
+      );
+    });
+
+    it('does not create the record when it overlaps another one', async () => {
+      (validateNoOverlap as jest.Mock).mockRejectedValueOnce(new Error('overlap'));
+
+      await expect(
+        createOvertimeUseCase(USER, {
+          companyId: 'comp-1',
+          startTime: '2026-03-10T18:00:00.000Z',
+          endTime: '2026-03-10T20:00:00.000Z',
+        })
+      ).rejects.toThrow('overlap');
+
+      expect(mockedOvertimeRepo.create).not.toHaveBeenCalled();
     });
   });
 

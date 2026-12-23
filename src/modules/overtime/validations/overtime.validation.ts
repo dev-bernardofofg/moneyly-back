@@ -1,4 +1,6 @@
-import { NotFoundError, BadRequestError } from '@core/errors';
+import { NotFoundError, BadRequestError, ConflictError } from '@core/errors';
+import { calcHours } from '../helpers/calc-hours';
+import { OVERTIME_MAX_HOURS } from '../overtime.constants';
 import { overtimeRepository } from '../repositories/overtime.repository';
 import type { OvertimeWithCompany } from '../repositories/IOvertimeRepository';
 
@@ -17,5 +19,27 @@ export function validateTimeRange(startTime: Date, endTime: Date): void {
   }
   if (startTime > new Date()) {
     throw new BadRequestError('startTime não pode ser no futuro');
+  }
+  if (calcHours(startTime, endTime) > OVERTIME_MAX_HOURS) {
+    throw new BadRequestError(`A duração não pode passar de ${OVERTIME_MAX_HOURS} horas`);
+  }
+}
+
+export async function validateNoOverlap(
+  userId: string,
+  companyId: string,
+  startTime: Date,
+  endTime: Date,
+  ignoreId?: string
+): Promise<void> {
+  const overlapping = await overtimeRepository.findOverlapping(
+    userId,
+    companyId,
+    startTime,
+    endTime,
+    ignoreId
+  );
+  if (overlapping) {
+    throw new ConflictError('Já existe um registro de hora extra nesse intervalo para a empresa');
   }
 }

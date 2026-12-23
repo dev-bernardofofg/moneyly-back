@@ -159,6 +159,20 @@ describe('getPeriodProjectionUseCase', () => {
     expect(r.projected.occurrences).toHaveLength(0);
   });
 
+  it('keeps projecting an occurrence due today until it is materialized', async () => {
+    const now = new Date();
+    mockedPeriodSvc.ensureCurrentPeriodExists.mockResolvedValue(periodAround(now) as never);
+    mockedTxRepo.findByPeriodId.mockResolvedValue([] as never);
+    mockedRecRepo.findByUserId.mockResolvedValue([
+      recurrence({ nextExecution: spMidnight(now) }),
+    ] as never);
+
+    const r = await getPeriodProjectionUseCase(USER);
+
+    expect(r.projected.occurrences).toHaveLength(1);
+    expect(r.projected.recurringExpense).toBe(200);
+  });
+
   it('ignores a recurrence with exhausted installments', async () => {
     const now = new Date();
     mockedPeriodSvc.ensureCurrentPeriodExists.mockResolvedValue(periodAround(now) as never);

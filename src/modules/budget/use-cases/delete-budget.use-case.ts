@@ -6,6 +6,6 @@ export const deleteBudgetUseCase = async (userId: string, budgetId: string) => {
   await requireUser(userId);
   await validateBudgetExists(budgetId, userId);
 
-  const budget = await budgetRepository.delete(budgetId);
+  const budget = await budgetRepository.delete(budgetId, userId);
   return budget;
 };

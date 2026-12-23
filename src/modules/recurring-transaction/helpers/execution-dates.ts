@@ -31,8 +31,12 @@ export function calculateNextExecution(
       return spMidnightOf(year, month + 1, anchor);
     }
 
-    case 'yearly':
-      return spMidnightOf(year + 1, month, day);
+    case 'yearly': {
+      // Âncora persistida: sem ela, 29/02 viraria 28/02 e nunca mais voltaria ao 29.
+      let anchor = day;
+      if (dayOfMonth != null) anchor = dayOfMonth;
+      return spMidnightOf(year + 1, month, anchor);
+    }
   }
 }
 
@@ -40,9 +44,16 @@ export function calculateNextExecution(
 export function calculateFirstExecution(
   frequency: RecurringFrequency,
   dayOfMonth?: number | null,
-  dayOfWeek?: number | null
+  dayOfWeek?: number | null,
+  startDate?: Date | null
 ): Date {
-  const now = new Date();
+  let now = new Date();
+  if (startDate != null && startDate.getTime() > now.getTime()) {
+    // Início futuro: a primeira execução é a partir do início, não de hoje.
+    if (frequency === 'yearly') return startDate;
+    const start = spParts(startDate);
+    now = spMidnightPlusDays(start.year, start.month, start.day, -1);
+  }
   const { year, month, day } = spParts(now);
 
   switch (frequency) {
@@ -61,7 +72,10 @@ export function calculateFirstExecution(
       return calculateNextExecution('monthly', null, null, now);
     }
 
-    case 'yearly':
-      return spMidnightOf(year + 1, month, day);
+    case 'yearly': {
+      let anchor = day;
+      if (dayOfMonth != null) anchor = dayOfMonth;
+      return spMidnightOf(year + 1, month, anchor);
+    }
   }
 }

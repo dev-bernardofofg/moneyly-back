@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, lt, lte, ne, gt, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { companies, overtimeRecords } from '@infra/db/schema';
 import type { NewOvertimeRecord, OvertimeRecord } from '@infra/db/schema.types';
@@ -27,6 +27,29 @@ export const overtimeRepository = {
       .from(overtimeRecords)
       .innerJoin(companies, eq(overtimeRecords.companyId, companies.id))
       .where(and(eq(overtimeRecords.id, id), eq(overtimeRecords.userId, userId)));
+    if (!record) return null;
+    return record;
+  },
+
+  async findOverlapping(
+    userId: string,
+    companyId: string,
+    startTime: Date,
+    endTime: Date,
+    ignoreId?: string
+  ): Promise<OvertimeRecord | null> {
+    const conditions = [
+      eq(overtimeRecords.userId, userId),
+      eq(overtimeRecords.companyId, companyId),
+      lt(overtimeRecords.startTime, endTime),
+      gt(overtimeRecords.endTime, startTime),
+    ];
+    if (ignoreId) conditions.push(ne(overtimeRecords.id, ignoreId));
+    const [record] = await db
+      .select()
+      .from(overtimeRecords)
+      .where(and(...conditions))
+      .limit(1);
     if (!record) return null;
     return record;
   },
@@ -150,13 +173,6 @@ export const overtimeRepository = {
     const totalAmount = byCompany.reduce((acc, r) => acc + r.amount, 0);
 
     return { month, year, totalHours, totalAmount, byCompany };
-  },
-
-  async setTransactionId(id: string, transactionId: string): Promise<void> {
-    await db
-      .update(overtimeRecords)
-      .set({ transactionId, updatedAt: new Date() })
-      .where(eq(overtimeRecords.id, id));
   },
 
   async clearTransactionId(id: string, userId: string): Promise<void> {

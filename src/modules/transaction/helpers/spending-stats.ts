@@ -1,3 +1,5 @@
+import { PERCENT_BASE, SPENDING_ALERT_PERCENT } from '@core/helpers/percent.constants';
+
 /** Percentual das entradas já gasto; sem entradas não há percentual. */
 export const computeSpendingStats = (
   totalExpense: number,
@@ -5,7 +7,7 @@ export const computeSpendingStats = (
   alertMsg: string
 ) => {
   const percentUsed =
-    totalIncome > 0 ? Number(((totalExpense / totalIncome) * 100).toFixed(2)) : null;
-  const alert = percentUsed !== null && percentUsed >= 80 ? alertMsg : null;
+    totalIncome > 0 ? Number(((totalExpense / totalIncome) * PERCENT_BASE).toFixed(2)) : null;
+  const alert = percentUsed !== null && percentUsed >= SPENDING_ALERT_PERCENT ? alertMsg : null;
   return { percentUsed, alert };
 };

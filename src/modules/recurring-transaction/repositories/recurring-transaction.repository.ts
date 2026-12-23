@@ -75,12 +75,18 @@ export const recurringTransactionRepository = {
   async update(
     id: string,
     userId: string,
-    data: Partial<Omit<NewRecurringTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>
+    data: Partial<Omit<NewRecurringTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>,
+    expectedNextExecution?: Date
   ): Promise<RecurringTransaction | null> {
+    const conditions = [eq(recurringTransactions.id, id), eq(recurringTransactions.userId, userId)];
+    // Compare-and-set: o cron ou outro PUT avançou o calendário depois da leitura.
+    if (expectedNextExecution) {
+      conditions.push(eq(recurringTransactions.nextExecution, expectedNextExecution));
+    }
     const [updated] = await db
       .update(recurringTransactions)
       .set({ ...data, updatedAt: new Date() })
-      .where(and(eq(recurringTransactions.id, id), eq(recurringTransactions.userId, userId)))
+      .where(and(...conditions))
       .returning();
     if (!updated) return null;
     return updated;

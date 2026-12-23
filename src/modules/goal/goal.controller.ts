@@ -6,7 +6,6 @@ import { addAmountToGoalUseCase } from './use-cases/add-amount-to-goal.use-case'
 import { createGoalUseCase } from './use-cases/create-goal.use-case';
 import { deleteGoalUseCase } from './use-cases/delete-goal.use-case';
 import { getGoalByIdUseCase } from './use-cases/get-goal-by-id.use-case';
-import { getGoalsProgressUseCase } from './use-cases/get-goals-progress.use-case';
 import { listGoalsUseCase } from './use-cases/list-goals.use-case';
 import { updateGoalUseCase } from './use-cases/update-goal.use-case';
 
@@ -26,15 +25,6 @@ export const getGoalById = asyncHandler<AuthRequest>(async (req, res) => {
 
   const goal = await getGoalByIdUseCase(req.user.id, id);
   return ResponseHandler.success(res, goal, 'Objetivo de poupança recuperado com sucesso');
-});
-
-export const getGoalsProgress = asyncHandler<AuthRequest>(async (req, res) => {
-  const goalsProgress = await getGoalsProgressUseCase(req.user.id);
-  return ResponseHandler.success(
-    res,
-    goalsProgress,
-    'Progresso dos objetivos recuperado com sucesso'
-  );
 });
 
 export const updateSavingsGoal = asyncHandler<AuthRequest>(async (req, res) => {

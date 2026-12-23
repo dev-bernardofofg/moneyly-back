@@ -5,7 +5,8 @@ export const createCompanySchema = z.object({
   hourlyRate: z
     .number()
     .int('O valor deve ser em centavos (inteiro).')
-    .positive('hourlyRate deve ser positivo'),
+    .positive('hourlyRate deve ser positivo')
+    .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.'),
 });
 
 export const updateCompanySchema = z.object({
@@ -14,5 +15,6 @@ export const updateCompanySchema = z.object({
     .number()
     .int('O valor deve ser em centavos (inteiro).')
     .positive('hourlyRate deve ser positivo')
+    .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.')
     .optional(),
 });

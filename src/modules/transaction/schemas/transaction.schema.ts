@@ -1,8 +1,10 @@
+import { centsInput } from '@core/schemas/cents.schema';
 import { isAfterTodaySp, isWithinYearsOfToday } from '@core/helpers/dates';
 import {
   BUSINESS_DATE_MAX_FUTURE_YEARS,
   BUSINESS_DATE_MAX_PAST_YEARS,
 } from '@core/helpers/dates.constants';
+import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
 import { z } from 'zod';
 
 export const transactionSchema = z.object({
@@ -18,18 +20,16 @@ export const transactionSchema = z.object({
     })
     .min(1, 'O título deve ter pelo menos 1 caractere.')
     .max(100, 'O título pode ter no máximo 100 caracteres.'),
-  amount: z
-    .union([z.string(), z.number()])
-    .transform((val) => {
-      const num = typeof val === 'string' ? parseFloat(val) : val;
-      return isNaN(num) ? 0 : num;
-    })
+  amount: centsInput
     .pipe(
       z
         .number({ invalid_type_error: 'O valor deve ser um número válido.' })
         .positive('O valor deve ser maior que zero.')
         .int('O valor deve ser em centavos (inteiro).')
-        .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.')
+        .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
+    )
+    .describe(
+      'Valor em centavos: inteiro positivo até 999999999. Texto só com dígitos também é aceito.'
     ),
   category: z
     .string({

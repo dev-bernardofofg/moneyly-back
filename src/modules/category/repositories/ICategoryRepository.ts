@@ -11,7 +11,7 @@ export interface ICategoryRepository {
   ): Promise<PaginationResult<Category>>;
   findByNameVisibleToUser(name: string, userId: string): Promise<Category[]>;
   findByIdAndUserId(id: string, userId: string): Promise<Category | null>;
-  update(id: string, data: NewCategory): Promise<Category | undefined>;
+  update(id: string, userId: string, data: NewCategory): Promise<Category | undefined>;
   delete(id: string, userId: string): Promise<Category[]>;
   countUsage(id: string): Promise<ICategoryUsage>;
   findGlobalCategories(): Promise<Category[]>;

@@ -17,3 +17,8 @@ export const OVERTIME_BASE_SELECT = {
   updatedAt: overtimeRecords.updatedAt,
   company: { id: companies.id, name: companies.name },
 } as const;
+
+export const OVERTIME_MAX_HOURS = 24;
+export const MS_PER_HOUR = 60 * 60 * 1000;
+// A coluna guarda 2 casas: o valor sai das horas já arredondadas, para somar igual ao resumo.
+export const HOURS_DECIMALS_FACTOR = 100;

@@ -1,6 +1,6 @@
-import { and, eq, inArray, lt } from 'drizzle-orm';
+import { and, eq, gt, inArray, lt, notExists } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { deviceRegistrations } from '@infra/db/schema';
+import { deviceRegistrations, refreshTokens } from '@infra/db/schema';
 import type { DeviceRegistration } from '@infra/db/schema.types';
 import type { IDeviceRegistrationRepository } from './IDeviceRegistrationRepository';
 
@@ -46,6 +46,21 @@ export const deviceRegistrationRepository = {
     const result = await db
       .delete(deviceRegistrations)
       .where(lt(deviceRegistrations.lastSeenAt, cutoff))
+      .returning({ id: deviceRegistrations.id });
+    return result.length;
+  },
+
+  /** Aparelho de quem não tem sessão ativa: o refresh token venceu ou foi revogado no logout. */
+  async deleteWithoutActiveSession(now: Date): Promise<number> {
+    const activeSession = db
+      .select({ id: refreshTokens.id })
+      .from(refreshTokens)
+      .where(
+        and(eq(refreshTokens.userId, deviceRegistrations.userId), gt(refreshTokens.expiresAt, now))
+      );
+    const result = await db
+      .delete(deviceRegistrations)
+      .where(notExists(activeSession))
       .returning({ id: deviceRegistrations.id });
     return result.length;
   },

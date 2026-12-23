@@ -136,4 +136,38 @@ describe('buildPeriodInsights', () => {
     expect(r.categories[0]).toMatchObject({ averageAmount: null, deltaPct: null });
     expect(r.history).toHaveLength(1);
   });
+
+  it('keeps the shares at 100% when a category has a net refund', () => {
+    const r = buildPeriodInsights({
+      periods: [period('p3', 8)],
+      selectedId: 'p3',
+      totals: [
+        row('p3', 'expense', 'compras', 10000, 'credit_card'),
+        row('p3', 'income', 'restaurante', 5000, 'credit_card'),
+      ],
+      upcomingExpense: 0,
+      isOpen: false,
+    });
+
+    expect(r.spending.expense).toBe(5000);
+    expect(r.categories).toHaveLength(1);
+    expect(r.categories[0]).toMatchObject({ categoryId: 'compras', amount: 10000, share: 100 });
+  });
+
+  it('splits the shares among the listed categories when a refund is left out', () => {
+    const r = buildPeriodInsights({
+      periods: [period('p3', 8)],
+      selectedId: 'p3',
+      totals: [
+        row('p3', 'expense', 'compras', 30000, 'credit_card'),
+        row('p3', 'expense', 'mercado', 10000),
+        row('p3', 'income', 'restaurante', 20000, 'credit_card'),
+      ],
+      upcomingExpense: 0,
+      isOpen: false,
+    });
+
+    const shares = r.categories.map(({ share }) => share);
+    expect(shares).toEqual([75, 25]);
+  });
 });

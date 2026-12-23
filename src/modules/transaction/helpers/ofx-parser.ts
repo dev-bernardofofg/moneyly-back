@@ -22,7 +22,10 @@ const readTag = (block: string, tag: string): string | undefined => {
 const parseOfxDate = (raw: string): Date | undefined => {
   const match = raw.match(/^(\d{4})(\d{2})(\d{2})/);
   if (!match) return undefined;
-  return spMidnight(`${match[1]}-${match[2]}-${match[3]}`);
+  // Dia inexistente (20240231) vira Invalid Date, que é truthy e quebraria quem usa a data.
+  const date = spMidnight(`${match[1]}-${match[2]}-${match[3]}`);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date;
 };
 
 // Alguns bancos exportam "1.234,56" ou "-12,34". Fora dessa forma (notação científica, hexadecimal,

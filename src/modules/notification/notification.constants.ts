@@ -2,16 +2,17 @@ import type { AlertStatus, AlertStatusInfo, BudgetStatus } from './notification.
 
 export const MILESTONE_COMPLETED_PERCENTAGE = 100;
 
-export const PERCENT_BASE = 100;
 export const PERCENT_ROUNDING_FACTOR = 10000;
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
 export const REMINDER_WINDOW_DAYS = 3;
 export const CHECK_IN_REMINDER_INTERVAL_DAYS = 7;
 
 export const DEFAULT_PUSH_URL = '/';
 export const PUSH_BADGE = '/icons/badge.png';
 export const FCM_MAX_BATCH_SIZE = 500;
+
+// Teto de aparelhos por usuário: sem ele dava para inflar o fan-out do envio em lote.
+export const MAX_DEVICES_PER_USER = 10;
 export const FID_LOG_PREFIX_LENGTH = 8;
 
 export const DEAD_DEVICE_CODES = new Set([
