@@ -92,6 +92,15 @@ export const transactions = pgTable(
   (table) => [
     unique('transactions_user_external_id_unique').on(table.userId, table.externalId),
     index('transactions_account_id_idx').on(table.accountId),
+    index('transactions_user_date_idx').on(table.userId, table.date),
+    index('transactions_period_id_idx').on(table.periodId),
+    index('transactions_category_id_idx').on(table.categoryId),
+    index('transactions_recurring_transaction_id_idx')
+      .on(table.recurringTransactionId)
+      .where(sql`${table.recurringTransactionId} is not null`),
+    index('transactions_overtime_record_id_idx')
+      .on(table.overtimeRecordId)
+      .where(sql`${table.overtimeRecordId} is not null`),
     // Nome curto de propósito: o gerado passa de 63 caracteres e o Postgres o trunca.
     foreignKey({
       name: 'transactions_recurring_fk',
@@ -142,6 +151,7 @@ export const accounts = pgTable(
     uniqueIndex('accounts_user_statement_key_unique')
       .on(table.userId, table.statementKey)
       .where(sql`${table.statementKey} is not null`),
+    index('accounts_user_id_idx').on(table.userId),
     // Só contas ativas: desativar libera o nome, como validateUniqueAccountName já faz.
     uniqueIndex('accounts_user_name_unique')
       .on(table.userId, sql`lower(${table.name})`)
@@ -240,6 +250,7 @@ export const cardBillPayments = pgTable(
   },
   (table) => [
     uniqueIndex('card_bill_payments_account_due_unique').on(table.accountId, table.dueDate),
+    index('card_bill_payments_user_id_idx').on(table.userId),
     check('card_bill_payments_source_check', inList(table.source, BILL_PAYMENT_SOURCES)),
   ]
 );
@@ -262,6 +273,7 @@ export const cardOpenBills = pgTable(
   },
   (table) => [
     uniqueIndex('card_open_bills_account_due_unique').on(table.accountId, table.dueDate),
+    index('card_open_bills_user_id_idx').on(table.userId),
     check('card_open_bills_amount_check', sql`${table.amount} >= 0`),
   ]
 );
@@ -327,34 +339,42 @@ export const budgets = pgTable(
 );
 
 // Tabela de objetivos de poupança
-export const goals = pgTable('goals', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  title: text('title').notNull(),
-  description: text('description'),
-  targetAmount: integer('target_amount').notNull(),
-  currentAmount: integer('current_amount').default(0),
-  targetDate: timestamp('target_date').notNull(),
-  startDate: timestamp('start_date').defaultNow().notNull(),
-  isActive: boolean('is_active').default(true),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const goals = pgTable(
+  'goals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description'),
+    targetAmount: integer('target_amount').notNull(),
+    currentAmount: integer('current_amount').default(0),
+    targetDate: timestamp('target_date').notNull(),
+    startDate: timestamp('start_date').defaultNow().notNull(),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('goals_user_id_idx').on(table.userId)]
+);
 
 // Tabela de marcos de progresso dos objetivos
-export const goalMilestones = pgTable('goal_milestones', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  goalId: uuid('goal_id')
-    .notNull()
-    .references(() => goals.id, { onDelete: 'cascade' }),
-  percentage: integer('percentage').notNull(), // 25, 50, 75, 100
-  amount: integer('amount').notNull(),
-  isReached: boolean('is_reached').default(false),
-  reachedAt: timestamp('reached_at'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+export const goalMilestones = pgTable(
+  'goal_milestones',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    goalId: uuid('goal_id')
+      .notNull()
+      .references(() => goals.id, { onDelete: 'cascade' }),
+    percentage: integer('percentage').notNull(), // 25, 50, 75, 100
+    amount: integer('amount').notNull(),
+    isReached: boolean('is_reached').default(false),
+    reachedAt: timestamp('reached_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('goal_milestones_goal_id_idx').on(table.goalId)]
+);
 
 // Tabela de períodos financeiros
 export const financialPeriods = pgTable(
@@ -479,15 +499,19 @@ export const financialPeriodsRelations = relations(financialPeriods, ({ one, man
 }));
 
 // Tabela de refresh tokens
-export const refreshTokens = pgTable('refresh_tokens', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  token: text('token').notNull().unique(), // Token hasheado
-  expiresAt: timestamp('expires_at').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+export const refreshTokens = pgTable(
+  'refresh_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    token: text('token').notNull().unique(), // Token hasheado
+    expiresAt: timestamp('expires_at').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('refresh_tokens_user_id_idx').on(table.userId)]
+);
 
 // Tabela de transações recorrentes
 export const recurringTransactions = pgTable(
@@ -518,6 +542,12 @@ export const recurringTransactions = pgTable(
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => [
+    index('recurring_transactions_user_id_idx').on(table.userId),
+    // O cron varre as ativas pela data da próxima execução.
+    index('recurring_transactions_active_next_execution_idx').on(
+      table.isActive,
+      table.nextExecution
+    ),
     check('recurring_transactions_amount_check', sql`${table.amount} > 0`),
     check('recurring_transactions_type_check', inList(table.type, TRANSACTION_TYPES)),
     check('recurring_transactions_frequency_check', inList(table.frequency, RECURRING_FREQUENCIES)),
@@ -554,17 +584,21 @@ export const recurringTransactionsRelations = relations(recurringTransactions, (
 }));
 
 // Tabela de empresas (F7 — horas extras)
-export const companies = pgTable('companies', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  hourlyRate: integer('hourly_rate').notNull(),
-  isActive: boolean('is_active').default(true).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const companies = pgTable(
+  'companies',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    hourlyRate: integer('hourly_rate').notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('companies_user_id_idx').on(table.userId)]
+);
 
 // Tabela de registros de horas extras (F7)
 export const overtimeRecords = pgTable(
@@ -592,6 +626,8 @@ export const overtimeRecords = pgTable(
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => [
+    index('overtime_records_user_id_idx').on(table.userId),
+    index('overtime_records_company_id_idx').on(table.companyId),
     // A 0006 gravou 0/0 nos registros anteriores às colunas: valor legado que não pode quebrar update.
     check(
       'overtime_records_month_year_check',
@@ -621,6 +657,11 @@ export const notifications = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [
+    index('notifications_user_created_idx').on(table.userId, table.createdAt),
+    index('notifications_user_unread_idx')
+      .on(table.userId)
+      .where(sql`not ${table.isRead}`),
+    index('notifications_period_id_idx').on(table.periodId),
     check('notifications_type_check', inList(table.type, NOTIFICATION_TYPES)),
     check('notifications_severity_check', inList(table.severity, NOTIFICATION_SEVERITIES)),
   ]
