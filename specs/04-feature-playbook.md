@@ -18,7 +18,7 @@ Ordem canônica, camada por camada (bottom-up). Feature vive em `src/modules/<x>
 
 ## 2. Repositório (interface + implementação)
 
-- `modules/<x>/repositories/interfaces.ts`: `I<X>Repository` com métodos granulares tipados.
+- `modules/<x>/repositories/I<X>Repository.ts`: `I<X>Repository` com métodos granulares tipados.
 - `modules/<x>/repositories/<x>.repository.ts`: `export const xRepository = { ... } satisfies IXRepository;`.
 - Só Drizzle. `?? null`, `update` seta `updatedAt`, `delete` → boolean.
 

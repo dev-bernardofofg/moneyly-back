@@ -55,7 +55,7 @@ src/
 │       ├── services/              # utilitários stateless compartilhados entre use-cases (opcional)
 │       ├── repositories/
 │       │   ├── <x>.repository.ts  # satisfies IXRepository
-│       │   └── interfaces.ts      # I*Repository do módulo
+│       │   └── I<X>Repository.ts  # interface do repository (um arquivo por interface)
 │       ├── validations/           # existência/ownership → HttpError
 │       └── helpers/               # lógica pura testável do domínio (ex: subscription-detector)
 ├── routes.ts                      # agrega <x>.router de cada módulo
@@ -86,7 +86,7 @@ api/index.ts                       # entrypoint Vercel (inalterado)
 | `src/controllers/x.controller.ts`                             | `src/modules/x/x.controller.ts`                               |
 | `src/services/x.service.ts` (N funções)                       | `src/modules/x/use-cases/*.use-case.ts` (N arquivos)          |
 | `src/repositories/x.repository.ts`                            | `src/modules/x/repositories/x.repository.ts`                  |
-| `src/repositories/interfaces/IXRepository.ts` (+ index gordo) | `src/modules/x/repositories/interfaces.ts`                    |
+| `src/repositories/interfaces/IXRepository.ts` (+ index gordo) | `src/modules/x/repositories/IXRepository.ts`                  |
 | `src/routes/x.router.ts`                                      | `src/modules/x/x.router.ts`                                   |
 | `src/schemas/x.schema.ts`                                     | `src/modules/x/schemas/`                                      |
 | `src/validations/x.validation.ts`                             | `src/modules/x/validations/`                                  |
