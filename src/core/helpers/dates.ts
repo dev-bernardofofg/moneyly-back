@@ -70,6 +70,13 @@ export function isWithinYearsOfToday(
   return date.getTime() >= min.getTime() && date.getTime() <= max.getTime();
 }
 
+/** Dia SP da data é depois do dia SP de hoje. Texto inválido devolve false. */
+export function isAfterTodaySp(input: Date | string): boolean {
+  const date = typeof input === 'string' ? parseFlexible(input) : input;
+  if (isNaN(date.getTime())) return false;
+  return spMidnight(date).getTime() > parseTransactionDate().getTime();
+}
+
 export const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 'yyyy-MM-dd' → meia-noite SP; demais strings → Date(string). */

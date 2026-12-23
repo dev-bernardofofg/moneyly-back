@@ -6,9 +6,9 @@ import {
 } from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import type { PaginationParams } from '@core/helpers/pagination.types';
-import { buildTransactionFilters } from './helpers/transaction-filters';
+import { buildTransactionDateRange, buildTransactionFilters } from './helpers/transaction-filters';
 import { CARD_UNPOSTED_TITLE } from './transaction.constants';
-import type { TransactionFilters, UpdateTransactionData } from './transaction.types';
+import type { UpdateTransactionData } from './transaction.types';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import type { AuthRequest } from '@modules/auth/auth.types';
 import { BadRequestError } from '@core/errors';
@@ -127,11 +127,7 @@ export const getTransactionSummary = asyncHandler<AuthRequest>(async (req, res) 
 });
 
 export const getMonthlySummary = asyncHandler<AuthRequest>(async (req, res) => {
-  const { startDate, endDate } = req.query;
-
-  const filters: Pick<TransactionFilters, 'startDate' | 'endDate'> = {};
-  if (startDate) filters.startDate = new Date(startDate as string);
-  if (endDate) filters.endDate = new Date(endDate as string);
+  const filters = buildTransactionDateRange(req.query);
 
   const summaryArray = await getMonthlySummaryUseCase(req.user.id, filters);
   return ResponseHandler.success(res, summaryArray, 'Resumo mensal gerado com sucesso');

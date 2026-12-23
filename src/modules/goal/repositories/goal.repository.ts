@@ -1,11 +1,11 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { goalMilestones, goals } from '@infra/db/schema';
 import type { Goal, GoalMilestone, NewGoal, NewGoalMilestone } from '@infra/db/schema.types';
 import type { GoalWithMilestones, IGoalRepository } from './IGoalRepository';
-import { GOAL_MILESTONE_PERCENTAGES, PERCENT_BASE } from '../goal.constants';
-import { checkMilestones } from '../helpers/check-milestones';
+import { GOAL_MILESTONE_PERCENTAGES } from '../goal.constants';
 import { calculateGoalProgress } from '../helpers/goal-progress';
+import { calculateMilestoneAmount } from '../helpers/milestone-amount';
 
 export const goalRepository: IGoalRepository = {
   async create(data: NewGoal): Promise<Goal> {
@@ -13,7 +13,7 @@ export const goalRepository: IGoalRepository = {
     if (!goal) throw new Error('Falha ao criar objetivo');
 
     for (const percentage of GOAL_MILESTONE_PERCENTAGES) {
-      const amount = Math.floor((Number(data.targetAmount) * percentage) / PERCENT_BASE);
+      const amount = calculateMilestoneAmount(data.targetAmount, percentage);
       await goalRepository.createMilestone({
         goalId: goal.id,
         percentage,
@@ -67,19 +67,50 @@ export const goalRepository: IGoalRepository = {
   },
 
   async addAmount(id: string, amount: number): Promise<Goal | null> {
-    const goal = await goalRepository.findById(id);
-    if (!goal) return null;
-
-    const newAmount = Number(goal.currentAmount || 0) + amount;
+    // Soma no próprio UPDATE: ler, somar e gravar perdia aportes simultâneos.
     const [updatedGoal] = await db
       .update(goals)
-      .set({ currentAmount: newAmount, updatedAt: new Date() })
+      .set({
+        currentAmount: sql`coalesce(${goals.currentAmount}, 0) + ${amount}`,
+        updatedAt: new Date(),
+      })
       .where(eq(goals.id, id))
       .returning();
-
-    await checkMilestones(id, newAmount);
     if (updatedGoal == null) return null;
+
+    await goalRepository.syncMilestones(id, false);
     return updatedGoal;
+  },
+
+  async syncMilestones(goalId: string, recalculateAmounts: boolean): Promise<void> {
+    const goal = await goalRepository.findById(goalId);
+    if (!goal) return;
+
+    const currentAmount = Number(goal.currentAmount || 0);
+    const milestones = await goalRepository.findMilestonesByGoalId(goalId);
+
+    for (const milestone of milestones) {
+      let amount = Number(milestone.amount);
+      if (recalculateAmounts)
+        amount = calculateMilestoneAmount(goal.targetAmount, milestone.percentage);
+
+      const isReached = currentAmount >= amount;
+      const data: Partial<NewGoalMilestone> = { amount };
+      let hasChanges = amount !== Number(milestone.amount);
+      if (isReached && !milestone.isReached) {
+        data.isReached = true;
+        data.reachedAt = new Date();
+        hasChanges = true;
+      }
+      // Só a mudança de meta desfaz marco: aporte e edição de valor atual nunca desmarcam.
+      if (!isReached && milestone.isReached && recalculateAmounts) {
+        data.isReached = false;
+        data.reachedAt = null;
+        hasChanges = true;
+      }
+      if (!hasChanges) continue;
+      await goalRepository.updateMilestone(milestone.id, data);
+    }
   },
 
   async createMilestone(data: NewGoalMilestone): Promise<GoalMilestone> {

@@ -1,7 +1,8 @@
-import { formatBrazilianDate, spEndOfDay } from '@core/helpers/dates';
+import { formatBrazilianDate } from '@core/helpers/dates';
 import { findCardIds } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import { lastDayOf } from '@modules/financial-period/helpers/timeline';
+import { expenseByCategory } from '../helpers/expense-by-category';
 import { flowTotals } from '../helpers/flow-totals';
 import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
@@ -10,19 +11,12 @@ export const getCurrentPeriodSummaryUseCase = async (userId: string) => {
   const currentPeriod = await financialPeriodService.ensureCurrentPeriodExists(userId);
   const lastDay = lastDayOf(currentPeriod.endDate);
 
-  // O filtro de data é inclusivo: até o fim do último dia, não até o início do seguinte.
-  const txns = await transactionRepository.findByUserId(userId, {
-    startDate: currentPeriod.startDate,
-    endDate: spEndOfDay(lastDay),
-  });
+  // Por periodId, não por data: compra no cartão conta no período em que a fatura fecha.
+  const txns = await transactionRepository.findByPeriodId(userId, currentPeriod.id);
 
   const cardIds = await findCardIds(userId);
   const { income: realIncome, expense: totalExpense } = flowTotals(txns, cardIds);
-  const byCategory: Record<string, number> = {};
-
-  for (const tx of txns) {
-    byCategory[tx.category.id] = (byCategory[tx.category.id] || 0) + Number(tx.amount);
-  }
+  const byCategory = expenseByCategory(txns, cardIds);
 
   const balance = realIncome - totalExpense;
   const { percentUsed, alert } = computeSpendingStats(
