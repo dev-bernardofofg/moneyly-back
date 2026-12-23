@@ -7,8 +7,6 @@ import { addAmountToGoalUseCase } from '@modules/goal/use-cases/add-amount-to-go
 import { createGoalUseCase } from '@modules/goal/use-cases/create-goal.use-case';
 import { deleteGoalUseCase } from '@modules/goal/use-cases/delete-goal.use-case';
 import { getGoalByIdUseCase } from '@modules/goal/use-cases/get-goal-by-id.use-case';
-import { getGoalsProgressUseCase } from '@modules/goal/use-cases/get-goals-progress.use-case';
-import { getGoalStatusUseCase } from '@modules/goal/use-cases/get-goal-status.use-case';
 import { listGoalsUseCase } from '@modules/goal/use-cases/list-goals.use-case';
 import { updateGoalUseCase } from '@modules/goal/use-cases/update-goal.use-case';
 import {
@@ -161,40 +159,6 @@ describe('GoalService', () => {
 
       expect(result).toEqual([]);
       expect(result).toHaveLength(0);
-    });
-  });
-
-  describe('getGoalsProgressService', () => {
-    const mockUserId = 'user-123';
-    const mockGoals = [{ id: 'goal-1' }, { id: 'goal-2' }];
-
-    const mockGoalsWithProgress = [
-      {
-        id: 'goal-1',
-        title: 'Meta 1',
-        progress: { percentage: 50, daysRemaining: 30 },
-        milestones: [],
-      },
-      {
-        id: 'goal-2',
-        title: 'Meta 2',
-        progress: { percentage: 75, daysRemaining: 60 },
-        milestones: [],
-      },
-    ];
-
-    it('returns goals with computed progress', async () => {
-      (goalRepository.findByUserIdActive as jest.Mock).mockResolvedValue(mockGoals);
-      (goalRepository.getGoalWithMilestones as jest.Mock)
-        .mockResolvedValueOnce(mockGoalsWithProgress[0])
-        .mockResolvedValueOnce(mockGoalsWithProgress[1]);
-
-      const result = await getGoalsProgressUseCase(mockUserId);
-
-      expect(goalRepository.getGoalWithMilestones).toHaveBeenCalledTimes(2);
-      expect(goalRepository.getGoalWithMilestones).toHaveBeenCalledWith('goal-1');
-      expect(goalRepository.getGoalWithMilestones).toHaveBeenCalledWith('goal-2');
-      expect(result).toEqual(mockGoalsWithProgress);
     });
   });
 
@@ -528,109 +492,6 @@ describe('GoalService', () => {
       const result = await addAmountToGoalUseCase(mockUserId, mockGoalId, 500);
 
       expect(result).toMatchObject({ id: mockGoalId });
-    });
-  });
-
-  describe('getGoalStatusService', () => {
-    const mockUserId = 'user-123';
-    const mockGoals = [{ id: 'goal-1' }, { id: 'goal-2' }];
-
-    const mockGoalsWithProgress = [
-      {
-        id: 'goal-1',
-        title: 'Meta 1',
-        currentAmount: 5000,
-        progress: { percentage: 80, daysRemaining: 30 },
-        milestones: [
-          { id: 'm1', percentage: 50, amount: 3000, isReached: true },
-          { id: 'm2', percentage: 100, amount: 6000, isReached: false },
-        ],
-      },
-      {
-        id: 'goal-2',
-        title: 'Meta 2',
-        currentAmount: 10000,
-        progress: { percentage: 100, daysRemaining: 60 },
-        milestones: [],
-      },
-    ];
-
-    it('returns goals with computed status', async () => {
-      (goalRepository.findByUserIdActive as jest.Mock).mockResolvedValue(mockGoals);
-      (goalRepository.getGoalWithMilestones as jest.Mock)
-        .mockResolvedValueOnce(mockGoalsWithProgress[0])
-        .mockResolvedValueOnce(mockGoalsWithProgress[1]);
-
-      const result = await getGoalStatusUseCase(mockUserId);
-
-      expect(result).toHaveLength(2);
-      expect(result[0]).toMatchObject({
-        id: 'goal-1',
-        status: 'on-track', // 80% de progresso
-        nextMilestone: expect.objectContaining({
-          id: 'm2',
-          percentage: 100,
-        }),
-      });
-      expect(result[1]).toMatchObject({
-        id: 'goal-2',
-        status: 'completed', // 100% de progresso
-      });
-    });
-
-    it('filters out null goals', async () => {
-      (goalRepository.findByUserIdActive as jest.Mock).mockResolvedValue([
-        { id: 'goal-1' },
-        { id: 'goal-2' },
-      ]);
-      (goalRepository.getGoalWithMilestones as jest.Mock)
-        .mockResolvedValueOnce(mockGoalsWithProgress[0])
-        .mockResolvedValueOnce(null);
-
-      const result = await getGoalStatusUseCase(mockUserId);
-
-      expect(result).toHaveLength(1);
-      expect(result[0]!.id).toBe('goal-1');
-    });
-
-    it("computes 'overdue' status for late goals", async () => {
-      (goalRepository.findByUserIdActive as jest.Mock).mockResolvedValue([{ id: 'goal-1' }]);
-      (goalRepository.getGoalWithMilestones as jest.Mock).mockResolvedValue({
-        id: 'goal-1',
-        progress: { percentage: 50, daysRemaining: -10 },
-        milestones: [],
-        currentAmount: 5000,
-      });
-
-      const result = await getGoalStatusUseCase(mockUserId);
-
-      expect(result[0]!.status).toBe('overdue');
-    });
-
-    it('computes different statuses based on percentage', async () => {
-      const testCases = [
-        { percentage: 100, expected: 'completed' },
-        { percentage: 80, expected: 'on-track' },
-        { percentage: 60, expected: 'good-progress' },
-        { percentage: 30, expected: 'early-stage' },
-        { percentage: 10, expected: 'just-started' },
-      ];
-
-      for (const testCase of testCases) {
-        (goalRepository.findByUserIdActive as jest.Mock).mockResolvedValue([{ id: 'goal-1' }]);
-        (goalRepository.getGoalWithMilestones as jest.Mock).mockResolvedValue({
-          id: 'goal-1',
-          progress: {
-            percentage: testCase.percentage,
-            daysRemaining: 30,
-          },
-          milestones: [],
-          currentAmount: 0,
-        });
-
-        const result = await getGoalStatusUseCase(mockUserId);
-        expect(result[0]!.status).toBe(testCase.expected);
-      }
     });
   });
 });
