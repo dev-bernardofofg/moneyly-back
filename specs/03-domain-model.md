@@ -89,6 +89,30 @@ Fonte de verdade: `src/infra/db/schema.ts` (Drizzle). Atualizar este doc quando 
 
 `id` · `userId`→users (cascade) · `accountId`→accounts · `amount` int centavos · `date` · `externalId` text · `createdAt`. Único em `(userId, externalId)`. Linha `bill_payment` de extrato de conta corrente: reduz `currentBalance`, não é transação nem transferência, e não entra em realizado, estatísticas ou insights. Apagada por `db:reset-user`.
 
+### `transfers`
+
+`id` · `userId`→users (cascade) · `fromAccountId`/`toAccountId`→accounts · `amount` int centavos · `date` · `description` · `fromExternalId`/`toExternalId` (únicos por usuário, casam a transferência importada com as duas pontas do extrato) · `createdAt`. Índice `(userId, date)`. Só entre contas correntes e caixinhas: cartão não entra. Gera uma saída na origem e uma entrada no destino (`helpers/transfer-legs.ts`) no saldo de cada conta, nunca em receita ou despesa.
+
+### `card_bill_payments`
+
+`id` · `userId`→users (cascade) · `accountId`→accounts · `dueDate` · `source` (`manual` | `import`) · `paidAt` · `createdAt`. Único em `(accountId, dueDate)`. Fatura paga: ausência de linha significa pendente.
+
+### `card_open_bills`
+
+`id` · `userId`→users (cascade) · `accountId`→accounts · `dueDate` · `amount` int centavos (`>= 0`) · `informedAt` · `createdAt`. Único em `(accountId, dueDate)`. Quanto o usuário disse faltar pagar da fatura aberta; o saldo livre usa o informado no lugar do estimado.
+
+### `cdi_rates`
+
+`date` (PK) · `rate` decimal(12,8), % ao dia da série 12 do SGS · `createdAt`. Global, não pertence a usuário. Só tem dia útil.
+
+### `device_registrations`
+
+`id` · `userId`→users (cascade) · `fid` text único · `userAgent` · `lastSeenAt` · `createdAt`. O FID é único: o mesmo navegador que troca de usuário transfere o registro em vez de duplicar. No máximo `MAX_DEVICES_PER_USER` por usuário: ao passar do teto, o registro com `lastSeenAt` mais antigo sai.
+
+### `financial_periods` (colunas do período armazenado)
+
+`expected_end` e `previous_expected_end` (timestamp nullable): data prevista de fim, só do período aberto, e a anterior, que serve para desfazer o fechamento. `end_date` é **exclusivo**: o período que termina no dia 9 grava `end_date` no dia 10 à meia-noite de São Paulo, e o seguinte começa nessa mesma data. Único em `(user_id, start_date, end_date)`.
+
 ## Relacionamentos chave
 
 - `users` 1—N `transactions`, `categories`, `budgets`, `goals`, `financialPeriods`, `refreshTokens`, `recurringTransactions`, `categoryPreferences`, `companies`, `overtimeRecords`.
@@ -103,7 +127,8 @@ Fonte de verdade: `src/infra/db/schema.ts` (Drizzle). Atualizar este doc quando 
 
 ## Regras de negócio não óbvias
 
-- Decimais salvos como string no Postgres; converter com `Number()` em cálculo, `.toString()` ao persistir; resposta normaliza via `ResponseHandler`.
+- Dinheiro é inteiro em centavos (R$ 10,50 → `1050`), em toda coluna monetária e em toda resposta. O teto aceito é `MAX_AMOUNT_CENTS` (`core/helpers/amount.constants.ts`), o mesmo do front.
+- `numeric` do Postgres (`overtime_records.hours_worked`, `cdi_rates.rate`) sai como string, exatamente como o banco devolve (`"8.50"`); o `ResponseHandler` não reescreve texto. Quem consome converte com `Number()`.
 - Período financeiro ≠ mês civil — sempre calcular via helpers de `financial-period.ts` no timezone São Paulo.
 - `getUserBudgetsService` aceita `periodId?` opcional (query) — sem ele usa período atual (`ensureCurrentPeriodExists`).
 - Categoria global tem `userId = null` + `isGlobal = true`; não deletável por usuário comum.
