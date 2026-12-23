@@ -1,3 +1,4 @@
+import { PUSH_BODY, PUSH_TITLE } from '../notification.constants';
 import type { Notification } from '@infra/db/schema.types';
 import type { NotificationInput } from '../notification.types';
 import { notificationRepository } from '../repositories/notification.repository';
@@ -25,8 +26,8 @@ export const dispatchNotification = async (
   if (created.relatedId != null) relatedId = created.relatedId;
 
   await sendPushToUser(created.userId, {
-    title: created.title,
-    body: created.message,
+    title: PUSH_TITLE,
+    body: PUSH_BODY,
     url: visual.url,
     icon: visual.icon,
     image: visual.image,
