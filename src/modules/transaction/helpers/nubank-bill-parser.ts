@@ -77,13 +77,17 @@ export function parseNubankBill(text: string): BillStatement | null {
       const month = MONTHS.indexOf(monthName!.toUpperCase());
       // Lançamento não traz ano: mês posterior ao do vencimento é do ano anterior.
       const year = month > dueMonth ? dueYear - 1 : dueYear;
-      const date = spMidnight(
-        `${year}-${String(month + 1).padStart(2, '0')}-${day!.padStart(2, '0')}`
-      );
+      const monthPart = String(month + 1).padStart(2, '0');
+      const dayPart = day!.padStart(2, '0');
+      const idDate = spMidnight(`${year}-${monthPart}-${dayPart}`);
+      // Compra não é depois do vencimento: parcela de um ano atrás, no mês do vencimento, é do ano anterior.
+      let date = idDate;
+      if (idDate > dueDate) date = spMidnight(`${year - 1}-${monthPart}-${dayPart}`);
       const inline = rest!.match(INLINE_AMOUNT);
       const head = (inline ? inline[1]! : rest!).trim();
       pending = {
         date,
+        idDate,
         card: CARD_MARK.test(head),
         title: head.replace(CARD_MARK, '').replace(/\s+/g, ' ').trim().slice(0, 100),
       };
@@ -113,7 +117,8 @@ export function parseNubankBill(text: string): BillStatement | null {
     if (isPurchase) purchases += entry.negative ? -entry.amount : entry.amount;
 
     // Sem id no PDF: dia + valor + título + ordem, estável ao reimportar a mesma fatura.
-    const key = `${entry.date.toISOString().slice(0, 10)}:${entry.amount}:${entry.title}`;
+    // O dia do id segue o ano antigo: trocá-lo faria a fatura já importada voltar como nova.
+    const key = `${entry.idDate.toISOString().slice(0, 10)}:${entry.amount}:${entry.title}`;
     const order = nextOccurrenceOrder(occurrences, key);
     transactions.push({
       externalId: `${NUBANK_PDF_PREFIX}${accountKey}:${key}:${order}`.slice(0, 200),

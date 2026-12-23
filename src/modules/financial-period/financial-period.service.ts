@@ -2,7 +2,13 @@ import { parseTransactionDate } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
 import type { FinancialPeriod } from '@infra/db/schema.types';
 import { periodLabelOf } from './helpers/financial-period';
-import { isOverdue, periodsBefore, pickContaining, rangesToCover } from './helpers/timeline';
+import {
+  containing,
+  isOverdue,
+  periodsBefore,
+  pickContaining,
+  rangesToCover,
+} from './helpers/timeline';
 import { financialPeriodRepository } from './repositories/financial-period.repository';
 import { DEFAULT_NEXT_PERIODS, MAX_NEXT_PERIODS } from './financial-period.constants';
 import type {
@@ -46,6 +52,15 @@ export const financialPeriodService = {
       );
       return pickContaining(created, date)!;
     });
+  },
+
+  /** Intervalo que `findOrCreatePeriodRowForDate` devolveria, sem gravar o que faltar: serve a leituras. */
+  async findPeriodRangeForDate(userId: string, date: Date): Promise<PeriodRange> {
+    await this.ensureCurrentPeriodExists(userId);
+    const periods = await financialPeriodRepository.findTimeline(userId);
+    const found = pickContaining(periods, date);
+    if (found) return { startDate: found.startDate, endDate: found.endDate };
+    return containing(rangesToCover(periods, date), date)!;
   },
 
   async getUserPeriods(userId: string) {

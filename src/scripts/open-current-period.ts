@@ -5,7 +5,8 @@
  * Uso: pnpm db:open-periods <email> [--confirm]
  * Os períodos encadeados até o aberto passam a ter endDate exclusivo; o aberto ganha a data prevista
  * (expected_end). Período fora da cadeia sem transação e sem fatura informada é apagado, e as
- * notificações dele mudam de período; com movimento é conflito, e nada é gravado. Buraco que sobrar
+ * notificações dele mudam de período; com movimento e sobreposto a outro é conflito, e nada é gravado
+ * (sem sobreposição ele fica). Buraco que sobrar
  * na linha é preenchido com períodos vazios. O periodId dos lançamentos não muda.
  * Sem --confirm a gravação roda e é desfeita: só mostra o resultado. Faça backup antes de confirmar.
  *
@@ -154,6 +155,16 @@ function planFrom(
     kept.push(period, ...longestChain(period, after, isActive));
   }
 
+  // Histórico com movimento antes do aberto que não divide dia com ninguém (troca de dias deixa um
+  // buraco entre ele e o aberto): fica, e o buraco é preenchido. Só sobreposição com movimento para.
+  const past = periods
+    .filter((period) => period.startDate < open.startDate && isActive(period))
+    .sort((a, b) => b.startDate.getTime() - a.startDate.getTime());
+  for (const period of past) {
+    if (kept.some((other) => overlaps(other, period))) continue;
+    kept.push(period, ...longestChain(period, before, isActive));
+  }
+
   // A fatura informada que já cabe num período mantido não segura outro por cima dele.
   const looseBills = activity.billDates.filter((date) => !containing(kept, date));
   const removed: TimelinePeriod[] = [];
@@ -242,7 +253,7 @@ export function planTimeline(
     Number(activity.transactionPeriodIds.includes(id));
 
   // O app já abriu um: ele fica aberto, com a data prevista que tem. Senão, entre os que contêm
-  // hoje: menos conflitos, depois o que tem transação, depois o mais novo.
+  // hoje: menos conflitos, depois o que tem transação, depois o que deixa menos buracos, depois o mais novo.
   let candidates = normalized.filter((period) => containing([period], today));
   if (opened.length === 1) candidates = normalized.filter((period) => period.expectedEnd);
   const [best] = candidates
@@ -251,6 +262,7 @@ export function planTimeline(
       (a, b) =>
         a.plan.conflicts.length - b.plan.conflicts.length ||
         hasTransactions(b.open) - hasTransactions(a.open) ||
+        a.plan.fills.length - b.plan.fills.length ||
         b.open.startDate.getTime() - a.open.startDate.getTime()
     );
 

@@ -1,4 +1,6 @@
+import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
+import { INSTALLMENT_MARK } from '@modules/transaction/transaction.constants';
 import {
   AMOUNT_TOLERANCE,
   INTERVAL_TOLERANCE,
@@ -34,12 +36,31 @@ function monthlyFactor(cadence: SubscriptionCadence): number {
   return 1;
 }
 
+// Dia do calendário de São Paulo, sem estourar o mês: 31/03 + 1 mês é 30/04, não 01/05.
 export function addCadence(date: Date, cadence: SubscriptionCadence): Date {
-  const d = new Date(date);
-  if (cadence === 'weekly') d.setDate(d.getDate() + 7);
-  else if (cadence === 'monthly') d.setMonth(d.getMonth() + 1);
-  else d.setFullYear(d.getFullYear() + 1);
-  return d;
+  const { year, month, day } = spParts(date);
+  if (cadence === 'weekly') return spMidnightPlusDays(year, month, day, 7);
+  if (cadence === 'monthly') return spMidnightOf(year, month + 1, day);
+  return spMidnightOf(year + 1, month, day);
+}
+
+// Mesmo título com valores de faixas diferentes (Prime de R$ 19,90 e uma compra avulsa de R$ 150)
+// são cobranças diferentes: cada faixa é avaliada sozinha.
+function splitByAmountBand(items: TransactionWithCategory[]): TransactionWithCategory[][] {
+  const sorted = [...items].sort((a, b) => Number(a.amount) - Number(b.amount));
+  const bands: TransactionWithCategory[][] = [];
+  let anchor = 0;
+  for (const item of sorted) {
+    const amount = Number(item.amount);
+    const current = bands[bands.length - 1];
+    if (current && amount <= anchor * (1 + AMOUNT_TOLERANCE)) {
+      current.push(item);
+      continue;
+    }
+    bands.push([item]);
+    anchor = amount;
+  }
+  return bands;
 }
 
 // Recorrência não cria transação: a linha importada igual a ela nunca ganha vínculo.
@@ -58,7 +79,10 @@ export function excludeActiveRecurring(
 export function groupSubscriptionCandidates(
   transactions: TransactionWithCategory[]
 ): SubscriptionCandidate[] {
-  const expenses = transactions.filter((t) => t.type === 'expense' && !t.recurringTransactionId);
+  // Parcela de compra não é assinatura: converter geraria uma despesa sem fim somada às parcelas.
+  const expenses = transactions.filter(
+    (t) => t.type === 'expense' && !t.recurringTransactionId && !INSTALLMENT_MARK.test(t.title)
+  );
 
   const groups = new Map<string, TransactionWithCategory[]>();
   for (const tx of expenses) {
@@ -72,7 +96,8 @@ export function groupSubscriptionCandidates(
 
   const candidates: SubscriptionCandidate[] = [];
 
-  for (const items of groups.values()) {
+  const bands = [...groups.values()].flatMap(splitByAmountBand);
+  for (const items of bands) {
     if (items.length < MIN_OCCURRENCES) continue;
 
     const amounts = items.map((i) => Number(i.amount));

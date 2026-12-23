@@ -143,6 +143,7 @@ describe('confirmTransactionImportUseCase bill', () => {
 });
 
 describe('previewTransactionImportUseCase bill', () => {
+  let previewed: Awaited<ReturnType<typeof previewTransactionImportUseCase>>;
   const preview = async (account: object) => {
     mockedResolveAccount.mockResolvedValue(account as never);
     jest.mocked(isPdf).mockReturnValue(true);
@@ -172,7 +173,7 @@ describe('previewTransactionImportUseCase bill', () => {
     jest.mocked(findTransferMatches).mockResolvedValue(new Map());
     jest.mocked(salaryOfPendingRows).mockResolvedValue(new Map());
 
-    await previewTransactionImportUseCase(USER_ID, 'JVBERi0x', 'account');
+    previewed = await previewTransactionImportUseCase(USER_ID, 'JVBERi0x', 'account');
     return mockedTransactions.findReconcileCandidates.mock.calls[0]![2];
   };
 
@@ -183,6 +184,31 @@ describe('previewTransactionImportUseCase bill', () => {
 
   it('reconciles by date on a card without closing day, which has no bill', async () => {
     expect(await preview({ ...CARD, closingDay: null })).toHaveProperty('start');
+  });
+
+  it('covers the card up to the day before the bill closes, not the last purchase', async () => {
+    await preview(CARD);
+
+    expect(previewed.through).toEqual(spMidnight('2026-09-24'));
+  });
+
+  it('keeps the last purchase as coverage on a card without closing day', async () => {
+    await preview({ ...CARD, closingDay: null });
+
+    expect(previewed.through).toEqual(spMidnight('2026-09-28'));
+  });
+});
+
+describe('previewTransactionImportUseCase long PDF', () => {
+  it('shows the page limit message instead of the unrecognized PDF one', async () => {
+    jest.mocked(isPdf).mockReturnValue(true);
+    jest
+      .mocked(extractPdfText)
+      .mockRejectedValue(new BadRequestError('O PDF tem 400 páginas e o limite é 100.'));
+
+    await expect(previewTransactionImportUseCase(USER_ID, 'JVBERi0x')).rejects.toThrow(
+      'O PDF tem 400 páginas'
+    );
   });
 });
 

@@ -203,3 +203,41 @@ describe('parseNubankBill', () => {
     });
   });
 });
+
+describe('parseNubankBill purchase date after the due date', () => {
+  const text = [
+    'Nubank',
+    'Data de vencimento: 7 JAN 2027',
+    'TRANSAÇÕES DE 8 DEZ A 7 JAN',
+    '25 JAN •••• 1234 Loja Antiga - Parcela 12/12 R$ 100,00',
+    '03 JAN •••• 1234 Padaria Central R$ 8,50',
+    '20 DEZ •••• 1234 Padaria Central R$ 8,50',
+  ].join('\n');
+  const bill = parseNubankBill(text)!;
+  const byTitle = (title: string) => bill.transactions.filter((row) => row.title === title);
+
+  it('dates the purchase in the year before the due date instead of the future', () => {
+    expect(byTitle('Loja Antiga - Parcela 12/12')[0]!.date).toEqual(spMidnight('2026-01-25'));
+  });
+
+  it('does not push the coverage past the due date', () => {
+    expect(bill.through).toEqual(spMidnight('2027-01-03'));
+  });
+
+  it('keeps dating purchases in the due month and in the previous month as before', () => {
+    expect(byTitle('Padaria Central').map((row) => row.date)).toEqual([
+      spMidnight('2027-01-03'),
+      spMidnight('2026-12-20'),
+    ]);
+  });
+
+  it('keeps the id the bill already had when it was imported with the wrong year', () => {
+    expect(byTitle('Loja Antiga - Parcela 12/12')[0]!.externalId).toBe(
+      'nubank-pdf:nubank:fatura:2027-01-25:10000:Loja Antiga - Parcela 12/12:1'
+    );
+    expect(byTitle('Padaria Central').map((row) => row.externalId)).toEqual([
+      'nubank-pdf:nubank:fatura:2027-01-03:850:Padaria Central:1',
+      'nubank-pdf:nubank:fatura:2026-12-20:850:Padaria Central:1',
+    ]);
+  });
+});

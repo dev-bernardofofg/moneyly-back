@@ -187,6 +187,74 @@ const salaryRow = (id: string, periodId: string, date: string): RebucketRow => (
   nextExecution: spMidnight('2027-01-20'),
 });
 
+describe('findPeriodRangeForDate', () => {
+  const stored = () => [
+    period('sep', '2026-09-05', '2026-10-05'),
+    period('dec', '2026-12-05', '2027-01-05', '2027-01-05'),
+  ];
+
+  it('returns the stored period that contains the date', async () => {
+    today('2026-12-16');
+    mockDb.periods = stored();
+
+    const found = await financialPeriodService.findPeriodRangeForDate(
+      USER,
+      spMidnight('2026-09-20')
+    );
+
+    expect([spDayString(found.startDate), spDayString(found.endDate)]).toEqual([
+      '2026-09-05',
+      '2026-10-05',
+    ]);
+  });
+
+  it('computes the missing period of a hole without writing it', async () => {
+    today('2026-12-16');
+    mockDb.periods = stored();
+
+    const found = await financialPeriodService.findPeriodRangeForDate(
+      USER,
+      spMidnight('2026-11-10')
+    );
+
+    expect([spDayString(found.startDate), spDayString(found.endDate)]).toEqual([
+      '2026-11-05',
+      '2026-12-05',
+    ]);
+    expect(ranges()).toHaveLength(2);
+  });
+
+  it('computes a date far in the past and one in the future without writing periods', async () => {
+    today('2026-12-16');
+    mockDb.periods = stored();
+
+    const past = await financialPeriodService.findPeriodRangeForDate(
+      USER,
+      spMidnight('2025-03-10')
+    );
+    const future = await financialPeriodService.findPeriodRangeForDate(
+      USER,
+      spMidnight('2027-03-10')
+    );
+
+    expect(spDayString(past.startDate)).toBe('2025-03-05');
+    expect(spDayString(future.startDate)).toBe('2027-03-05');
+    expect(ranges()).toHaveLength(2);
+    expect(financialPeriodRepository.insertPeriods).not.toHaveBeenCalled();
+  });
+
+  it('gives the same range findOrCreatePeriodRowForDate would create', async () => {
+    today('2026-12-16');
+    mockDb.periods = stored();
+    const date = spMidnight('2025-03-10');
+
+    const peeked = await financialPeriodService.findPeriodRangeForDate(USER, date);
+    const created = await financialPeriodService.findOrCreatePeriodRowForDate(USER, date);
+
+    expect([peeked.startDate, peeked.endDate]).toEqual([created.startDate, created.endDate]);
+  });
+});
+
 const placement = () => Object.fromEntries(mockDb.rows.map(({ id, periodId }) => [id, periodId]));
 
 const stateOf = (id: string) => {

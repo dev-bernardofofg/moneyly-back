@@ -36,6 +36,7 @@ import {
   isBillPayment,
   isCarriedBalance,
 } from '../helpers/import-category-suggester';
+import { billCoveredThrough } from '../helpers/bill-coverage';
 import { limitImportRows } from '../helpers/import-row-limits';
 import { parseInterBill } from '../helpers/inter-bill-parser';
 import { parseInterStatement } from '../helpers/inter-statement-parser';
@@ -92,6 +93,7 @@ export const previewTransactionImportUseCase = async (
       if (!pdfStatement) pdfStatement = parseInterStatement(pdfText);
       if (!pdfStatement) pdfStatement = parseNubankStatement(pdfText);
     } catch (error) {
+      if (error instanceof BadRequestError) throw error;
       logger.warn(`[transactions] PDF text extraction failed: ${(error as Error).message}`);
     }
     if (!pdfStatement) {
@@ -149,6 +151,13 @@ export const previewTransactionImportUseCase = async (
     };
   }
 
+  // A fatura fecha completa um dia antes do fechamento, e a última compra pode ser bem antes disso.
+  let coveredThrough = through;
+  if (bill) {
+    const billThrough = billCoveredThrough(account, bill.dueDate);
+    if (billThrough) coveredThrough = billThrough;
+  }
+
   // Sem linhas não há o que conciliar, e Math.min/max de lista vazia daria escopo de data inválido.
   if (statement.transactions.length === 0) {
     return {
@@ -157,7 +166,7 @@ export const previewTransactionImportUseCase = async (
       accountKey: statement.accountKey,
       requiredAccountType: required,
       from,
-      through,
+      through: coveredThrough,
       bill,
       discardedRows,
       items: [],
@@ -291,7 +300,7 @@ export const previewTransactionImportUseCase = async (
     accountKey: statement.accountKey,
     requiredAccountType: required,
     from,
-    through,
+    through: coveredThrough,
     bill,
     discardedRows,
     items: statement.transactions.map((transaction) => {

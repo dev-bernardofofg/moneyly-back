@@ -104,3 +104,62 @@ describe('parseInterBill', () => {
     expect(result.transactions[0]!.title).toBe('PADARIA CENTRAL');
   });
 });
+
+describe('parseInterBill entry cut by a page break', () => {
+  const build = (middle: string[]) =>
+    [
+      'Total da sua fatura',
+      'R$ 1.785,43',
+      'Data de Vencimento',
+      '07/10/2026',
+      '-- 1 of 3 --',
+      'CARTÃO 5555****1111',
+      'Data Movimentação Beneficiário Valor',
+      '01 de set. 2026 PADARIA CENTRAL \t- \tR$ 8,00',
+      '21 de set. 2026 PIX CRED PARCELADO (Parcela 01 de 03)',
+      'Principal (R$ 1.372,88) + Juros (R$ 404,55)',
+      ...middle,
+      'FULANO DE TAL \tR$ 1.777,43',
+      '04 de out. 2026 LOJA XYZ \t- \tR$ 5,00',
+      'Total CARTÃO 5555****1111 \tR$ 1.790,43',
+    ].join('\n');
+  const pageBreak = [
+    '-- 1 of 3 --',
+    'NOME DO TITULAR',
+    '5555****1111 07/10/2026 R$ 1.785,43',
+    'CARTÃO 5555****1111',
+    'Data Movimentação Beneficiário Valor',
+  ];
+
+  it('keeps the entry whose amount is on the next page', () => {
+    const rows = parseInterBill(build(pageBreak))!.transactions;
+
+    expect(rows.map(({ title, amount }) => [title, amount])).toEqual([
+      ['PADARIA CENTRAL', 800],
+      ['PIX CRED PARCELADO (Parcela 01 de 03) FULANO DE TAL', 177743],
+      ['LOJA XYZ', 500],
+    ]);
+  });
+
+  it('gives the cut entry the same id as when it is not cut', () => {
+    const whole = parseInterBill(build([]))!.transactions;
+    const cut = parseInterBill(build(pageBreak))!.transactions;
+
+    expect(cut.map((row) => row.externalId)).toEqual(whole.map((row) => row.externalId));
+  });
+
+  it('does not take the page header amount for the entry amount', () => {
+    const rows = parseInterBill(build(pageBreak))!.transactions;
+
+    expect(rows.some((row) => row.amount === 178543)).toBe(false);
+  });
+
+  it('still drops an entry cut by the end of a card table', () => {
+    const text = build(['Total CARTÃO 5555****1111 \tR$ 1.790,43', 'CARTÃO 5555****2222']);
+
+    expect(parseInterBill(text)!.transactions.map(({ title }) => title)).toEqual([
+      'PADARIA CENTRAL',
+      'LOJA XYZ',
+    ]);
+  });
+});

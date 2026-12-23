@@ -11,6 +11,7 @@ import {
   IMPORT_MAX_TITLE,
 } from '../transaction.constants';
 import type { LimitedImportRows, OfxTransaction } from '../transaction.types';
+import { sanitizeString } from '@core/middlewares/sanitize.util';
 import { removeNul } from './control-chars';
 
 // Só o que passa de 200 é encurtado: um id desses nunca foi gravado, a confirmação o recusava.
@@ -26,6 +27,7 @@ const isAcceptedRow = (row: OfxTransaction): boolean =>
   row.amount <= IMPORT_MAX_AMOUNT &&
   isWithinYearsOfToday(row.date, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS);
 
+// O texto sai limpo como a confirmação vai gravar, senão o id da prévia nunca acha o gravado.
 /**
  * Aplica à prévia os limites que a confirmação cobra. Uma linha fora deles sai sozinha e é
  * contada, em vez de derrubar o lote inteiro na confirmação.
@@ -33,9 +35,10 @@ const isAcceptedRow = (row: OfxTransaction): boolean =>
 export const limitImportRows = (rows: OfxTransaction[]): LimitedImportRows => {
   const accepted: OfxTransaction[] = [];
   for (const row of rows) {
-    const title = removeNul(row.title).trim().slice(0, IMPORT_MAX_TITLE).trim();
-    if (!title || !isAcceptedRow(row)) continue;
-    accepted.push({ ...row, title, externalId: fitExternalId(removeNul(row.externalId)) });
+    const title = sanitizeString(removeNul(row.title).trim().slice(0, IMPORT_MAX_TITLE));
+    const externalId = sanitizeString(fitExternalId(removeNul(row.externalId)));
+    if (!title || !externalId || !isAcceptedRow(row)) continue;
+    accepted.push({ ...row, title, externalId });
   }
   return { rows: accepted, discarded: rows.length - accepted.length };
 };

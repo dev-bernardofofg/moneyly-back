@@ -13,8 +13,7 @@ import {
   IMPORT_MAX_TITLE,
 } from '../transaction.constants';
 
-// base64url sem padding: o sanitizeData global remove "<", ">" e "on\w+=" de strings
-// do body, o que corromperia o OFX em texto puro ou um base64 com "=".
+// base64url: o sanitizeData global mexe em strings do body, o que corromperia o OFX em texto puro.
 export const previewImportSchema = z.object({
   file: z
     .string({ required_error: 'O arquivo OFX é obrigatório.' })
