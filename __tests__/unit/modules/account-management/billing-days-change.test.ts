@@ -4,6 +4,7 @@ import { updateAccountUseCase } from '@modules/account-management/use-cases/acco
 import { rebilledDueDate } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
+import { cardLockRepository } from '@modules/account/repositories/card-lock.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { validateActiveAccount } from '@modules/account/validations/account.validation';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
@@ -11,6 +12,7 @@ import { transactionRepository } from '@modules/transaction/repositories/transac
 
 jest.mock('@modules/account/repositories/account.repository');
 jest.mock('@modules/account/repositories/card-bill-payment.repository');
+jest.mock('@modules/account/repositories/card-lock.repository');
 jest.mock('@modules/account/repositories/card-open-bill.repository');
 jest.mock('@modules/account/validations/account.validation');
 jest.mock('@modules/financial-period');
@@ -59,6 +61,7 @@ beforeEach(() => {
   payments = [];
   mockedTransactions.findDatesByAccountId.mockResolvedValue([]);
   mockedOpenBills.findByUserId.mockResolvedValue([]);
+  jest.mocked(cardLockRepository.withLock).mockImplementation(async (_account, work) => work());
   mockedTimeline.withTimelineLock.mockImplementation((async (
     _user: string,
     work: (tx: never) => Promise<unknown>

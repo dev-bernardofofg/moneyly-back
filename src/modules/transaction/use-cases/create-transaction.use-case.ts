@@ -1,11 +1,12 @@
 import { parseTransactionDate } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
 import { billDueDateFor } from '@modules/account/helpers/billing-date';
-import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
+import { withResolvedAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { notifyTransactionCreated } from '@modules/notification';
 import { periodDateFor } from '../helpers/period-date';
 import { transactionRepository } from '../repositories/transaction.repository';
+import type { Account } from '@infra/db/schema.types';
 import type { ITransaction } from '../transaction.types';
 import { validateCategoryExistsForUser } from '../validations/transaction.validation';
 
@@ -20,11 +21,15 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
   }
 
   await validateCategoryExistsForUser(transaction.category, userId);
+  return withResolvedAccount(userId, transaction.accountId, (account) =>
+    createOnAccount(userId, transaction, account)
+  );
+};
 
+const createOnAccount = async (userId: string, transaction: ITransaction, account: Account) => {
   // Contrato: dia-semântica → instante canônico (meia-noite SP).
   const transactionDate = parseTransactionDate(transaction.date);
 
-  const account = await resolveAccount(userId, transaction.accountId);
   // Cartão: o período é o do fechamento da fatura, não o da compra.
   const periodId = await financialPeriodService.findOrCreatePeriodForDate(
     userId,
