@@ -95,7 +95,7 @@ describe('card refunds in budgets', () => {
   });
 
   it('getBudgetProgressByCategoryUseCase nets the card refund from the spent', async () => {
-    budgetRepo.findByCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
     txRepo.findByPeriodId.mockResolvedValue(rows as never);
 
     const r = await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
@@ -290,15 +290,24 @@ describe('getBudgetProgressUseCase with the card bill', () => {
 
 describe('getBudgetProgressByCategory', () => {
   it('no budget → safe 0%', async () => {
-    budgetRepo.findByCategoryId.mockResolvedValue(null);
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue(null);
 
     const r = await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
 
     expect(r).toEqual({ percentage: 0, status: 'safe' });
   });
 
+  it('reads only the budget of the requesting user', async () => {
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue(null);
+
+    await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
+
+    expect(budgetRepo.findByUserIdAndCategoryId).toHaveBeenCalledWith(USER, 'cat-1');
+    expect(budgetRepo.findByCategoryId).not.toHaveBeenCalled();
+  });
+
   it('with budget computes percentage/status', async () => {
-    budgetRepo.findByCategoryId.mockResolvedValue({
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue({
       monthlyLimit: 1000,
     } as never);
     txRepo.findByPeriodId.mockResolvedValue([expense('950')] as never);
@@ -310,7 +319,7 @@ describe('getBudgetProgressByCategory', () => {
   });
 
   it('counts the unposted part of the card bill in its category', async () => {
-    budgetRepo.findByCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
     txRepo.findByPeriodId.mockResolvedValue([expense('500')] as never);
     mockedUnposted.mockResolvedValue([unpostedRow(250), unpostedRow(900, 'other')]);
 
