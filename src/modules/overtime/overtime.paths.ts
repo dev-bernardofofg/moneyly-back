@@ -57,6 +57,7 @@ route({
   tag: 'Overtime',
   summary: 'Criar registro de hora extra',
   body: createOvertimeSchema,
+  errors: [409],
   ok: ok(wrapSuccess(OvertimeRecordSchema)),
 });
 route({
@@ -90,6 +91,7 @@ route({
   summary: 'Editar registro de hora extra',
   params: idParamSchema,
   body: updateOvertimeSchema,
+  errors: [409],
   ok: ok(wrapSuccess(OvertimeRecordSchema)),
 });
 route({
