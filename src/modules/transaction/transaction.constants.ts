@@ -13,6 +13,8 @@ export const IMPORT_MAX_AMOUNT = 999999999;
 export const IMPORT_MAX_TITLE = 100;
 export const IMPORT_MAX_EXTERNAL_ID = 200;
 export const IMPORT_HASH_LENGTH = 32;
+// Quantas vezes repetir a limpeza do sanitizeData até o texto parar de mudar.
+export const IMPORT_SANITIZE_MAX_PASSES = 5;
 // base64url de 3 MB de arquivo: o corpo JSON precisa caber nos 4,5 MB que a Vercel aceita antes do Express.
 export const IMPORT_MAX_FILE_BASE64_LENGTH = 4_000_000;
 // Fatura e extrato mensal cabem em poucas páginas; um PDF maior é lido inteiro pelo pdf.js só para ser recusado.

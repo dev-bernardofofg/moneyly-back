@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 
 // Função para sanitizar strings
-const sanitizeString = (str: string): string => {
+export const sanitizeString = (str: string): string => {
   return str
     .trim()
     .replace(/[<>]/g, '') // Remove caracteres que podem causar XSS
