@@ -5,6 +5,7 @@ import {
 } from '@modules/notification';
 import { syncCdiRates } from '@modules/market-rate';
 import { processRecurringTransactions } from '@modules/recurring-transaction';
+import { cleanupStaleData } from './cleanup-stale-data';
 
 // Sequencial: recorrências avançam o calendário antes dos lembretes que leem nextExecution.
 export const SCHEDULED_JOBS = [
@@ -13,4 +14,5 @@ export const SCHEDULED_JOBS = [
   { name: 'card bill reminders', run: processCardBillReminders },
   { name: 'check-in reminders', run: processCheckInReminders },
   { name: 'cdi rates', run: syncCdiRates },
+  { name: 'cleanup stale data', run: cleanupStaleData },
 ] as const;

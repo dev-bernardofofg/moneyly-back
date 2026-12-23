@@ -14,4 +14,5 @@ export interface INotificationRepository {
   ): Promise<PaginationResult<Notification>>;
   markRead(id: string, userId: string): Promise<Notification | null>;
   markAllRead(userId: string): Promise<number>;
+  deleteCreatedBefore(cutoff: Date): Promise<number>;
 }
