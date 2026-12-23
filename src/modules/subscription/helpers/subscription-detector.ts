@@ -1,3 +1,4 @@
+import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
 import {
   AMOUNT_TOLERANCE,
@@ -34,12 +35,12 @@ function monthlyFactor(cadence: SubscriptionCadence): number {
   return 1;
 }
 
+// Dia do calendário de São Paulo, sem estourar o mês: 31/03 + 1 mês é 30/04, não 01/05.
 export function addCadence(date: Date, cadence: SubscriptionCadence): Date {
-  const d = new Date(date);
-  if (cadence === 'weekly') d.setDate(d.getDate() + 7);
-  else if (cadence === 'monthly') d.setMonth(d.getMonth() + 1);
-  else d.setFullYear(d.getFullYear() + 1);
-  return d;
+  const { year, month, day } = spParts(date);
+  if (cadence === 'weekly') return spMidnightPlusDays(year, month, day, 7);
+  if (cadence === 'monthly') return spMidnightOf(year, month + 1, day);
+  return spMidnightOf(year + 1, month, day);
 }
 
 // Recorrência não cria transação: a linha importada igual a ela nunca ganha vínculo.
