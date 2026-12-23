@@ -3,8 +3,10 @@
  * Fornece logging estruturado com níveis de log e respeita NODE_ENV
  */
 
+import { DrizzleQueryError } from 'drizzle-orm';
 import { env } from '../config/env';
 import { LogMetadata } from './logger.types';
+import { redactQueryErrors, toSafeLoggedError } from './logger.util';
 
 // Níveis de log disponíveis
 export enum LogLevel {
@@ -49,7 +51,7 @@ class Logger {
     let formattedMessage = `${color}[${timestamp}] ${emoji} ${level}${colors.reset}: ${message}`;
 
     if (metadata && Object.keys(metadata).length > 0) {
-      formattedMessage += `\n${color}Metadata:${colors.reset} ${JSON.stringify(metadata, null, 2)}`;
+      formattedMessage += `\n${color}Metadata:${colors.reset} ${JSON.stringify(metadata, redactQueryErrors, 2)}`;
     }
 
     return formattedMessage;
@@ -84,10 +86,12 @@ class Logger {
     const errorMetadata: LogMetadata = { ...metadata };
 
     if (error instanceof Error) {
+      const safeError = toSafeLoggedError(error);
       errorMetadata.error = {
-        name: error.name,
-        message: error.message,
-        stack: this.isDevelopment ? error.stack : undefined,
+        ...safeError,
+        // O stack começa pela mensagem original, que no erro de query traz o SQL e os parâmetros
+        stack:
+          this.isDevelopment && !(error instanceof DrizzleQueryError) ? error.stack : undefined,
       };
     } else if (error) {
       errorMetadata.error = error;

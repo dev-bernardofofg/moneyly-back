@@ -39,6 +39,7 @@ route({
   path: '/recurring-transactions/{id}',
   tag: 'RecurringTransactions',
   summary: 'Atualizar recorrente',
+  errors: [409],
   body: recurringTransactionUpdateSchema,
   params: idParamSchema,
   ok: ok(wrapSuccess(RecurringTransactionSchema)),
