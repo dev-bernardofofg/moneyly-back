@@ -227,7 +227,7 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     mockedResolveAccount.mockResolvedValue({ id: 'checking', type: 'checking' } as never);
     jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
     mockedTransactions.findImportedExternalIds.mockResolvedValue([]);
-    mockedTransactions.findReconcileCandidates.mockResolvedValue(candidates);
+    mockedTransactions.findReconcileCandidates.mockResolvedValue(candidates as never);
     mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
     jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
     jest.mocked(transferRepository.findExternalIds).mockResolvedValue([]);
@@ -264,7 +264,7 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     };
     const previewYield = async (
       previous: { externalId: string; amount: number }[],
-      { amount = 210, candidates = [] as ReturnType<typeof stored>[] } = {}
+      { amount = 210, candidates = [] as object[] } = {}
     ) => {
       mockedTransactions.findImportedYields.mockResolvedValue(previous);
       const statement = {
@@ -279,7 +279,7 @@ describe('previewTransactionImportUseCase reconcile source', () => {
       mockedResolveAccount.mockResolvedValue({ id: 'checking', type: 'checking' } as never);
       jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
       mockedTransactions.findImportedExternalIds.mockResolvedValue([]);
-      mockedTransactions.findReconcileCandidates.mockResolvedValue(candidates);
+      mockedTransactions.findReconcileCandidates.mockResolvedValue(candidates as never);
       mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
       jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
       jest.mocked(transferRepository.findExternalIds).mockResolvedValue([]);
