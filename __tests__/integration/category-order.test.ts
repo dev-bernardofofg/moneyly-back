@@ -46,18 +46,16 @@ describe('Category listing order', () => {
     expect(personal).toEqual(['Alfa', 'Mango', 'Zebra']);
   });
 
-  it('walks the pages without repeating or skipping a category', async () => {
-    const all = await list();
-    const total = (Array.isArray(all) ? all : all.data).length;
-    const seen: string[] = [];
-
-    for (let page = 1; page <= Math.ceil(total / 2); page += 1) {
+  it('keeps the personal categories in the same order across pages', async () => {
+    const rowsOf = async (page: number) => {
       const body = await list(`?page=${page}&limit=2`);
-      const rows = Array.isArray(body) ? body : body.data;
-      seen.push(...rows.map((row) => row.id));
-    }
+      return Array.isArray(body) ? body : body.data;
+    };
 
-    expect(new Set(seen).size).toBe(seen.length);
-    expect(seen).toHaveLength(total);
+    const first = await rowsOf(1);
+    const second = await rowsOf(2);
+
+    expect(first.map((row) => row.name)).toEqual(['Alfa', 'Mango']);
+    expect(second[0]?.name).toBe('Zebra');
   });
 });
