@@ -20,6 +20,7 @@ route({
   path: '/recurring-transactions/from-subscription',
   tag: 'RecurringTransactions',
   summary: 'Converter assinatura detectada em recorrente (F10)',
+  errors: [409],
   body: fromSubscriptionSchema,
   ok: created(wrapSuccess(RecurringTransactionSchema)),
 });

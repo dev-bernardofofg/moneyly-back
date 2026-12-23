@@ -1,12 +1,4 @@
-import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
-import type {
-  CategoryComparison,
-  CategoryExpenseAccumulator,
-  ComparativeBasis,
-  CompareSignal,
-  ComparativeInsights,
-  ComparativePeriod,
-} from '../overview.types';
+import type { CompareSignal, InsightCategory } from '../overview.types';
 
 const STABLE_THRESHOLD = 10; // |deltaPct| < 10% = stable
 const MIN_AVG_FOR_HIGHLIGHT = 100; // centavos
@@ -27,10 +19,6 @@ function absoluteDelta(deltaPct: number | null): number {
   return Math.abs(deltaPct);
 }
 
-function inPeriod(d: Date, p: ComparativePeriod): boolean {
-  return d.getTime() >= p.startDate.getTime() && d.getTime() < p.endDate.getTime();
-}
-
 function messageFor(name: string, current: number, deltaPct: number | null): string {
   if (deltaPct === null) {
     return current > 0 ? `Novo gasto em ${name}` : `Sem gasto em ${name}`;
@@ -42,111 +30,16 @@ function messageFor(name: string, current: number, deltaPct: number | null): str
   return `${name} ${Math.abs(deltaPct)}% ${dir} sua média`;
 }
 
-/**
- * Núcleo puro: compara período atual (periods[0]) vs média dos demais.
- * Testável sem DB. `periods` ordenado do mais recente (atual) ao mais antigo.
- */
-export function buildComparison(
-  transactions: TransactionWithCategory[],
-  periods: ComparativePeriod[]
-): ComparativeInsights {
-  const current = periods[0];
-  const previous = periods.slice(1);
-
-  const basis: ComparativeBasis = {
-    periodsCompared: previous.length,
-    currentPeriod: { startDate: '', endDate: '', label: '' },
-  };
-  if (current) {
-    basis.currentPeriod = {
-      startDate: current.startDate.toISOString(),
-      endDate: current.endDate.toISOString(),
-      label: current.label,
-    };
-  }
-
-  if (!current) {
-    return {
-      basis,
-      totals: {
-        currentExpense: 0,
-        averageExpense: 0,
-        deltaPct: null,
-        signal: 'stable',
-      },
-      byCategory: [],
-      highlights: [],
-    };
-  }
-
-  const expenses = transactions.filter((t) => t.type === 'expense');
-
-  // categoria → { current, somaPrev }
-  const map = new Map<string, CategoryExpenseAccumulator>();
-  let totalCurrent = 0;
-  let totalPrevSum = 0;
-
-  for (const tx of expenses) {
-    const d = new Date(tx.date);
-    const amount = Number(tx.amount);
-    const cat = tx.category;
-    let entry = map.get(cat.id);
-    if (!entry) entry = { name: cat.name, current: 0, prevSum: 0 };
-
-    if (inPeriod(d, current)) {
-      entry.current += amount;
-      totalCurrent += amount;
-    } else if (previous.some((p) => inPeriod(d, p))) {
-      entry.prevSum += amount;
-      totalPrevSum += amount;
-    }
-    map.set(cat.id, entry);
-  }
-
-  const divisor = previous.length || 1;
-
-  const byCategory: CategoryComparison[] = [];
-  for (const [categoryId, v] of map.entries()) {
-    const averageExpense = Math.round(v.prevSum / divisor);
-    const currentExpense = Math.round(v.current);
-    if (currentExpense === 0 && averageExpense === 0) continue;
-    const deltaPct = deltaOf(currentExpense, averageExpense);
-    byCategory.push({
-      categoryId,
-      categoryName: v.name,
-      currentExpense,
-      averageExpense,
-      deltaPct,
-      signal: signalOf(deltaPct),
-      message: messageFor(v.name, currentExpense, deltaPct),
-    });
-  }
-
-  byCategory.sort((a, b) => absoluteDelta(b.deltaPct) - absoluteDelta(a.deltaPct));
-
-  const averageExpense = Math.round(totalPrevSum / divisor);
-  const currentExpense = Math.round(totalCurrent);
-  const totalsDelta = deltaOf(currentExpense, averageExpense);
-
-  const highlights = byCategory
+export function topHighlightOf(categories: InsightCategory[]): string | null {
+  const [top] = categories
     .filter(
       (c) =>
         c.deltaPct !== null &&
         Math.abs(c.deltaPct) >= STABLE_THRESHOLD &&
-        c.averageExpense >= MIN_AVG_FOR_HIGHLIGHT
+        c.averageAmount !== null &&
+        c.averageAmount >= MIN_AVG_FOR_HIGHLIGHT
     )
-    .slice(0, 3)
-    .map((c) => c.message);
-
-  return {
-    basis,
-    totals: {
-      currentExpense,
-      averageExpense,
-      deltaPct: totalsDelta,
-      signal: signalOf(totalsDelta),
-    },
-    byCategory,
-    highlights,
-  };
+    .sort((a, b) => absoluteDelta(b.deltaPct) - absoluteDelta(a.deltaPct));
+  if (!top) return null;
+  return messageFor(top.name, top.amount, top.deltaPct);
 }

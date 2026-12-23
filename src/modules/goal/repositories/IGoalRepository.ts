@@ -15,6 +15,7 @@ export interface IGoalRepository {
   update(id: string, data: Partial<NewGoal>): Promise<Goal | null>;
   delete(id: string): Promise<boolean>;
   addAmount(id: string, amount: number): Promise<Goal | null>;
+  syncMilestones(goalId: string, recalculateAmounts: boolean): Promise<void>;
   createMilestone(data: NewGoalMilestone): Promise<GoalMilestone>;
   findMilestonesByGoalId(goalId: string): Promise<GoalMilestone[]>;
   updateMilestone(id: string, data: Partial<NewGoalMilestone>): Promise<GoalMilestone | null>;

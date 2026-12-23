@@ -58,12 +58,14 @@ route({
   tag: 'User',
   summary:
     'Primeiro acesso: definir o início do período atual e a data prevista (exclusiva); 409 depois dele',
+  errors: [409],
   body: startFinancialPeriodSchema,
   ok: ok(wrapSuccess(FinancialPeriodStateSchema)),
 });
 route({
   method: 'post',
   path: '/user/financial-periods/close',
+  errors: [409],
   tag: 'User',
   summary:
     'Fechar o período aberto no último dia e abrir o seguinte com a data prevista (exclusiva)',
@@ -73,6 +75,7 @@ route({
 route({
   method: 'patch',
   path: '/user/financial-periods/open',
+  errors: [409],
   tag: 'User',
   summary: 'Ajustar a data prevista (exclusiva) do período aberto',
   body: adjustExpectedEndSchema,
@@ -81,6 +84,7 @@ route({
 route({
   method: 'post',
   path: '/user/financial-periods/reopen',
+  errors: [409],
   tag: 'User',
   summary: 'Desfazer o último fechamento',
   ok: ok(wrapSuccess(FinancialPeriodStateSchema)),

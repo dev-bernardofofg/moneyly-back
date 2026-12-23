@@ -17,6 +17,7 @@ route({
   path: '/auth/sign-up',
   tag: 'Auth',
   summary: 'Cadastro de usuário',
+  errors: [403, 409],
   auth: false,
   body: createUserSchema,
   ok: created(wrapSuccess(AuthSessionSchema)),
@@ -26,6 +27,7 @@ route({
   path: '/auth/sign-in',
   tag: 'Auth',
   summary: 'Login',
+  errors: [401],
   auth: false,
   body: loginSchema,
   ok: ok(wrapSuccess(AuthSessionSchema)),
@@ -35,6 +37,7 @@ route({
   path: '/auth/google',
   tag: 'Auth',
   summary: 'Login com Google',
+  errors: [401, 403],
   auth: false,
   body: googleAuthSchema,
   ok: ok(wrapSuccess(AuthSessionSchema)),
@@ -44,6 +47,7 @@ route({
   path: '/auth/refresh',
   tag: 'Auth',
   summary: 'Renovar access token',
+  errors: [401],
   auth: false,
   body: refreshTokenSchema,
   ok: ok(wrapSuccess(AuthRefreshSchema)),
@@ -55,4 +59,11 @@ route({
   summary: 'Logout (revoga refresh token)',
   body: refreshTokenSchema,
   ok: ok(wrapSuccess(z.object({ success: z.boolean() }))),
+});
+route({
+  method: 'post',
+  path: '/auth/logout-all',
+  tag: 'Auth',
+  summary: 'Encerrar todas as sessões (revoga todos os refresh tokens do usuário)',
+  ok: ok(wrapSuccess(z.object({ revoked: z.number() }))),
 });

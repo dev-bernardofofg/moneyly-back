@@ -1,20 +1,22 @@
 /**
- * Testes unitários para getDashboardPreviewsService (F5).
- * findAllByUserId mockado; heurísticas F3/F4 reais.
+ * Testes unitários de getDashboardPreviewsUseCase (F5).
+ * Transações e insights mockados; a comparação vem dos insights por periodId.
  */
-import { spMidnight } from '@core/helpers/dates';
-import { financialPeriodService } from '@modules/financial-period/financial-period.service';
 import { getDashboardPreviewsUseCase } from '@modules/overview/use-cases/get-dashboard-previews.use-case';
+import { getFinancialInsightsUseCase } from '@modules/overview/use-cases/get-financial-insights.use-case';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 
 jest.mock('@modules/recurring-transaction/repositories/recurring-transaction.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
-jest.mock('@modules/financial-period/financial-period.service');
+jest.mock('@modules/overview/use-cases/get-financial-insights.use-case');
 
 const txRepo = transactionRepository as jest.Mocked<typeof transactionRepository>;
 const recurringRepo = recurringTransactionRepository as jest.Mocked<
   typeof recurringTransactionRepository
+>;
+const insightsMock = getFinancialInsightsUseCase as jest.MockedFunction<
+  typeof getFinancialInsightsUseCase
 >;
 
 const USER = 'user-123';
@@ -33,17 +35,16 @@ const expense = (amount: string, date: Date, title = 'Spotify') => ({
   category: { id: 'c1', name: 'Streaming' },
 });
 
+const insights = (spending: object, categories: object[] = []) =>
+  ({ spending, categories }) as unknown as Awaited<ReturnType<typeof getFinancialInsightsUseCase>>;
+
 beforeEach(() => {
   jest.clearAllMocks();
   recurringRepo.findByUserId.mockResolvedValue([]);
-  jest.mocked(financialPeriodService.getRecentPeriods).mockResolvedValue([
-    { startDate: spMidnight('2026-03-01'), endDate: spMidnight('2026-04-01') },
-    { startDate: spMidnight('2026-02-01'), endDate: spMidnight('2026-03-01') },
-    { startDate: spMidnight('2026-01-01'), endDate: spMidnight('2026-02-01') },
-  ]);
+  insightsMock.mockResolvedValue(insights({ signal: 'stable', deltaPct: null }));
 });
 
-describe('getDashboardPreviewsService', () => {
+describe('getDashboardPreviewsUseCase', () => {
   it('no transactions → nulls and stable signal', async () => {
     txRepo.findAllByUserId.mockResolvedValue([] as never);
 
@@ -71,6 +72,30 @@ describe('getDashboardPreviewsService', () => {
     expect(r.subscriptions.count).toBeGreaterThanOrEqual(1);
     expect(r.subscriptions.topTitle).toBe('Spotify');
     expect(typeof r.subscriptions.topMonthlyCost).toBe('number');
-    expect(['up', 'down', 'stable']).toContain(r.comparison.signal);
+  });
+
+  it('comparison mirrors the period insights, refunds and unposted bill included', async () => {
+    txRepo.findAllByUserId.mockResolvedValue([] as never);
+    insightsMock.mockResolvedValue(
+      insights({ signal: 'down', deltaPct: -35.5 }, [
+        {
+          categoryId: 'c1',
+          name: 'Compras',
+          amount: 30000,
+          averageAmount: 90000,
+          deltaPct: -66.7,
+          signal: 'down',
+        },
+      ])
+    );
+
+    const r = await getDashboardPreviewsUseCase(USER);
+
+    expect(insightsMock).toHaveBeenCalledWith(USER);
+    expect(r.comparison).toEqual({
+      signal: 'down',
+      deltaPct: -35.5,
+      topHighlight: 'Compras 66.7% abaixo da sua média',
+    });
   });
 });

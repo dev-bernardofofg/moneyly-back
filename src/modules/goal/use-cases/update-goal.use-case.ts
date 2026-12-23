@@ -8,6 +8,10 @@ export const updateGoalUseCase = async (userId: string, goalId: string, data: Up
   const goal = await goalRepository.findByIdAndUserId(goalId, userId);
   validateGoal(goal, userId);
 
+  const targetChanged = data.targetAmount !== undefined && data.targetAmount !== goal!.targetAmount;
+  const currentChanged =
+    data.currentAmount !== undefined && data.currentAmount !== goal!.currentAmount;
+
   const updateData: GoalUpdateData = {};
   if (data.title !== undefined) updateData.title = data.title;
   if (data.description !== undefined) updateData.description = data.description;
@@ -23,6 +27,8 @@ export const updateGoalUseCase = async (userId: string, goalId: string, data: Up
   const updatedGoal = await goalRepository.update(goalId, updateData);
 
   validateUpdateGoal(updatedGoal!);
+
+  if (targetChanged || currentChanged) await goalRepository.syncMilestones(goalId, targetChanged);
 
   return goalRepository.getGoalWithMilestones(goalId);
 };

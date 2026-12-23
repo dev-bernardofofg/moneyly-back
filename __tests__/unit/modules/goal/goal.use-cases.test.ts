@@ -322,6 +322,43 @@ describe('GoalService', () => {
       );
     });
 
+    describe('milestone sync', () => {
+      beforeEach(() => {
+        (goalRepository.findByIdAndUserId as jest.Mock).mockResolvedValue({
+          ...mockGoal,
+          currentAmount: 1000,
+        });
+        (validateGoal as jest.Mock).mockReturnValue(undefined);
+        (goalRepository.update as jest.Mock).mockResolvedValue(mockGoal);
+        (validateUpdateGoal as jest.Mock).mockReturnValue(undefined);
+        (goalRepository.getGoalWithMilestones as jest.Mock).mockResolvedValue(
+          mockUpdatedGoalWithMilestones
+        );
+      });
+
+      it('recalculates milestones when targetAmount changes', async () => {
+        await updateGoalUseCase(mockUserId, mockGoalId, { targetAmount: 10000 });
+
+        expect(goalRepository.syncMilestones).toHaveBeenCalledWith(mockGoalId, true);
+      });
+
+      it('only checks milestones when currentAmount changes', async () => {
+        await updateGoalUseCase(mockUserId, mockGoalId, { currentAmount: 3000 });
+
+        expect(goalRepository.syncMilestones).toHaveBeenCalledWith(mockGoalId, false);
+      });
+
+      it('leaves milestones alone when neither amount changes', async () => {
+        await updateGoalUseCase(mockUserId, mockGoalId, {
+          title: 'Novo título',
+          targetAmount: 5000,
+          currentAmount: 1000,
+        });
+
+        expect(goalRepository.syncMilestones).not.toHaveBeenCalled();
+      });
+    });
+
     it('validates that the goal belongs to the user', async () => {
       (goalRepository.findByIdAndUserId as jest.Mock).mockResolvedValue(mockGoal);
       (validateGoal as jest.Mock).mockImplementation(() => {
