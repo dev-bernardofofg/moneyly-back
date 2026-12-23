@@ -1,6 +1,6 @@
 import { spMidnight, spMidnightOf } from '@core/helpers/dates';
 import type { BillStatement, OfxTransaction, PendingBillLine } from '../transaction.types';
-import { INTER_PDF_PREFIX } from '../transaction.constants';
+import { INTER_BILL_MAX_ENTRY_LINES, INTER_PDF_PREFIX } from '../transaction.constants';
 import { nextOccurrenceOrder } from './occurrence-order';
 
 const MONTHS: Record<string, number> = {
@@ -88,6 +88,10 @@ export function parseInterBill(text: string): BillStatement | null {
       continue;
     } else if (pending && line) {
       pending.parts.push(line);
+      if (pending.parts.length > INTER_BILL_MAX_ENTRY_LINES) {
+        pending = null;
+        continue;
+      }
     } else {
       continue;
     }

@@ -155,4 +155,15 @@ describe('parseInterStatement', () => {
     const payment = statement.transactions.at(-1)!;
     expect(isBillPayment(payment.title, payment.type, 'checking')).toBe(true);
   });
+
+  it('ignores an oversized line without blocking the event loop', () => {
+    const hostile = ':"'.repeat(100000);
+    const text = build([hostile]);
+
+    const startedAt = Date.now();
+    const result = parseInterStatement(text)!;
+
+    expect(result.transactions).toHaveLength(6);
+    expect(Date.now() - startedAt).toBeLessThan(500);
+  });
 });

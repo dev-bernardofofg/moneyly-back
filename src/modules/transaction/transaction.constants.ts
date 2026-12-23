@@ -17,6 +17,9 @@ export const IMPORT_HASH_LENGTH = 32;
 // Começo do externalId das linhas lidas de PDF. Extrato usa o mesmo: filtrar também pela conta.
 export const NUBANK_PDF_PREFIX = 'nubank-pdf:';
 export const INTER_PDF_PREFIX = 'inter-pdf:';
+// Um lançamento real ocupa até 3 linhas; mais que isso é texto sem valor e não pode crescer sem limite.
+export const INTER_BILL_MAX_ENTRY_LINES = 8;
+export const INTER_STATEMENT_MAX_LINE_LENGTH = 500;
 export const BILL_LINE_PREFIXES = [NUBANK_PDF_PREFIX, INTER_PDF_PREFIX];
 // Linhas de PDF sem o prefixo: rendimento do extrato e ajuste da fatura Nubank.
 export const NUBANK_YIELD_ID = /^nubank:conta:\d+-\d+:rendimento:/;

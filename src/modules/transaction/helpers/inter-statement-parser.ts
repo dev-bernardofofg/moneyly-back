@@ -1,6 +1,6 @@
 import { spMidnight } from '@core/helpers/dates';
 import type { OfxStatement, OfxTransaction } from '../transaction.types';
-import { INTER_PDF_PREFIX } from '../transaction.constants';
+import { INTER_PDF_PREFIX, INTER_STATEMENT_MAX_LINE_LENGTH } from '../transaction.constants';
 import { nextOccurrenceOrder } from './occurrence-order';
 import { earliestDate } from './ofx-parser';
 
@@ -56,6 +56,7 @@ export function parseInterStatement(text: string): OfxStatement | null {
   let date: Date | null = null;
 
   for (const line of lines) {
+    if (line.length > INTER_STATEMENT_MAX_LINE_LENGTH) continue;
     const day = line.match(DAY_HEADER);
     if (day) {
       const month = monthIndex(day[2]!);
