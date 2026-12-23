@@ -2,6 +2,8 @@ import {
   adjustExpectedEndSchema,
   closeFinancialPeriodSchema,
   startFinancialPeriodSchema,
+  updateFinancialPeriodSchema,
+  updateIncomeAndPeriodSchema,
 } from '@modules/user/schemas/user.schema';
 
 describe('closeFinancialPeriodSchema', () => {
@@ -58,5 +60,33 @@ describe('startFinancialPeriodSchema', () => {
     expect(parsed.error!.issues.map(({ message }) => message)).toEqual([
       'O início do período deve ser uma data no formato AAAA-MM-DD.',
     ]);
+  });
+});
+
+describe.each([
+  ['updateFinancialPeriodSchema', updateFinancialPeriodSchema],
+  ['updateIncomeAndPeriodSchema', updateIncomeAndPeriodSchema],
+])('%s', (_name, schema) => {
+  it.each([
+    [5, 5],
+    [1, 31],
+    [15, 14],
+    [10, 20],
+  ])('accepts the days %i to %i', (financialDayStart, financialDayEnd) => {
+    expect(schema.safeParse({ financialDayStart, financialDayEnd }).success).toBe(true);
+  });
+
+  it.each([
+    [5.5, 10],
+    [5, 10.5],
+  ])('rejects the non integer days %f and %f', (financialDayStart, financialDayEnd) => {
+    expect(schema.safeParse({ financialDayStart, financialDayEnd }).success).toBe(false);
+  });
+
+  it.each([
+    [0, 10],
+    [5, 32],
+  ])('rejects the days %i and %i out of range', (financialDayStart, financialDayEnd) => {
+    expect(schema.safeParse({ financialDayStart, financialDayEnd }).success).toBe(false);
   });
 });
