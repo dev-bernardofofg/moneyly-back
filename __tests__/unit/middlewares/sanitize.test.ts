@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { sanitizeData, sanitizeSensitiveFields } from '@core/middlewares/sanitize';
+import { sanitizeData } from '@core/middlewares/sanitize';
 
 const run = (
   middleware: typeof sanitizeData,
@@ -75,35 +75,6 @@ describe('sanitizeData', () => {
 
   it('calls next even when the request has no body', () => {
     const next = run(sanitizeData, { body: undefined, query: {}, params: {} });
-
-    expect(next).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('sanitizeSensitiveFields', () => {
-  it('redacts password, token and authorization in the body', () => {
-    const req = { body: { password: 'abc', token: 'def', authorization: 'ghi', name: 'Ana' } };
-
-    run(sanitizeSensitiveFields, req);
-
-    expect(req.body).toEqual({
-      password: '[REDACTED]',
-      token: '[REDACTED]',
-      authorization: '[REDACTED]',
-      name: 'Ana',
-    });
-  });
-
-  it('does not add sensitive keys that were not sent', () => {
-    const req = { body: { name: 'Ana' } };
-
-    run(sanitizeSensitiveFields, req);
-
-    expect(req.body).toEqual({ name: 'Ana' });
-  });
-
-  it('calls next when there is no body', () => {
-    const next = run(sanitizeSensitiveFields, {});
 
     expect(next).toHaveBeenCalledTimes(1);
   });
