@@ -1,3 +1,4 @@
+import { MAX_AMOUNT_CENTS } from '@core/helpers/amount.constants';
 import { z } from 'zod';
 
 export const createCategoryBudgetSchema = z.object({
@@ -13,7 +14,7 @@ export const createCategoryBudgetSchema = z.object({
         .number()
         .int('O valor deve ser em centavos (inteiro).')
         .positive('Limite mensal deve ser positivo')
-        .max(999999999)
+        .max(MAX_AMOUNT_CENTS)
     ),
 });
 
@@ -29,7 +30,7 @@ export const updateCategoryBudgetSchema = z.object({
         .number()
         .int('O valor deve ser em centavos (inteiro).')
         .positive('Limite mensal deve ser positivo')
-        .max(999999999)
+        .max(MAX_AMOUNT_CENTS)
     ),
 });
 

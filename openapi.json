@@ -12306,7 +12306,8 @@
                       {
                         "type": "number"
                       }
-                    ]
+                    ],
+                    "description": "Valor em centavos: inteiro positivo até 999999999. Texto numérico também é aceito."
                   },
                   "category": {
                     "type": "string",
@@ -12794,7 +12795,8 @@
                       {
                         "type": "number"
                       }
-                    ]
+                    ],
+                    "description": "Valor em centavos: inteiro positivo até 999999999. Texto numérico também é aceito."
                   },
                   "category": {
                     "type": "string",
