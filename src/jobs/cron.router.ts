@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import { env } from '@core/config/env';
 import { ResponseHandler } from '@core/helpers/response-handler';
+import { logger } from '@core/lib/logger';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import { runScheduledJobs } from './scheduled-jobs';
 
@@ -18,7 +19,11 @@ const CronRouter: Router = Router();
 CronRouter.get(
   '/daily',
   asyncHandler(async (req, res) => {
-    if (!isAuthorized(req.headers.authorization)) return ResponseHandler.unauthorized(res);
+    if (!isAuthorized(req.headers.authorization)) {
+      // Sem o segredo o cron responde 401 todo dia e nada roda; o log é o único sinal.
+      if (!env.CRON_SECRET) logger.error('CRON_SECRET não configurado: o cron diário não executa');
+      return ResponseHandler.unauthorized(res);
+    }
 
     const { failed } = await runScheduledJobs();
     if (failed.length > 0) {
