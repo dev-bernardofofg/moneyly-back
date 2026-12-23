@@ -5,3 +5,5 @@ export const BUSINESS_DATE_MAX_FUTURE_YEARS = 5;
 export const BUSINESS_DATE_WINDOW_MESSAGE = `A data deve estar entre ${BUSINESS_DATE_MAX_PAST_YEARS} anos atrás e ${BUSINESS_DATE_MAX_FUTURE_YEARS} anos à frente.`;
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const SAO_PAULO_TIMEZONE = 'America/Sao_Paulo';

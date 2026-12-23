@@ -1,7 +1,6 @@
 import { SpParts } from './dates.types';
 import { formatInTimeZone, fromZonedTime, toZonedTime } from 'date-fns-tz';
-
-const SAO_PAULO_TIMEZONE = 'America/Sao_Paulo';
+import { DAY_MS, SAO_PAULO_TIMEZONE } from './dates.constants';
 
 /**
  * CONTRATO DE DATAS (ver specs/02-conventions.md §Datas):
@@ -35,7 +34,7 @@ export function spMidnight(input: Date | string): Date {
 /** Instante do fim do dia SP (23:59:59.999) — para limites superiores inclusivos. */
 export function spEndOfDay(input: Date | string): Date {
   const start = spMidnight(input);
-  return new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+  return new Date(start.getTime() + DAY_MS - 1);
 }
 
 /** Campos do calendário SP do instante (month 0-11, weekday 0=domingo). */
