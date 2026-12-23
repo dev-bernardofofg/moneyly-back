@@ -131,6 +131,9 @@ JWT_SECRET=your-secret-key
 # Google OAuth (opcional)
 GOOGLE_CLIENT_ID=your-google-client-id
 
+# Criação de conta, por e-mail ou Google. Fechada por padrão; só 'true' abre.
+SIGN_UP_ENABLED=false
+
 # Vercel Cron — protege GET /internal/cron/daily (gerar com: openssl rand -hex 32)
 CRON_SECRET=
 
@@ -163,7 +166,7 @@ Detalhes e convenções em `__tests__/README.md`.
 
 ### Autenticação
 
-- `POST /auth/sign-up` - Cadastro
+- `POST /auth/sign-up` - Cadastro (responde 403 enquanto `SIGN_UP_ENABLED` não for `true`)
 - `POST /auth/sign-in` - Login
 - `POST /auth/google` - Login com Google
 

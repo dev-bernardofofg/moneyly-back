@@ -1,9 +1,10 @@
 import { createDefaultPreferencesForUser } from '@infra/db/seed';
 import { logger } from '@core/lib/logger';
 import { userRepository } from '@modules/user';
-import { UnauthorizedError } from '@core/errors';
+import { ForbiddenError, UnauthorizedError } from '@core/errors';
 import { refreshTokenRepository } from '../repositories/refresh-token.repository';
 import { verifyGoogleToken } from '../validations/google.validation';
+import { ensureSignUpEnabled } from '../validations/sign-up.validation';
 
 export const authenticateWithGoogle = async (idToken: string) => {
   try {
@@ -23,6 +24,7 @@ export const authenticateWithGoogle = async (idToken: string) => {
           avatar: googleUser.picture,
         });
       } else {
+        ensureSignUpEnabled();
         user = await userRepository.create({
           name: googleUser.name,
           email: googleUser.email,
@@ -39,7 +41,8 @@ export const authenticateWithGoogle = async (idToken: string) => {
     }
 
     return user;
-  } catch {
+  } catch (error) {
+    if (error instanceof ForbiddenError) throw error;
     throw new UnauthorizedError('Falha na autenticação com Google');
   }
 };

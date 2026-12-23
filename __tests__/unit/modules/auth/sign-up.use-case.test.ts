@@ -7,6 +7,7 @@ import { refreshTokenRepository } from '@modules/auth/repositories/refresh-token
 import { userRepository } from '@modules/user/repositories/user.repository';
 import { signUpUseCase } from '@modules/auth/use-cases/sign-up.use-case';
 import { HttpError } from '@core/errors/http-error';
+import { env } from '@core/config/env';
 
 // Mock dos repositories e módulos
 jest.mock('@modules/user/repositories/user.repository');
@@ -33,6 +34,10 @@ jest.mock('@infra/db/seed', () => ({
 describe('UserService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    env.SIGN_UP_ENABLED = true;
   });
 
   describe('createUserService', () => {
@@ -96,6 +101,15 @@ describe('UserService', () => {
         status: 409,
         message: 'Email já cadastrado',
       });
+    });
+
+    it('rejects with 403 and creates nothing when sign-up is disabled', async () => {
+      env.SIGN_UP_ENABLED = false;
+
+      await expect(
+        signUpUseCase({ name: 'John Doe', email: 'john@example.com', password: 'password123' })
+      ).rejects.toMatchObject({ status: 403, message: 'Cadastro fechado no momento.' });
+      expect(userRepository.create).not.toHaveBeenCalled();
     });
   });
 });
