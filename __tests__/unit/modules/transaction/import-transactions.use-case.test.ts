@@ -420,7 +420,7 @@ describe('confirmTransactionImportUseCase atomic write', () => {
   it('refuses two rows that claim the same other side', async () => {
     const again = { ...transfer, externalId: 'transfer-2' };
 
-    await expect(run([transfer, again])).rejects.toThrow('mais de uma linha');
+    await expect(run([transfer, again])).rejects.toThrow('Mais de uma linha');
 
     expect(mockedTransactions.createManyImported).not.toHaveBeenCalled();
   });
@@ -460,9 +460,10 @@ describe('confirmTransactionImportUseCase atomic write', () => {
       return result;
     });
     mockedPeriods.settleRows.mockImplementation(async () => void order.push('settle'));
-    jest
-      .mocked(registerImportedBillPayments)
-      .mockImplementation(async () => void order.push('payments'));
+    jest.mocked(registerImportedBillPayments).mockImplementation(async () => {
+      order.push('payments');
+      return 0;
+    });
 
     await run([fresh]);
 

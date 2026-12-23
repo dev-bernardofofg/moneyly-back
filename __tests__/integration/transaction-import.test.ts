@@ -2,6 +2,7 @@
  * Integration tests for OFX statement import (preview + confirm)
  */
 
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { spDayString, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
@@ -150,6 +151,61 @@ describe('Transaction import', () => {
       transfers: 0,
       linked: 0,
     });
+  });
+
+  it('writes nothing when a linked transaction does not belong to the account', async () => {
+    const content = ofx([
+      { fitId: 'atomic-1', date: '20260906', amount: '-8.00', memo: 'Cafeteria Atomica' },
+    ]);
+    const [item] = await preview(content);
+
+    const res = await request(app)
+      .post('/transactions/import')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        accountId,
+        ...STATEMENT,
+        items: [
+          { ...item, categoryId },
+          {
+            externalId: 'atomic-link',
+            type: 'expense',
+            amount: 1000,
+            title: 'Outra linha',
+            date: item!.date,
+            duplicateOf: randomUUID(),
+          },
+        ],
+      });
+
+    expect(res.status).toBe(400);
+    expect((await preview(content)).map((row) => row.status)).toEqual(['new']);
+  });
+
+  it('previews and confirms a long statement in one request', async () => {
+    const rows = Array.from({ length: 600 }, (_, index) => ({
+      fitId: `long-${index}`,
+      date: '20260910',
+      amount: '-1.00',
+      memo: `Lancamento longo ${index}`,
+    }));
+
+    const items = await preview(ofx(rows));
+    const res = await confirm(items).expect(201);
+
+    expect(items).toHaveLength(600);
+    expect(res.body.data.created).toBe(600);
+  });
+
+  it('drops an unreadable row instead of failing the whole preview', async () => {
+    const items = await preview(
+      ofx([
+        { fitId: 'bad-1', date: '20260911', amount: '1e30', memo: 'Valor impossivel' },
+        { fitId: 'good-1', date: '20260911', amount: '-3.00', memo: 'Valor normal' },
+      ])
+    );
+
+    expect(items.map((item) => item.title)).toEqual(['Valor normal']);
   });
 
   it('flags a manual transaction with same type, amount and day as possible duplicate', async () => {
