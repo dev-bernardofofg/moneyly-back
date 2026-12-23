@@ -1,5 +1,5 @@
 import { centsInput } from '@core/schemas/cents.schema';
-import { isWithinYearsOfToday } from '@core/helpers/dates';
+import { DATE_ONLY_RE, isWithinYearsOfToday, spMidnight } from '@core/helpers/dates';
 import {
   BUSINESS_DATE_MAX_FUTURE_YEARS,
   BUSINESS_DATE_MAX_PAST_YEARS,
@@ -10,6 +10,9 @@ import { MAX_TOTAL_INSTALLMENTS } from '../recurring-transaction.constants';
 
 const isWithinDateWindow = (value: string) =>
   isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS);
+
+const isDayOrIsoDateTime = (value: string) =>
+  DATE_ONLY_RE.test(value) || z.string().datetime().safeParse(value).success;
 
 const amountField = centsInput.pipe(
   z
@@ -58,12 +61,19 @@ const recurringTransactionBaseSchema = z.object({
       `O número de parcelas pode ser no máximo ${MAX_TOTAL_INSTALLMENTS}.`
     )
     .optional(),
+  // Dia de calendário (AAAA-MM-DD) vale como meia-noite de SP; o ISO com Z em 00:00 UTC viraria o dia anterior.
   startDate: z
     .string()
-    .datetime({ message: 'A data de início deve ser uma data válida no formato ISO 8601.' })
+    .refine(isDayOrIsoDateTime, {
+      message: 'A data de início deve ser AAAA-MM-DD ou uma data ISO 8601 válida.',
+    })
     .refine(isWithinDateWindow, BUSINESS_DATE_WINDOW_MESSAGE)
     .optional()
-    .transform((val) => (val ? new Date(val) : undefined)),
+    .transform((val) => {
+      if (!val) return undefined;
+      if (DATE_ONLY_RE.test(val)) return spMidnight(val);
+      return new Date(val);
+    }),
 });
 
 export const recurringTransactionSchema = recurringTransactionBaseSchema;
