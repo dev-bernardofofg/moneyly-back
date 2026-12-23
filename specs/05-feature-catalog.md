@@ -9,6 +9,7 @@ Cada módulo segue camadas: `routes/<x>.router.ts` → `controllers/<x>.controll
 ## Auth (`/auth`)
 
 - `POST /auth/sign-up` cadastro · `POST /auth/sign-in` login · `POST /auth/google` OAuth Google · refresh token.
+- Criação de conta (`sign-up` e e-mail novo no Google) responde 403 enquanto `SIGN_UP_ENABLED` não for `true`. Regra em `validations/sign-up.validation`.
 - Arquivos: `auth.controller`, `auth.service` (login/signup), `google.service` (OAuth), `refresh-token.repository`, `user.repository`, helpers `token.ts`/`bcrypt.ts`. Schema `auth.schema.ts`.
 
 ## User (`/user`)
