@@ -1,4 +1,5 @@
 import { compare } from '@core/helpers/bcrypt';
+import { legacySanitizeString } from '@core/middlewares/sanitize.util';
 import { HttpError } from '@core/errors/http-error';
 import { userRepository } from '@modules/user';
 import { authenticateWithGoogle } from '../services/google.service';
@@ -11,6 +12,17 @@ export const ensureEmailNotExists = async (email: string) => {
   }
 };
 
+// Hashes anteriores a esta correção foram gerados da senha já sanitizada (sem < >, sem espaços
+// nas pontas etc.). Sem essa segunda tentativa, quem tem esses caracteres na senha perde o acesso.
+const matchesPassword = async (password: string, hashed: string): Promise<boolean> => {
+  if (await compare(password, hashed)) return true;
+
+  const legacyPassword = legacySanitizeString(password);
+  if (legacyPassword === password) return false;
+
+  return compare(legacyPassword, hashed);
+};
+
 export const validateCreateSession = async (email: string, password: string) => {
   const user = await userRepository.findByEmail(email);
   if (!user) {
@@ -20,7 +32,7 @@ export const validateCreateSession = async (email: string, password: string) => 
     throw new HttpError(400, 'Conta não possui senha cadastrada');
   }
 
-  const isMatch = await compare(password, user.password);
+  const isMatch = await matchesPassword(password, user.password);
   if (!isMatch) {
     throw new HttpError(401, 'Senha inválida');
   }
