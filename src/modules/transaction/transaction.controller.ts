@@ -11,7 +11,7 @@ import { buildTransactionDateRange, buildTransactionFilters } from './helpers/tr
 import { CARD_UNPOSTED_TITLE } from './transaction.constants';
 import type { UpdateTransactionData } from './transaction.types';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/auth.types';
+import type { AuthRequest } from '@modules/auth';
 import { BadRequestError } from '@core/errors';
 import { createTransactionUseCase } from './use-cases/create-transaction.use-case';
 import { deleteTransactionUseCase } from './use-cases/delete-transaction.use-case';

@@ -1,6 +1,6 @@
 import type { RecurringTransaction } from '@infra/db/schema.types';
 import { spMidnight, spParts } from '@core/helpers/dates';
-import { resolveAccountId } from '@modules/account/use-cases/account.use-cases';
+import { resolveAccountId } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import { validateCategoryExistsForUser } from '@modules/transaction/validations/transaction.validation';
 import { calcMonthsNeeded } from '../helpers/installments';

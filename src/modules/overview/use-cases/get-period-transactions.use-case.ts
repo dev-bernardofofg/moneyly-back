@@ -1,6 +1,9 @@
 import type { FinancialPeriod } from '@infra/db/schema.types';
-import { financialPeriodService, periodLabelOf } from '@modules/financial-period';
-import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
+import {
+  financialPeriodRepository,
+  financialPeriodService,
+  periodLabelOf,
+} from '@modules/financial-period';
 import type { TransactionWithCategory } from '@modules/transaction';
 import { transactionRepository } from '@modules/transaction';
 import type { AvailablePeriod } from '../overview.types';

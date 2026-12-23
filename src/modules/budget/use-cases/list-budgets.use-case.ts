@@ -1,8 +1,6 @@
 import { PERCENT_BASE } from '@core/helpers/percent.constants';
 import { findCardIds } from '@modules/account';
-import { flowTotals } from '@modules/transaction/helpers/flow-totals';
-import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
-import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
+import { cardUnposted, flowTotals, transactionRepository } from '@modules/transaction';
 import { financialPeriodService } from '@modules/financial-period';
 import { NotFoundError } from '@core/errors';
 import { getBudgetStatus } from '../helpers/budget-status';

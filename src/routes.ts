@@ -1,19 +1,22 @@
+// Raiz de composição: os routers entram direto pelo arquivo. Fora dos index.ts para que os
+// módulos que consomem a interface pública não carreguem Express nem a cadeia de rotas.
 import { Router } from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { docsGate } from '@core/middlewares/docs-gate';
-import { AuthRouters } from '@modules/auth';
-import { BudgetRouter } from '@modules/budget';
-import { CategoryRouter } from '@modules/category';
+import { AuthRouters } from '@modules/auth/auth.router';
+import { BudgetRouter } from '@modules/budget/budget.router';
+import { CategoryRouter } from '@modules/category/category.router';
 import savingsGoalRoutes from '@modules/goal/goal.router';
-import { NotificationRouter } from '@modules/notification';
-import { OverviewRouter } from '@modules/overview';
-import { CompanyRouter, OvertimeRouter } from '@modules/overtime';
-import { RecurringTransactionRouter } from '@modules/recurring-transaction';
+import { NotificationRouter } from '@modules/notification/notification.router';
+import { OverviewRouter } from '@modules/overview/overview.router';
+import CompanyRouter from '@modules/overtime/company.router';
+import OvertimeRouter from '@modules/overtime/overtime.router';
+import { RecurringTransactionRouter } from '@modules/recurring-transaction/recurring-transaction.router';
 import { SubscriptionRouter } from '@modules/subscription/subscription.router';
 import transactionRoutes from '@modules/transaction/transaction.router';
-import { UserRouters } from '@modules/user';
-import { AccountRouter } from '@modules/account-management';
-import { TransferRouter } from '@modules/transfer';
+import { UserRouters } from '@modules/user/user.router';
+import { AccountRouter } from '@modules/account-management/account-management.router';
+import { TransferRouter } from '@modules/transfer/transfer.router';
 // Import estático: o tsc copia o JSON para dist/ e o bundle da Vercel o inclui (readFileSync em
 // runtime não era rastreado e /api-docs ficava vazio em produção).
 import openApiDocument from '../openapi.json';

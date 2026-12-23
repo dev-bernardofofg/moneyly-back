@@ -1,6 +1,6 @@
 import type { RecurringTransaction } from '@infra/db/schema.types';
 import { ConflictError } from '@core/errors';
-import { resolveAccountId } from '@modules/account/use-cases/account.use-cases';
+import { resolveAccountId } from '@modules/account';
 import { validateCategoryExistsForUser } from '@modules/transaction/validations/transaction.validation';
 import { calculateFirstExecution } from '../helpers/execution-dates';
 import { advanceSchedule } from '../helpers/schedule';

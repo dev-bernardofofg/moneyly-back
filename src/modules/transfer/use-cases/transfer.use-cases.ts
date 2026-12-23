@@ -1,7 +1,7 @@
 import { BadRequestError, NotFoundError } from '@core/errors';
 import { parseTransactionDate } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import { validateActiveAccount } from '@modules/account/validations/account.validation';
+import { validateActiveAccount } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '../repositories/transfer.repository';
 import type { CreateTransferInput } from '../transfer.types';

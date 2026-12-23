@@ -1,13 +1,9 @@
 import { spDayString } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
 import { financialPeriodService } from '@modules/financial-period';
-import type { DbTransaction } from '@modules/financial-period/financial-period.types';
-import {
-  billDueDateFor,
-  closingDateOf,
-  rebilledDueDate,
-} from '@modules/account/helpers/billing-date';
-import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import type { DbTransaction } from '@modules/financial-period';
+import { billDueDateFor, closingDateOf, rebilledDueDate } from '@modules/account';
+import { transactionRepository } from '@modules/transaction';
 import type { BillingAssignment, BillingDayGroup, BillingPlan } from '../account-management.types';
 
 // Fechamento/vencimento mudou: a compra gravada segue na fatura que fecha no mesmo mês.

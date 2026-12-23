@@ -8,7 +8,7 @@
  * Sem --confirm a limpeza roda e é desfeita: mostra os números, nada é gravado.
  */
 import { sql } from 'drizzle-orm';
-import type { DbTransaction } from '@modules/financial-period/financial-period.types';
+import type { DbTransaction } from '@modules/financial-period';
 import { exitAfter, runDedupeCli } from './dedupe-runner.util';
 import type { IDedupeReport, IGlobalCategoryRow } from './dedupe-runner.types';
 

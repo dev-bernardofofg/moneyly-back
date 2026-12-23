@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { validate } from '@core/middlewares/validate';
-import { authenticateUser } from '@modules/auth/middlewares/auth';
+import { authenticateUser } from '@modules/auth';
 import { ensurePeriodExists } from '@modules/financial-period';
-import { fromSubscriptionSchema } from '@modules/recurring-transaction/schemas/recurring-transaction.schema';
+import { fromSubscriptionSchema } from '@modules/recurring-transaction';
 import { createRecurringFromSubscription, getSubscriptions } from './subscription.controller';
 
 const SubscriptionRouter: Router = Router();

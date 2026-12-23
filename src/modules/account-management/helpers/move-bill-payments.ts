@@ -1,7 +1,6 @@
 import type { Account } from '@infra/db/schema.types';
-import type { DbTransaction } from '@modules/financial-period/financial-period.types';
-import { rebilledDueDate } from '@modules/account/helpers/billing-date';
-import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
+import type { DbTransaction } from '@modules/financial-period';
+import { cardBillPaymentRepository, rebilledDueDate } from '@modules/account';
 
 // "Paga" é o par exato (cartão, vencimento): sem acompanhar a fatura, o pagamento quitaria a vizinha.
 export const moveBillPayments = async (

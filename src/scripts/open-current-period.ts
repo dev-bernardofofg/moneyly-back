@@ -29,19 +29,19 @@ import {
   transactions,
   users,
 } from '@infra/db/schema';
-import { closingDateOf } from '@modules/account/helpers/billing-date';
-import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
+import { closingDateOf } from '@modules/account';
 import {
+  containing,
   DEFAULT_FINANCIAL_DAY_END,
   DEFAULT_FINANCIAL_DAY_START,
-} from '@modules/financial-period/financial-period.constants';
-import { assertExpectedHost, isHostFlag, readExpectedHost } from './expected-host.util';
-import type { PeriodDays, PeriodRange } from '@modules/financial-period/financial-period.types';
-import {
+  financialPeriodRepository,
   generatesPeriod,
+  lastDayOf,
   legacyBoundaryOf,
-} from '@modules/financial-period/helpers/financial-period';
-import { containing, lastDayOf, missingPeriods } from '@modules/financial-period/helpers/timeline';
+  missingPeriods,
+} from '@modules/financial-period';
+import { assertExpectedHost, isHostFlag, readExpectedHost } from './expected-host.util';
+import type { PeriodDays, PeriodRange } from '@modules/financial-period';
 import type {
   DbTransaction,
   LoadedTimeline,

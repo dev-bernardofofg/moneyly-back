@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { users } from '@infra/db/schema';
 import type { NewUser, User } from '@infra/db/schema.types';
-import type { DbTransaction } from '@modules/financial-period/financial-period.types';
+import type { DbTransaction } from '@modules/financial-period';
 import type { GoogleInfo } from '../user.types';
 import type { IUserRepository } from './IUserRepository';
 

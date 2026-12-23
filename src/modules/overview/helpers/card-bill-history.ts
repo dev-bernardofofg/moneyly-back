@@ -1,9 +1,9 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { spMidnightOf, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
-import { groupSeries } from '@modules/transaction/helpers/project-installments';
-import type { InstallmentLine, ProjectedInstallment } from '@modules/transaction/transaction.types';
+import { resolveBillAmount } from '@modules/account';
+import { groupSeries } from '@modules/transaction';
+import type { InstallmentLine, ProjectedInstallment } from '@modules/transaction';
 import { HISTORY_BILLS_AHEAD, HISTORY_BILLS_BACK, MONTHS_PER_YEAR } from '../overview.constants';
 import type {
   BillAmount,

@@ -1,8 +1,10 @@
 import { NotFoundError } from '@core/errors';
-import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
-import { cardLockRepository } from '@modules/account/repositories/card-lock.repository';
+import {
+  cardBillPaymentRepository,
+  cardLockRepository,
+  validateActiveCard,
+} from '@modules/account';
 import { resolveDueDate } from '../helpers/resolve-due-date';
-import { validateActiveCard } from '@modules/account/validations/account.validation';
 
 // O vencimento sai dos dias do cartão: lido sob a trava, não cai numa data que a troca de dias já apagou.
 export const markBillPaidUseCase = async (userId: string, accountId: string, dueDate: string) =>

@@ -1,4 +1,4 @@
-import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { recurringTransactionRepository } from '@modules/recurring-transaction';
 import { excludeActiveRecurring, groupSubscriptionCandidates } from '@modules/subscription';
 import { transactionRepository } from '@modules/transaction';
 import { topHighlightOf } from '../helpers/comparative-insights';

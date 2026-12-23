@@ -1,9 +1,6 @@
 import { sumAmounts } from '@core/helpers/amount';
-import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
-import type {
-  AccountCategoryTotal,
-  CardDueTotal,
-} from '@modules/transaction/repositories/ITransactionRepository';
+import { resolveBillAmount } from '@modules/account';
+import type { AccountCategoryTotal, CardDueTotal } from '@modules/transaction';
 import type {
   BillAmount,
   CardBillAmounts,

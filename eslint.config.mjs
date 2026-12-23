@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
@@ -130,6 +131,52 @@ const houseRules = [
   },
 ];
 
+const REDIS_PATTERN = {
+  group: ['**/redis.provider'],
+  message: 'Não usar provider de infra direto: acesse por um repository/adapter.',
+};
+
+// No flat config o último bloco que casa substitui as opções da regra inteira (não soma). Por isso
+// cada arquivo cai em um único bloco, que já lista todos os módulos de fora, e o bloco dos arquivos
+// de classe repete o padrão do Redis.
+const MODULES = readdirSync('src/modules', { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
+const boundaryPatterns = (own) =>
+  MODULES.filter((name) => name !== own).map((name) => ({
+    group: [`@modules/${name}/*`, `@modules/${name}/**`],
+    message: `Importar de @modules/${name} (index.ts), não de arquivo interno do módulo.`,
+  }));
+
+const boundaryRule = (own, extra = []) => ({
+  'no-restricted-imports': ['warn', { patterns: [...boundaryPatterns(own), ...extra] }],
+});
+
+const MODULE_BOUNDARY_RULES = [
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/modules/**'],
+    rules: boundaryRule(''),
+  },
+  {
+    files: BACKEND_CLASS_FILES,
+    ignores: ['src/**/*.repository.ts', 'src/modules/**'],
+    rules: boundaryRule('', [REDIS_PATTERN]),
+  },
+  ...MODULES.flatMap((name) => [
+    {
+      files: [`src/modules/${name}/**/*.ts`],
+      rules: boundaryRule(name),
+    },
+    {
+      files: BACKEND_CLASS_FILES.map((glob) => glob.replace('src/**', `src/modules/${name}/**`)),
+      ignores: ['src/**/*.repository.ts'],
+      rules: boundaryRule(name, [REDIS_PATTERN]),
+    },
+  ]),
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -167,5 +214,11 @@ export default tseslint.config(
     files: ['__tests__/**', 'jest.*.ts'],
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },
-  ...houseRules
+  ...houseRules,
+  ...MODULE_BOUNDARY_RULES,
+  {
+    // Raiz de composição: monta os routers e os paths do OpenAPI pelo arquivo de cada módulo.
+    files: ['src/routes.ts', 'src/core/openapi/generate.ts'],
+    rules: { 'no-restricted-imports': 'off' },
+  }
 );

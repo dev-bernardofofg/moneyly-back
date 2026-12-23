@@ -54,6 +54,6 @@ Erro de domínio: lança `HttpError` (`src/core/errors/http-error.ts`; subclasse
 
 ## Convenções de path
 
-- Routers montados em `src/routes.ts` (importados dos `index.ts` de cada módulo): `/auth`, `/user`, `/transactions`, `/categories`, `/budgets`, `/goals`, `/overview`, `/recurring-transactions`, `/notifications`, `/companies`, `/overtime`.
+- Routers montados em `src/routes.ts` (importados pelo arquivo do router de cada módulo, não pelo `index.ts`, para o `index.ts` não carregar Express nem a cadeia de rotas): `/auth`, `/user`, `/transactions`, `/categories`, `/budgets`, `/goals`, `/overview`, `/recurring-transactions`, `/notifications`, `/companies`, `/overtime`.
 - Migrations: `src/infra/db/migrations/` (geradas por `drizzle-kit generate`).
 - Tipos de domínio: dentro do módulo dono (`modules/<x>/<x>.types.ts`). Tipos de tabela: inferidos em `src/infra/db/schema.ts` (`User`/`NewUser`, etc).

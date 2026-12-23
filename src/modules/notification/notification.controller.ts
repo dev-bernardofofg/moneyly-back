@@ -1,6 +1,6 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/auth.types';
+import type { AuthRequest } from '@modules/auth';
 import { BadRequestError } from '@core/errors';
 import type { NotificationQuery, RegisterDeviceInput } from './notification.types';
 import { listNotificationsUseCase } from './use-cases/list-notifications.use-case';

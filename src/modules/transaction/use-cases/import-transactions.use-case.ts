@@ -4,24 +4,24 @@ import {
   BUSINESS_DATE_MAX_PAST_YEARS,
   BUSINESS_DATE_WINDOW_MESSAGE,
 } from '@core/helpers/dates.constants';
-import { accountRepository } from '@modules/account/repositories/account.repository';
-import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
-import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import {
+  accountRepository,
+  billDueDateFor,
+  billPaymentOutflowRepository,
+  cardOpenBillRepository,
+  closingDateOf,
+  nearestDueDate,
+  statementDueOf,
+  withResolvedAccount,
+} from '@modules/account';
 import { isBill, isWeakStatementKey, requiredAccountType } from '../helpers/statement-key';
 import { assertAccountType, findStatementAccount } from '../helpers/statement-account';
 import { BadRequestError } from '@core/errors';
 import type { Account, NewTransaction } from '@infra/db/schema.types';
 import { logger } from '@core/lib/logger';
-import { categoryRepository } from '@modules/category/repositories/category.repository';
-import {
-  billDueDateFor,
-  closingDateOf,
-  nearestDueDate,
-  statementDueOf,
-} from '@modules/account/helpers/billing-date';
-import { withResolvedAccount } from '@modules/account/use-cases/account.use-cases';
+import { categoryRepository } from '@modules/category';
 import { financialPeriodService } from '@modules/financial-period';
-import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
+import { transferRepository } from '@modules/transfer';
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
 import { salaryOfPendingRows } from './salary-of-rows.use-case';
 import {

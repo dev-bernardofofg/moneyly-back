@@ -1,27 +1,23 @@
 import { spMidnight } from '@core/helpers/dates';
 import { BadRequestError, ConflictError } from '@core/errors';
 import { cdiRateRepository, type CdiRate } from '@modules/market-rate';
-import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
-import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
-import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
-import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
-import { accountFreshness } from '@modules/account/helpers/freshness';
-import { accountRepository } from '@modules/account/repositories/account.repository';
-import { DUPLICATE_ACCOUNT_NAME_MESSAGE } from '@modules/account/account.constants';
-import { financialPeriodService } from '@modules/financial-period';
-import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
-import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
-import { cardLockRepository } from '@modules/account/repositories/card-lock.repository';
-import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
-import type { Account } from '@infra/db/schema.types';
+import { recurringTransactionRepository } from '@modules/recurring-transaction';
+import { transactionRepository } from '@modules/transaction';
+import { transferLegs, transferRepository } from '@modules/transfer';
 import {
+  accountFreshness,
+  accountRepository,
+  billPaymentOutflowRepository,
+  cardLockRepository,
+  cardOpenBillRepository,
+  DUPLICATE_ACCOUNT_NAME_MESSAGE,
   validateActiveAccount,
   validateUniqueAccountName,
-} from '@modules/account/validations/account.validation';
-import type {
-  AccountCreate,
-  AccountUpdate,
-} from '@modules/account/repositories/IAccountRepository';
+} from '@modules/account';
+import { financialPeriodService } from '@modules/financial-period';
+import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
+import type { Account } from '@infra/db/schema.types';
+import type { AccountCreate, AccountUpdate } from '@modules/account';
 import type {
   CreateAccountInput,
   SavingsYield,

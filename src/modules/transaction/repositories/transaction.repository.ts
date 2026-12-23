@@ -19,7 +19,7 @@ import {
 import { db } from '@infra/db';
 import { accounts, categories, transactions } from '@infra/db/schema';
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
-import type { DbExecutor, DbTransaction } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor, DbTransaction } from '@modules/financial-period';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import {

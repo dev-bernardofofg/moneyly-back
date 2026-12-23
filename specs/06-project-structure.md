@@ -11,7 +11,7 @@ A estrutura atual é **layer-first** (`src/controllers/`, `src/services/`, `src/
 
 - **Coesão:** mexer em budgets = 1 pasta. Deleta-se/extrai-se um domínio inteiro sem caça-arquivos.
 - **Use-cases:** 1 operação de negócio por arquivo, em vez de services-deus com 8 funções (`goal.service.ts` hoje mistura CRUD, status, milestones).
-- **Fronteira explícita:** `core/` não conhece `modules/`; módulo não importa internals de outro módulo (só sua interface pública via `index.ts`).
+- **Fronteira explícita:** `core/` não conhece `modules/`; módulo não importa internals de outro módulo (só sua interface pública via `index.ts`). O `index.ts` não exporta o router (só o `routes.ts` o importa pelo arquivo). O lint (`no-restricted-imports`) avisa sobre import de arquivo interno de outro módulo; restam alguns onde passar pelo `index.ts` fecharia um ciclo entre arquivos.
 
 ## O que transfere do serverJB (e o que não)
 
@@ -45,7 +45,7 @@ src/
 │       └── index.ts               # conexão/db
 ├── modules/
 │   └── <dominio>/
-│       ├── index.ts               # interface pública do módulo (o que outros módulos podem usar)
+│       ├── index.ts               # interface pública do módulo (sem o router)
 │       ├── <x>.router.ts          # monta rotas, aplica middlewares
 │       ├── <x>.controller.ts      # HTTP fino: extrai req, chama use-case, ResponseHandler
 │       ├── <x>.paths.ts           # registro openapi do módulo (importado por core/openapi/generate)

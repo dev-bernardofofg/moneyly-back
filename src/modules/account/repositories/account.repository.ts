@@ -3,7 +3,7 @@ import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { db } from '@infra/db';
 import { accounts } from '@infra/db/schema';
 import type { Account } from '@infra/db/schema.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor } from '@modules/financial-period';
 import { DEFAULT_ACCOUNT_NAME } from '../account.constants';
 import type {
   AccountCreate,

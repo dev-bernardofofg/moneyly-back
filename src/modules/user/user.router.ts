@@ -10,7 +10,7 @@ import {
   updateFinancialPeriod,
   updateIncomeAndPeriod,
 } from './user.controller';
-import { authenticateUser } from '@modules/auth/middlewares/auth';
+import { authenticateUser } from '@modules/auth';
 import { validateBody, validateParams } from '@core/middlewares/validate';
 import {
   adjustExpectedEndSchema,

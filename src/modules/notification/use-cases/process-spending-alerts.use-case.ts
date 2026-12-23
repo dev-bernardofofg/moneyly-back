@@ -2,7 +2,7 @@ import { PERCENT_BASE } from '@core/helpers/percent.constants';
 import { logger } from '@core/lib/logger';
 import { findCardIds } from '@modules/account';
 import { getBudgetStatus } from '@modules/budget';
-import { expectedIncomeForPeriod } from '@modules/overview/helpers/expected-income';
+import { expectedIncomeForPeriod } from '@modules/overview';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';

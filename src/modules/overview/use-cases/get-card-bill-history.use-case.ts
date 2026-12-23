@@ -1,14 +1,16 @@
 import { spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
-import { invoiceDueDate } from '@modules/account/helpers/billing-date';
-import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
-import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
-import { validateActiveCard } from '@modules/account/validations/account.validation';
+import {
+  cardBillPaymentRepository,
+  cardOpenBillRepository,
+  invoiceDueDate,
+  validateActiveCard,
+} from '@modules/account';
 import {
   projectCardInstallments,
   toBillLines,
   toInstallmentLines,
-} from '@modules/transaction/helpers/project-installments';
-import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+  transactionRepository,
+} from '@modules/transaction';
 import {
   dueRangeOf,
   historyDueDates,

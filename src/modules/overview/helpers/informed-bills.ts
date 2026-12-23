@@ -1,7 +1,6 @@
 import { sumAmounts } from '@core/helpers/amount';
 import type { Account, CardOpenBill } from '@infra/db/schema.types';
-import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
-import { billDueDateFor } from '@modules/account/helpers/billing-date';
+import { billDueDateFor, resolveBillAmount } from '@modules/account';
 import type {
   AppliedInformedBills,
   BillAmount,

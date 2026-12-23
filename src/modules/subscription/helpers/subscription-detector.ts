@@ -1,7 +1,7 @@
 import { DAY_MS } from '@core/helpers/dates.constants';
 import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
-import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
-import { INSTALLMENT_MARK } from '@modules/transaction/transaction.constants';
+import type { TransactionWithCategory } from '@modules/transaction';
+import { INSTALLMENT_MARK } from '@modules/transaction';
 import { AMOUNT_TOLERANCE, INTERVAL_TOLERANCE, MIN_OCCURRENCES } from '../subscription.constants';
 import type {
   SubscriptionCadence,

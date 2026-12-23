@@ -1,8 +1,11 @@
 import { BadRequestError } from '@core/errors';
 import { spMidnight } from '@core/helpers/dates';
-import { closingDateOf, invoiceDueDate } from '@modules/account/helpers/billing-date';
-import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
-import { validateActiveAccount } from '@modules/account/validations/account.validation';
+import {
+  cardOpenBillRepository,
+  closingDateOf,
+  invoiceDueDate,
+  validateActiveAccount,
+} from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import { toOpenBill } from '../helpers/open-bill';
 

@@ -1,5 +1,4 @@
-import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
-import type { CardUnpostedRow } from '@modules/transaction/transaction.types';
+import type { CardUnpostedRow, PeriodCategoryTotal } from '@modules/transaction';
 import type {
   BuildPeriodInsightsInput,
   CategoryPeriodAccumulator,

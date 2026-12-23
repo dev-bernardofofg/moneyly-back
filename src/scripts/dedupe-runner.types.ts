@@ -1,4 +1,4 @@
-import type { DbTransaction } from '@modules/financial-period/financial-period.types';
+import type { DbTransaction } from '@modules/financial-period';
 
 export interface IDedupeReport {
   label: string;

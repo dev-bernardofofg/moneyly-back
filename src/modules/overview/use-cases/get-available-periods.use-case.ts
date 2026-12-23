@@ -1,5 +1,4 @@
-import { periodLabelOf } from '@modules/financial-period';
-import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
+import { financialPeriodRepository, periodLabelOf } from '@modules/financial-period';
 
 export const getAvailablePeriodsUseCase = async (userId: string) => {
   const storedPeriods = await financialPeriodRepository.findAllByUserWithTransactionCount(userId);

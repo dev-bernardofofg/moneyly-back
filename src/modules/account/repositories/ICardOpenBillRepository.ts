@@ -1,5 +1,5 @@
 import type { CardOpenBill } from '@infra/db/schema.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor } from '@modules/financial-period';
 
 export type CardOpenBillKey = { userId: string; accountId: string; dueDate: Date };
 

@@ -1,7 +1,6 @@
 import { formatBrazilianDate } from '@core/helpers/dates';
-import { flowTotals } from '@modules/transaction/helpers/flow-totals';
-import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
-import type { CategorizedFlowItem } from '@modules/transaction/transaction.types';
+import { flowTotals } from '@modules/transaction';
+import type { CategorizedFlowItem, TransactionWithCategory } from '@modules/transaction';
 import type {
   CategoryChartItem,
   ChartCategory,

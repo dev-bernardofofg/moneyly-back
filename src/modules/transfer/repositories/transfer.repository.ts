@@ -2,7 +2,7 @@ import { and, desc, eq, gte, inArray, lt, or } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { transfers } from '@infra/db/schema';
 import type { NewTransfer, Transfer } from '@infra/db/schema.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor } from '@modules/financial-period';
 import type { ITransferRepository } from './ITransferRepository';
 
 export const transferRepository = {

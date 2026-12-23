@@ -1,2 +1,1 @@
-export { default as CompanyRouter } from './company.router';
-export { default as OvertimeRouter } from './overtime.router';
+export { overtimeRepository } from './repositories/overtime.repository';

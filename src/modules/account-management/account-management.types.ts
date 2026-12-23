@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import type { CardOpenBill } from '@infra/db/schema.types';
-import type { CardOpenBillValue } from '@modules/account/repositories/ICardOpenBillRepository';
+import type { CardOpenBillValue } from '@modules/account';
 import type { CdiRate } from '@modules/market-rate';
-import type { TransferLeg } from '@modules/transfer/transfer.types';
+import type { TransferLeg } from '@modules/transfer';
 import { createAccountSchema, updateAccountSchema } from './schemas/account.schema';
 
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;

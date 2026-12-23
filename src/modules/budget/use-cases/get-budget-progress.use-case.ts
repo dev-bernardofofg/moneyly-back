@@ -3,7 +3,7 @@ import { findCardIds } from '@modules/account';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
-import type { CategorizedFlowItem } from '@modules/transaction/transaction.types';
+import type { CategorizedFlowItem } from '@modules/transaction';
 import { financialPeriodService } from '@modules/financial-period';
 import { requireUser } from '@modules/user';
 import { PERCENTAGE_DECIMALS_FACTOR } from '../budget.constants';

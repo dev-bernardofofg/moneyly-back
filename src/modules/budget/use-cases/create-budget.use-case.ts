@@ -1,5 +1,5 @@
 import { ConflictError } from '@core/errors';
-import { validateCategoryExistsForUser } from '@modules/transaction/validations/transaction.validation';
+import { validateCategoryExistsForUser } from '@modules/transaction';
 import { requireUser } from '@modules/user';
 import { DUPLICATE_BUDGET_MESSAGE } from '../budget.constants';
 import type { CreateBudgetData } from '../budget.types';

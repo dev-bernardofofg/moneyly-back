@@ -1,5 +1,5 @@
-import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
-import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { recurringTransactionRepository } from '@modules/recurring-transaction';
+import { transactionRepository } from '@modules/transaction';
 import { requireUser } from '@modules/user';
 import {
   excludeActiveRecurring,

@@ -7,7 +7,7 @@ import {
   getFinancialInsights,
   getForecast,
 } from './overview.controller';
-import { authenticateUser } from '@modules/auth/middlewares/auth';
+import { authenticateUser } from '@modules/auth';
 import { ensurePeriodExists } from '@modules/financial-period';
 import { validate } from '@core/middlewares/validate';
 import {

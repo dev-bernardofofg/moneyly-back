@@ -1,11 +1,8 @@
 import { parseTransactionDate } from '@core/helpers/dates';
 import { BadRequestError, NotFoundError } from '@core/errors';
-import { billDueDateFor } from '@modules/account/helpers/billing-date';
-import { accountRepository } from '@modules/account/repositories/account.repository';
-import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
+import { accountRepository, billDueDateFor, resolveAccount } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
-import { isMonthlyIncome } from '@modules/recurring-transaction/helpers/salary-occurrence';
-import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { isMonthlyIncome, recurringTransactionRepository } from '@modules/recurring-transaction';
 import { periodDateFor } from '../helpers/period-date';
 import { transactionRepository } from '../repositories/transaction.repository';
 import { SALARY_CHECKING_ONLY_MESSAGE } from '../transaction.constants';

@@ -1,6 +1,6 @@
 import { spMidnight } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import { nearestDueDate } from '@modules/account/helpers/billing-date';
+import { nearestDueDate } from '@modules/account';
 
 // Data informada vira o vencimento real do cartão: o front não precisa acertar o dia exato.
 export const resolveDueDate = (card: Account, date: string) =>

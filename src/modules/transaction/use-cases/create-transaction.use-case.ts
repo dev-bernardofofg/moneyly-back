@@ -1,7 +1,6 @@
 import { parseTransactionDate } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
-import { billDueDateFor } from '@modules/account/helpers/billing-date';
-import { withResolvedAccount } from '@modules/account/use-cases/account.use-cases';
+import { billDueDateFor, withResolvedAccount } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import { notifyTransactionCreated } from '@modules/notification';
 import { periodDateFor } from '../helpers/period-date';

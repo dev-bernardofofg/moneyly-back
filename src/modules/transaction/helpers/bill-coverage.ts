@@ -1,6 +1,6 @@
 import { spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import { closingDateOf, statementDueOf } from '@modules/account/helpers/billing-date';
+import { closingDateOf, statementDueOf } from '@modules/account';
 
 /**
  * Até onde a fatura em PDF cobre o cartão: ela fecha completa no dia anterior ao fechamento, e a

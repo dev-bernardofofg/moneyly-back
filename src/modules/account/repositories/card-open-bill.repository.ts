@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { cardOpenBills } from '@infra/db/schema';
 import type { CardOpenBill } from '@infra/db/schema.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor } from '@modules/financial-period';
 import { byKey } from '../helpers/card-open-bill-key';
 import type {
   CardOpenBillKey,

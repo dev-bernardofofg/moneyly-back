@@ -1,5 +1,5 @@
 import type { Account, NewAccount } from '@infra/db/schema.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor } from '@modules/financial-period';
 
 export type AccountUpdate = Partial<
   Pick<

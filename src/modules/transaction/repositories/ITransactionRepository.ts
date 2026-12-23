@@ -1,6 +1,6 @@
 import type { Account, NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
-import type { DbExecutor, DbTransaction } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor, DbTransaction } from '@modules/financial-period';
 import type {
   BillingData,
   BillLine,
