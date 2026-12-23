@@ -17,7 +17,7 @@ export const getBudgetProgressByCategoryUseCase = async (
 
   const [currentPeriod, budget] = await Promise.all([
     financialPeriodService.ensureCurrentPeriodExists(userId),
-    budgetRepository.findByCategoryId(categoryId),
+    budgetRepository.findByUserIdAndCategoryId(userId, categoryId),
   ]);
 
   if (!budget) {
