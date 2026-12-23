@@ -4,26 +4,24 @@ import {
   LEGACY_ANGLE_BRACKETS_PATTERN,
   LEGACY_EVENT_HANDLER_PATTERN,
   LEGACY_SCRIPT_PATTERN,
-  SCRIPT_ELEMENT_PATTERN,
+  MAX_SANITIZE_PASSES,
 } from './sanitize.constants';
 
 const stripMarkup = (value: string): string =>
-  value
-    .replace(SCRIPT_ELEMENT_PATTERN, '')
-    .replace(HTML_TAG_PATTERN, '')
-    .replace(JAVASCRIPT_URL_PATTERN, '');
+  value.replace(HTML_TAG_PATTERN, '').replace(JAVASCRIPT_URL_PATTERN, '');
 
-// Repete até estabilizar: "<<b>script>" vira "<script>" depois da primeira passada.
+// Repete até estabilizar ("<<b>script>" vira "<script>" na primeira passada). Se ainda mudar
+// depois do teto, o aninhamento é hostil: remove todo < e >.
 export const sanitizeString = (value: string): string => {
   let current = value.trim();
-  let previous = '';
 
-  while (current !== previous) {
-    previous = current;
-    current = stripMarkup(current);
+  for (let pass = 0; pass < MAX_SANITIZE_PASSES; pass += 1) {
+    const next = stripMarkup(current);
+    if (next === current) return current.trim();
+    current = next;
   }
 
-  return current.trim();
+  return stripMarkup(current).replace(LEGACY_ANGLE_BRACKETS_PATTERN, '').trim();
 };
 
 // Sanitização antiga, aplicada a toda string (senha inclusa) antes do hash. Existe só para o
