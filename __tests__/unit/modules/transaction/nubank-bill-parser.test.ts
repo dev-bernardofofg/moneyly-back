@@ -125,10 +125,11 @@ describe('parseNubankBill', () => {
       ].join('\n')
     )!;
 
-    it('reads the refund as a credit and keeps the carried balance out of the adjustment', () => {
+    it('reads the refund as a credit and keeps the carried balance as its own row', () => {
       expect(refunded.transactions.map((t) => [t.title, t.type, t.amount])).toEqual([
         ['Loja Exemplo', 'expense', 50000],
         ['Estorno de "Loja Exemplo"', 'income', 50000],
+        ['Saldo restante da fatura anterior', 'expense', 1234],
       ]);
     });
   });
@@ -158,7 +159,7 @@ describe('parseNubankBill', () => {
       expect(rolled.transactions.at(-1)!.externalId).toBe('nubank:fatura:2027-02-07:ajuste');
     });
 
-    it('does not create an adjustment when the carried balance is the only difference', () => {
+    it('adds no adjustment when the carried balance is the only difference', () => {
       const onlyCarried = parseNubankBill(
         [
           'Nubank',
@@ -170,7 +171,11 @@ describe('parseNubankBill', () => {
         ].join('\n')
       )!;
 
-      expect(onlyCarried.transactions.map((t) => t.title)).toEqual(['Loja Exemplo']);
+      // A linha segue na prévia, como movimento da fatura, para a soma bater com o total.
+      expect(onlyCarried.transactions.map((t) => [t.title, t.type, t.amount])).toEqual([
+        ['Loja Exemplo', 'expense', 50000],
+        ['Saldo restante da fatura anterior', 'expense', 40000],
+      ]);
     });
   });
 
