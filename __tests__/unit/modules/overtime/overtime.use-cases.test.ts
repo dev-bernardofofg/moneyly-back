@@ -83,7 +83,6 @@ describe('overtime use-cases', () => {
       );
       expect(record.transactionId).toBeNull();
       expect(mockedTransactionRepo.create).not.toHaveBeenCalled();
-      expect(mockedOvertimeRepo.setTransactionId).not.toHaveBeenCalled();
       expect(notifyTransactionCreated).not.toHaveBeenCalled();
     });
   });

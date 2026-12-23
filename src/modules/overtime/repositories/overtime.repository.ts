@@ -175,13 +175,6 @@ export const overtimeRepository = {
     return { month, year, totalHours, totalAmount, byCompany };
   },
 
-  async setTransactionId(id: string, transactionId: string): Promise<void> {
-    await db
-      .update(overtimeRecords)
-      .set({ transactionId, updatedAt: new Date() })
-      .where(eq(overtimeRecords.id, id));
-  },
-
   async clearTransactionId(id: string, userId: string): Promise<void> {
     await db
       .update(overtimeRecords)
