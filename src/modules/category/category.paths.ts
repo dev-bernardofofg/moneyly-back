@@ -42,5 +42,6 @@ route({
   tag: 'Categories',
   summary: 'Deletar categoria',
   params: idParamSchema,
+  errors: [409],
   ok: ok(nullData),
 });

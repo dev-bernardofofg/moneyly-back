@@ -58,6 +58,7 @@ route({
   tag: 'RecurringTransactions',
   summary: 'Reativar recorrente',
   params: idParamSchema,
+  errors: [409],
   ok: ok(wrapSuccess(RecurringTransactionSchema)),
 });
 route({
