@@ -110,6 +110,19 @@ describe('openapi generator', () => {
     expect(page?.schema?.type).toBe('integer');
   });
 
+  it.each([
+    ['RecentTransactionItem', 'amount'],
+    ['DashboardStats', 'balance'],
+    ['DashboardStats', 'remainingBudget'],
+    ['MonthlySummaryItem', 'expense'],
+    ['OvertimeSummary', 'totalAmount'],
+    ['SubscriptionCandidate', 'averageAmount'],
+  ])('declares %s.%s as an integer amount in cents', (schema, field) => {
+    const d = doc as unknown as Record<string, any>;
+
+    expect(d.components.schemas[schema].properties[field].type).toBe('integer');
+  });
+
   it('does not emit allOf:[{$ref},{nullable}] (canonical nullable+allOf)', () => {
     const d = doc as unknown as Record<string, unknown>;
     let bad = 0;
