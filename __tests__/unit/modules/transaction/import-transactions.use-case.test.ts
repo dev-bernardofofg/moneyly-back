@@ -4,6 +4,7 @@ import { billPaymentOutflowRepository } from '@modules/account/repositories/bill
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { parseInterBill } from '@modules/transaction/helpers/inter-bill-parser';
 import { parseNubankBill } from '@modules/transaction/helpers/nubank-bill-parser';
 import { parseNubankStatement } from '@modules/transaction/helpers/nubank-statement-parser';
 import { parseOfx } from '@modules/transaction/helpers/ofx-parser';
