@@ -36,7 +36,7 @@ Base: `.cursor/rules/pern-back.mdc`. SOLID + Clean Code + WCAG.
 
 Nunca `res.status().json()` direto. Métodos: `success`, `created`, `paginated`, `notFound`, `unauthorized`, `forbidden`, `badRequest`, `serverError`, `error`.
 
-- `success`/`created`/`paginated` **normalizam decimais** automaticamente (`normalizeDecimals` — remove `.00`, `.50→.5` em strings `^-?\d+\.\d{2}$`).
+- O `ResponseHandler` devolve os dados como vieram, sem reescrever texto. Dinheiro já é inteiro em centavos; `numeric` do Postgres (`hoursWorked`, `cdi_rates.rate`) sai como string do banco (`"8.50"`).
 - Formato sucesso: `{ data, message? }`. Formato erro: `{ success:false, error, details? }`. Paginado: `{ success, data, pagination, message? }`.
 
 ## Erros
