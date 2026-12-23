@@ -9,10 +9,8 @@ import { parseNubankBill } from '@modules/transaction/helpers/nubank-bill-parser
 import { parseNubankStatement } from '@modules/transaction/helpers/nubank-statement-parser';
 import { parseOfx } from '@modules/transaction/helpers/ofx-parser';
 import { extractPdfText, isPdf } from '@modules/transaction/helpers/pdf-text';
-import {
-  confirmTransactionImportUseCase,
-  previewTransactionImportUseCase,
-} from '@modules/transaction/use-cases/import-transactions.use-case';
+import { confirmTransactionImportUseCase } from '@modules/transaction/use-cases/confirm-transaction-import.use-case';
+import { previewTransactionImportUseCase } from '@modules/transaction/use-cases/preview-transaction-import.use-case';
 import { BadRequestError } from '@core/errors';
 import { registerImportedBillPayments } from '@modules/transaction/use-cases/import-bill-payments.use-case';
 import {

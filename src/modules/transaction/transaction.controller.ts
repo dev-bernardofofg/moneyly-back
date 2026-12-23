@@ -16,10 +16,8 @@ import { getTransactionSummaryUseCase } from './use-cases/get-transaction-summar
 import { listTransactionsPaginatedUseCase } from './use-cases/list-transactions-paginated.use-case';
 import { updateTransactionUseCase } from './use-cases/update-transaction.use-case';
 import { validatePagination } from '@core/validations/pagination.validation';
-import {
-  confirmTransactionImportUseCase,
-  previewTransactionImportUseCase,
-} from './use-cases/import-transactions.use-case';
+import { confirmTransactionImportUseCase } from './use-cases/confirm-transaction-import.use-case';
+import { previewTransactionImportUseCase } from './use-cases/preview-transaction-import.use-case';
 
 export const createTransaction = asyncHandler<AuthRequest>(async (req, res) => {
   const { type, title, amount, category, description, date, accountId, idempotencyKey } = req.body;
