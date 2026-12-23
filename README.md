@@ -130,8 +130,12 @@ ALLOWED_ORIGINS=http://localhost:3000
 # Banco de Dados
 DATABASE_URL=postgresql://user:password@host:port/database
 
-# JWT
-JWT_SECRET=your-secret-key
+# JWT: segredo aleatório com 32 caracteres ou mais (openssl rand -hex 32). Valor de exemplo
+# derruba o boot em produção; menos de 32 caracteres gera aviso.
+JWT_SECRET=
+# Opcional: pepper separado dos refresh tokens. Sem ele vale o JWT_SECRET. Definir ou trocar
+# invalida todos os refresh tokens (é preciso entrar de novo).
+REFRESH_TOKEN_PEPPER=
 
 # Google OAuth: o client id precisa ser o mesmo configurado no front
 GOOGLE_CLIENT_ID=your-google-client-id

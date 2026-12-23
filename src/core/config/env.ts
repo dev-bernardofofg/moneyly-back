@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import { parseAllowedOrigins } from './origins.util';
+import { findWeakSecretProblem } from './secret.util';
 
 // Carregar variáveis de ambiente
 dotenv.config();
@@ -17,6 +18,17 @@ if (missingEnvVars.length > 0) {
   }
 }
 
+// Em produção não dá para ver o valor: segredo de exemplo derruba o boot, segredo curto só avisa
+// para não tirar a API do ar por uma configuração que hoje funciona.
+const secretProblem = findWeakSecretProblem(process.env.JWT_SECRET || '');
+if (process.env.JWT_SECRET && secretProblem && NODE_ENV === 'production') {
+  if (secretProblem === 'placeholder') {
+    console.error('❌ JWT_SECRET é um valor de exemplo.');
+    process.exit(1);
+  }
+  console.warn('⚠️ JWT_SECRET tem menos de 32 caracteres: gere um segredo aleatório maior.');
+}
+
 // Configuração das variáveis de ambiente
 export const env = {
   // Configurações do servidor
@@ -28,6 +40,10 @@ export const env = {
 
   // Configurações JWT
   JWT_SECRET: process.env.JWT_SECRET || '',
+
+  // Pepper do HMAC dos refresh tokens. Sem a variável usa o JWT_SECRET, como antes.
+  // Definir ou trocar o valor invalida todos os refresh tokens (todo mundo precisa entrar de novo).
+  REFRESH_TOKEN_PEPPER: process.env.REFRESH_TOKEN_PEPPER || process.env.JWT_SECRET || '',
 
   // Configurações do Google OAuth
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
