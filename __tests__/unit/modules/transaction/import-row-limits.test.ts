@@ -1,4 +1,5 @@
 import { spMidnight } from '@core/helpers/dates';
+import { sanitizeString } from '@core/middlewares/sanitize';
 import { limitImportRows } from '@modules/transaction/helpers/import-row-limits';
 import type { OfxTransaction } from '@modules/transaction/transaction.types';
 
@@ -40,6 +41,26 @@ describe('limitImportRows', () => {
     ]).rows;
 
     expect(clean).toMatchObject({ externalId: 'bank:acct:1', title: 'Loja' });
+  });
+
+  it('returns the id and title the confirmation will store after the body sanitizer', () => {
+    const [clean] = limitImportRows([
+      row({ externalId: '0260:123:A<1>', title: 'LOJA <PROMO> javascript:x onclick=y' }),
+    ]).rows;
+
+    expect(clean).toMatchObject({ externalId: '0260:123:A1', title: 'LOJA PROMO x y' });
+    expect(sanitizeString(clean!.externalId)).toBe(clean!.externalId);
+    expect(sanitizeString(clean!.title)).toBe(clean!.title);
+  });
+
+  it('keeps the id of an ordinary row exactly as the parser built it', () => {
+    const id = 'nubank-pdf:nubank:fatura:2026-10-05:850:Padaria Central:1';
+
+    expect(limitImportRows([row({ externalId: id })]).rows[0]!.externalId).toBe(id);
+  });
+
+  it('discards a row whose id is nothing but removed text', () => {
+    expect(limitImportRows([row({ externalId: '<>' })])).toEqual({ rows: [], discarded: 1 });
   });
 
   it('cuts a title longer than the confirmation accepts', () => {
