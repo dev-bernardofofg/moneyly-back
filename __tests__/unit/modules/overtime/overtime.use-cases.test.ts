@@ -92,6 +92,7 @@ describe('overtime use-cases', () => {
       company: { id: 'comp-1', name: 'ACME' },
       startTime: new Date('2026-03-10T18:00:00.000Z'),
       endTime: new Date('2026-03-10T20:00:00.000Z'),
+      hourlyRateSnapshot: 50,
       transactionId: 'tx-1',
     };
 
@@ -116,6 +117,71 @@ describe('overtime use-cases', () => {
         })
       );
       expect(mockedTransactionRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('keeps the frozen hourly rate when the company rate changed afterwards', async () => {
+      mockedValidateOwnership.mockResolvedValue(existing);
+      mockedValidateActiveCompany.mockResolvedValue({ ...company, hourlyRate: 80 });
+      mockedOvertimeRepo.update.mockResolvedValue({ id: 'ot-1' } as never);
+
+      await updateOvertimeUseCase('ot-1', USER, { endTime: '2026-03-10T21:00:00.000Z' });
+
+      expect(mockedOvertimeRepo.update).toHaveBeenCalledWith(
+        'ot-1',
+        USER,
+        expect.objectContaining({ hourlyRateSnapshot: 50, amount: 150 })
+      );
+    });
+
+    it('edits the times of a record whose company is inactive', async () => {
+      mockedValidateOwnership.mockResolvedValue(existing);
+      mockedValidateActiveCompany.mockRejectedValue(new Error('Empresa não encontrada'));
+      mockedOvertimeRepo.update.mockResolvedValue({ id: 'ot-1' } as never);
+
+      await updateOvertimeUseCase('ot-1', USER, { endTime: '2026-03-10T21:00:00.000Z' });
+
+      expect(mockedOvertimeRepo.update).toHaveBeenCalledWith(
+        'ot-1',
+        USER,
+        expect.objectContaining({ hourlyRateSnapshot: 50, amount: 150 })
+      );
+    });
+
+    it('keeps the frozen rate when the payload repeats the same company', async () => {
+      mockedValidateOwnership.mockResolvedValue(existing);
+      mockedValidateActiveCompany.mockResolvedValue({ ...company, hourlyRate: 80 });
+      mockedOvertimeRepo.update.mockResolvedValue({ id: 'ot-1' } as never);
+
+      await updateOvertimeUseCase('ot-1', USER, {
+        companyId: 'comp-1',
+        endTime: '2026-03-10T21:00:00.000Z',
+      });
+
+      expect(mockedOvertimeRepo.update).toHaveBeenCalledWith(
+        'ot-1',
+        USER,
+        expect.objectContaining({ hourlyRateSnapshot: 50, amount: 150 })
+      );
+    });
+
+    it('applies the new company rate when the company changes', async () => {
+      mockedValidateOwnership.mockResolvedValue(existing);
+      mockedValidateActiveCompany.mockResolvedValue({
+        id: 'comp-2',
+        name: 'Beta',
+        hourlyRate: 80,
+        isActive: true,
+      });
+      mockedOvertimeRepo.update.mockResolvedValue({ id: 'ot-1' } as never);
+
+      await updateOvertimeUseCase('ot-1', USER, { companyId: 'comp-2' });
+
+      // 2h * 80
+      expect(mockedOvertimeRepo.update).toHaveBeenCalledWith(
+        'ot-1',
+        USER,
+        expect.objectContaining({ companyId: 'comp-2', hourlyRateSnapshot: 80, amount: 160 })
+      );
     });
 
     it('updates only the description without recalculating', async () => {

@@ -543,4 +543,98 @@ describe('Goal Endpoints', () => {
       expect(reachedMilestones.length).toBeGreaterThan(0);
     });
   });
+
+  describe('Concurrent add-amount', () => {
+    it('keeps every contribution when requests overlap', async () => {
+      const created = await request(app)
+        .post('/goals/')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ title: 'Concurrent Goal', targetAmount: 100000, targetDate: '2030-12-31' });
+      const id = created.body.data.id;
+
+      await Promise.all(
+        Array.from({ length: 8 }, () =>
+          request(app)
+            .post(`/goals/${id}/add-amount`)
+            .set('Authorization', `Bearer ${authToken}`)
+            .send({ amount: 100 })
+            .expect(200)
+        )
+      );
+
+      const response = await request(app)
+        .get(`/goals/${id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      expect(response.body.data.currentAmount).toBe(800);
+    });
+  });
+
+  describe('Milestones follow goal edits', () => {
+    const createGoal = async (targetAmount: number) => {
+      const response = await request(app)
+        .post('/goals/')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ title: 'Milestone Goal', targetAmount, targetDate: '2030-12-31' });
+      return response.body.data.id as string;
+    };
+    const getGoal = async (id: string) => {
+      const response = await request(app)
+        .get(`/goals/${id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return response.body.data;
+    };
+    const milestonesOf = (goal: any) =>
+      goal.milestones.map((m: any) => ({
+        percentage: m.percentage,
+        amount: m.amount,
+        isReached: m.isReached,
+      }));
+
+    it('recalculates milestone amounts and clears the ones above the new target', async () => {
+      const id = await createGoal(1000);
+      await request(app)
+        .post(`/goals/${id}/add-amount`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ amount: 1000 })
+        .expect(200);
+
+      await request(app)
+        .put(`/goals/${id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ targetAmount: 10000 })
+        .expect(200);
+
+      expect(milestonesOf(await getGoal(id))).toEqual([
+        { percentage: 25, amount: 2500, isReached: false },
+        { percentage: 50, amount: 5000, isReached: false },
+        { percentage: 75, amount: 7500, isReached: false },
+        { percentage: 100, amount: 10000, isReached: false },
+      ]);
+
+      await request(app)
+        .post(`/goals/${id}/add-amount`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ amount: 1500 })
+        .expect(200);
+
+      const reached = milestonesOf(await getGoal(id)).filter((m: any) => m.isReached);
+      expect(reached.map((m: any) => m.percentage)).toEqual([25]);
+    });
+
+    it('marks milestones when currentAmount is edited directly', async () => {
+      const id = await createGoal(1000);
+
+      await request(app)
+        .put(`/goals/${id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ currentAmount: 600 })
+        .expect(200);
+
+      const reached = milestonesOf(await getGoal(id)).filter((m: any) => m.isReached);
+      expect(reached.map((m: any) => m.percentage)).toEqual([25, 50]);
+    });
+  });
 });

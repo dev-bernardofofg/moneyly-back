@@ -16,13 +16,16 @@ export const updateOvertimeUseCase = async (
   const needsRecalc =
     data.companyId !== undefined || data.startTime !== undefined || data.endTime !== undefined;
 
-  let company = existing.company;
+  let companyId = existing.companyId;
+  let hourlyRateSnapshot = Number(existing.hourlyRateSnapshot);
   let startTime = existing.startTime;
   let endTime = existing.endTime;
 
+  // Taxa congelada: só relê a da empresa quando o registro muda de empresa.
   if (data.companyId && data.companyId !== existing.companyId) {
     const newCompany = await validateActiveCompany(data.companyId, userId);
-    company = { id: newCompany.id, name: newCompany.name };
+    companyId = newCompany.id;
+    hourlyRateSnapshot = Number(newCompany.hourlyRate);
   }
   if (data.startTime) startTime = new Date(data.startTime);
   if (data.endTime) endTime = new Date(data.endTime);
@@ -31,12 +34,10 @@ export const updateOvertimeUseCase = async (
 
   const updatePayload: Parameters<typeof overtimeRepository.update>[2] = {};
   if (data.description !== undefined) updatePayload.description = data.description || null;
-  if (data.companyId !== undefined) updatePayload.companyId = data.companyId;
+  if (companyId !== existing.companyId) updatePayload.companyId = companyId;
 
   if (needsRecalc) {
     const hoursWorked = calcHours(startTime, endTime);
-    const companyFull = await validateActiveCompany(company.id, userId);
-    const hourlyRateSnapshot = Number(companyFull.hourlyRate);
     const amount = Math.round(hoursWorked * hourlyRateSnapshot);
     const startTimeSP = toSaoPauloTimezone(startTime);
     const month = startTimeSP.getMonth() + 1;

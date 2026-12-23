@@ -101,51 +101,13 @@ export interface CarryOverFlow {
 
 export type CompareSignal = 'up' | 'down' | 'stable';
 
-export interface ComparativePeriod {
-  startDate: Date;
-  endDate: Date;
-  label: string;
-}
-
-export interface CategoryComparison {
+export interface InsightCategory {
   categoryId: string;
-  categoryName: string;
-  currentExpense: number;
-  averageExpense: number;
-  deltaPct: number | null;
-  signal: CompareSignal;
-  message: string;
-}
-
-export interface ComparativeCurrentPeriod {
-  startDate: string;
-  endDate: string;
-  label: string;
-}
-
-export interface ComparativeBasis {
-  periodsCompared: number;
-  currentPeriod: ComparativeCurrentPeriod;
-}
-
-export interface ComparativeTotals {
-  currentExpense: number;
-  averageExpense: number;
-  deltaPct: number | null;
-  signal: CompareSignal;
-}
-
-export interface ComparativeInsights {
-  basis: ComparativeBasis;
-  totals: ComparativeTotals;
-  byCategory: CategoryComparison[];
-  highlights: string[];
-}
-
-export interface CategoryExpenseAccumulator {
   name: string;
-  current: number;
-  prevSum: number;
+  amount: number;
+  averageAmount: number | null;
+  deltaPct: number | null;
+  signal: CompareSignal;
 }
 
 export interface DashboardSubscriptionsPreview {
