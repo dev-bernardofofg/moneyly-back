@@ -275,6 +275,7 @@ describe('GoalService', () => {
 
       expect(goalRepository.update).toHaveBeenCalledWith(
         mockGoalId,
+        mockUserId,
         expect.objectContaining({
           title: 'Meta Atualizada',
           targetAmount: 7500,
@@ -296,7 +297,7 @@ describe('GoalService', () => {
         title: 'Novo Título',
       });
 
-      expect(goalRepository.update).toHaveBeenCalledWith(mockGoalId, {
+      expect(goalRepository.update).toHaveBeenCalledWith(mockGoalId, mockUserId, {
         title: 'Novo Título',
       });
     });
@@ -316,6 +317,7 @@ describe('GoalService', () => {
 
       expect(goalRepository.update).toHaveBeenCalledWith(
         mockGoalId,
+        mockUserId,
         expect.objectContaining({
           targetDate: expect.any(Date),
         })
@@ -392,7 +394,7 @@ describe('GoalService', () => {
 
       expect(goalRepository.findByIdAndUserId).toHaveBeenCalledWith(mockGoalId, mockUserId);
       expect(validateGoal).toHaveBeenCalledWith(mockGoal, mockUserId);
-      expect(goalRepository.delete).toHaveBeenCalledWith(mockGoalId);
+      expect(goalRepository.delete).toHaveBeenCalledWith(mockGoalId, mockUserId);
       expect(validateDeleteGoal).toHaveBeenCalledWith(true);
       expect(result).toBe(true);
     });

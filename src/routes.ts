@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import swaggerUi from 'swagger-ui-express';
+import { docsGate } from '@core/middlewares/docs-gate';
 import { AuthRouters } from '@modules/auth';
 import { BudgetRouter } from '@modules/budget';
 import { CategoryRouter } from '@modules/category';
@@ -24,9 +25,10 @@ router.get('/health', (_req, res) => {
     status: 'OK',
     message: 'API is running',
     timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV || 'development',
   });
 });
+
+router.use(['/api-docs', '/api-docs.json'], docsGate);
 
 router.use('/api-docs', swaggerUi.serve);
 router.get(

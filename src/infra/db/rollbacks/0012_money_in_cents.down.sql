@@ -1,9 +1,14 @@
+-- OBSOLETO: não rodar. Só cobre as 11 colunas que existiam na 0012. Colunas de dinheiro criadas depois
+-- (accounts.credit_limit, transfers.amount, bill_payment_outflows.amount, card_open_bills.amount e
+-- outras) já nascem em centavos e ficariam em centavos ao lado de colunas revertidas para reais,
+-- o que corrompe valores por um fator de 100. O rollback desta migration agora é só por backup.
 -- Reverte 0012: centavos (integer) voltam para reais (numeric). Rodar à mão; o migrator não lê esta pasta.
 -- Depois, apagar a linha 0012 de drizzle.__drizzle_migrations e voltar o código para antes da migração.
 DO $$
 DECLARE
   col record;
 BEGIN
+  RAISE EXCEPTION '0012 down.sql obsoleto: restaure de backup';
   FOR col IN
     SELECT * FROM (VALUES
       ('users', 'monthly_income', 10, '0'),

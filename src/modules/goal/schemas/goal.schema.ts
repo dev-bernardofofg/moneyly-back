@@ -1,5 +1,6 @@
 import { isWithinYearsOfToday } from '@core/helpers/dates';
 import { BUSINESS_DATE_MAX_PAST_YEARS } from '@core/helpers/dates.constants';
+import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
 import { z } from 'zod';
 import { GOAL_TARGET_DATE_MAX_YEARS } from '../goal.constants';
 
@@ -28,7 +29,7 @@ export const createSavingsGoalSchema = z.object({
         .number({ invalid_type_error: 'O valor deve ser um número válido.' })
         .positive('O valor alvo deve ser maior que zero.')
         .int('O valor deve ser em centavos (inteiro).')
-        .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.')
+        .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
     ),
   targetDate: z
     .string({
@@ -60,7 +61,7 @@ export const updateSavingsGoalSchema = z.object({
         .number()
         .positive('O valor alvo deve ser maior que zero.')
         .int('O valor deve ser em centavos (inteiro).')
-        .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.')
+        .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
     )
     .optional(),
   targetDate: z
@@ -103,6 +104,6 @@ export const addAmountToGoalSchema = z.object({
         .number({ invalid_type_error: 'O valor deve ser um número válido.' })
         .positive('O valor deve ser maior que zero.')
         .int('O valor deve ser em centavos (inteiro).')
-        .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.')
+        .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
     ),
 });

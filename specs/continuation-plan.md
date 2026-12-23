@@ -31,7 +31,7 @@ O check-in semanal (F21) está implementado:
   `through` em `data_through`. Chaves fracas (`:pdf`, `:unknown`) nunca são salvas;
 - o lembrete `check_in_reminder` sai quando uma conta está atrasada ou vazia, no máximo um por 7 dias,
   e abre `/check-in`;
-- `pnpm db:reset-user <email> [--confirm]` recomeça os dados financeiros de um usuário;
+- `pnpm db:reset-user <email> [--confirm --expect-host=<host>]` recomeça os dados financeiros de um usuário;
 - `GET /overview/planner` saiu. Os módulos e as tabelas de orçamento e meta continuam no back; o front
   não os usa mais.
 
@@ -165,7 +165,7 @@ inconsistências.
 1. Estabilizar banco e testes integrados.
 2. Remover a busca provisória de período.
 3. Aplicar a virada do F21: publicar back e front, fazer backup, rodar `pnpm db:reset-user <email>`
-   sem `--confirm` e conferir as contagens, rodar com `--confirm`, informar o saldo inicial de cada
+   sem `--confirm` e conferir as contagens, rodar com `--confirm --expect-host=<host da linha "Banco:">`, informar o saldo inicial de cada
    conta e reimportar faturas e extratos. O usuário faz o backup e executa o script, que nunca roda em
    CI contra produção.
 4. Validar durante dois períodos financeiros, um registro por check-in.

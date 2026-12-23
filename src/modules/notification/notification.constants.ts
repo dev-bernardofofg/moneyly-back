@@ -12,6 +12,9 @@ export const CHECK_IN_REMINDER_INTERVAL_DAYS = 7;
 export const DEFAULT_PUSH_URL = '/';
 export const PUSH_BADGE = '/icons/badge.png';
 export const FCM_MAX_BATCH_SIZE = 500;
+
+// Teto de aparelhos por usuário: sem ele dava para inflar o fan-out do envio em lote.
+export const MAX_DEVICES_PER_USER = 10;
 export const FID_LOG_PREFIX_LENGTH = 8;
 
 export const DEAD_DEVICE_CODES = new Set([

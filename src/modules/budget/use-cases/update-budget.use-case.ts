@@ -11,7 +11,7 @@ export const updateBudgetUseCase = async (
   await requireUser(userId);
   await validateBudgetExists(budgetId, userId);
 
-  const budget = await budgetRepository.update(budgetId, {
+  const budget = await budgetRepository.update(budgetId, userId, {
     monthlyLimit: data.monthlyLimit,
   });
 

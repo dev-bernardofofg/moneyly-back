@@ -1,4 +1,4 @@
-import { format } from 'date-fns';
+import { formatBrazilianDate } from '@core/helpers/dates';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
 import type { CategorizedFlowItem } from '@modules/transaction/transaction.types';
@@ -39,7 +39,7 @@ export const getRecentTransactions = (
       id: tx.id,
       type: tx.type,
       amount: Number(tx.amount),
-      date: format(new Date(tx.date), 'dd/MM/yyyy'),
+      date: formatBrazilianDate(tx.date),
       category: tx.category.name,
       description: tx.description || '',
     }));

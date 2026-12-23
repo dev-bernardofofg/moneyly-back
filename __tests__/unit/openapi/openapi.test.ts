@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { generateOpenApiDocument } from '@core/openapi/generate';
 
@@ -18,8 +18,14 @@ const MODULE_ROUTER_PREFIX: Record<string, string> = {
   'transaction/transaction.router.ts': '/transactions',
   'overview/overview.router.ts': '/overview',
   'account-management/account-management.router.ts': '/accounts',
+  'transfer/transfer.router.ts': '/transfers',
   // Montado na raiz: os paths já vêm completos.
   'subscription/subscription.router.ts': '',
+};
+
+// Declarados fora de src/modules (routes.ts e o cron autenticado por CRON_SECRET).
+const ROUTES_OUTSIDE_MODULES: Record<string, true> = {
+  'get /health': true,
 };
 
 const MODULES_DIR = join(__dirname, '../../../src/modules');
@@ -104,6 +110,19 @@ describe('openapi generator', () => {
     expect(page?.schema?.type).toBe('integer');
   });
 
+  it.each([
+    ['RecentTransactionItem', 'amount'],
+    ['DashboardStats', 'balance'],
+    ['DashboardStats', 'remainingBudget'],
+    ['MonthlySummaryItem', 'expense'],
+    ['OvertimeSummary', 'totalAmount'],
+    ['SubscriptionCandidate', 'averageAmount'],
+  ])('declares %s.%s as an integer amount in cents', (schema, field) => {
+    const d = doc as unknown as Record<string, any>;
+
+    expect(d.components.schemas[schema].properties[field].type).toBe('integer');
+  });
+
   it('does not emit allOf:[{$ref},{nullable}] (canonical nullable+allOf)', () => {
     const d = doc as unknown as Record<string, unknown>;
     let bad = 0;
@@ -131,5 +150,25 @@ describe('openapi generator', () => {
       (r) => !(doc.paths as Record<string, Record<string, unknown>>)?.[r.path]?.[r.method]
     );
     expect(missing).toEqual([]);
+  });
+
+  it('router↔openapi regression: every router file under modules is scanned', () => {
+    const routers = readdirSync(MODULES_DIR, { recursive: true, encoding: 'utf-8' })
+      .map((file) => file.replace(/\\/g, '/'))
+      .filter((file) => file.endsWith('.router.ts'));
+
+    expect(routers.filter((file) => !(file in MODULE_ROUTER_PREFIX))).toEqual([]);
+  });
+
+  it('router↔openapi regression: every documented endpoint has a router', () => {
+    const declared = new Set(scanRouters().map((r) => `${r.method} ${r.path}`));
+    const orphans: string[] = [];
+    for (const [path, item] of Object.entries(doc.paths ?? {})) {
+      for (const method of Object.keys(item)) {
+        const key = `${method} ${path}`;
+        if (!declared.has(key) && !(key in ROUTES_OUTSIDE_MODULES)) orphans.push(key);
+      }
+    }
+    expect(orphans).toEqual([]);
   });
 });

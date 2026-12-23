@@ -51,18 +51,21 @@ export const goalRepository: IGoalRepository = {
       .orderBy(desc(goals.createdAt));
   },
 
-  async update(id: string, data: Partial<NewGoal>): Promise<Goal | null> {
+  async update(id: string, userId: string, data: Partial<NewGoal>): Promise<Goal | null> {
     const [goal] = await db
       .update(goals)
       .set({ ...data, updatedAt: new Date() })
-      .where(eq(goals.id, id))
+      .where(and(eq(goals.id, id), eq(goals.userId, userId)))
       .returning();
     if (goal == null) return null;
     return goal;
   },
 
-  async delete(id: string): Promise<boolean> {
-    const result = await db.delete(goals).where(eq(goals.id, id)).returning();
+  async delete(id: string, userId: string): Promise<boolean> {
+    const result = await db
+      .delete(goals)
+      .where(and(eq(goals.id, id), eq(goals.userId, userId)))
+      .returning();
     return result.length > 0;
   },
 

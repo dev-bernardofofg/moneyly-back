@@ -2,11 +2,12 @@
  * Converte em transferência as transações de caixinha já importadas de UM usuário (destrutivo).
  * "Aplicação RDB" vira dinheiro guardado (conta → caixinha); "Resgate RDB", dinheiro resgatado.
  *
- * Uso: pnpm db:convert-savings <email> [--confirm]
+ * Uso: pnpm db:convert-savings <email> [--confirm --expect-host=<host>]
  * Sem --confirm a conversão roda e é desfeita: mostra os números e confere o saldo, nada é gravado.
  * Faça backup antes de confirmar e crie a caixinha pelo app antes de rodar.
  */
 import { and, eq, gt, inArray, isNotNull, sql, TransactionRollbackError } from 'drizzle-orm';
+import { assertExpectedHost, readExpectedHost } from './expected-host.util';
 import { db, disconnectDB } from '@infra/db';
 import { accounts, billPaymentOutflows, transactions, transfers, users } from '@infra/db/schema';
 import type { Account } from '@infra/db/schema.types';
@@ -199,9 +200,11 @@ async function main() {
   const args = process.argv.slice(2);
   const confirm = args.includes('--confirm');
   const email = args.find((arg) => !arg.startsWith('--'));
-  if (!email) throw new Error('Uso: pnpm db:convert-savings <email> [--confirm]');
+  if (!email)
+    throw new Error('Uso: pnpm db:convert-savings <email> [--confirm --expect-host=<host>]');
 
   console.log(`Banco: ${describeTarget()}`);
+  if (confirm) assertExpectedHost(process.env.DATABASE_URL || '', readExpectedHost(args));
   const result = await convertSavingsMoves(email, { confirm });
   console.log(`Guardar (conta → caixinha): ${result.deposits} · ${money(result.depositsTotal)}`);
   console.log(

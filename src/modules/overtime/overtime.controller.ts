@@ -1,4 +1,5 @@
 import { formatCents } from '@core/helpers/amount';
+import { buildCsv, neutralizeFormula } from '@core/helpers/csv';
 import {
   formatBrazilianDate,
   formatBrazilianTime,
@@ -59,13 +60,13 @@ export const exportOvertimeCsv = asyncHandler<AuthRequest>(async (req, res) => {
 
   const headers = ['Empresa', 'Data', 'Início', 'Fim', 'Horas', 'Valor (R$)', 'Descrição'];
   const rows = records.map((r) => [
-    r.company.name,
+    neutralizeFormula(r.company.name),
     formatBrazilianDate(r.startTime),
     formatBrazilianTime(r.startTime),
     formatBrazilianTime(r.endTime),
     formatHoursDecimal(Number(r.hoursWorked)),
     formatCents(r.amount),
-    r.description === null ? '' : r.description,
+    r.description === null ? '' : neutralizeFormula(r.description),
   ]);
 
   // Resumo depois de uma linha em branco: a tabela continua somável na planilha.
@@ -80,13 +81,15 @@ export const exportOvertimeCsv = asyncHandler<AuthRequest>(async (req, res) => {
   if (totals.byCompany.length > 1) {
     summary.push([], ['Por empresa', 'Horas', 'Valor (R$)']);
     for (const company of totals.byCompany) {
-      summary.push([company.name, formatHoursDecimal(company.hours), formatCents(company.amount)]);
+      summary.push([
+        neutralizeFormula(company.name),
+        formatHoursDecimal(company.hours),
+        formatCents(company.amount),
+      ]);
     }
   }
 
-  const csv = [headers, ...rows, ...summary]
-    .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'))
-    .join('\r\n');
+  const csv = buildCsv([headers, ...rows, ...summary]);
 
   const filename = `horas-extras-${formatIsoDateSaoPaulo(new Date())}.csv`;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');

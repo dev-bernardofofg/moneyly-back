@@ -185,6 +185,32 @@ describe('Transaction Endpoints', () => {
     });
   });
 
+  describe('GET /transactions/export', () => {
+    it('neutralizes spreadsheet formulas in free text cells', async () => {
+      await request(app)
+        .post('/transactions/create')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          type: 'expense',
+          title: '=HYPERLINK("https://x.test";"clique")',
+          amount: 1000,
+          category: categoryId,
+          description: '@cmd',
+          date: new Date().toISOString(),
+        })
+        .expect(201);
+
+      const response = await request(app)
+        .get('/transactions/export')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      expect(response.text).toContain('"\'=HYPERLINK(""https://x.test"";""clique"")"');
+      expect(response.text).toContain('"\'@cmd"');
+      expect(response.text).not.toContain('"=HYPERLINK');
+    });
+  });
+
   describe('PUT /transactions/:id', () => {
     it('updates a transaction successfully', async () => {
       const updateData = {

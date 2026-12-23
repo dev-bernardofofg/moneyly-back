@@ -5,7 +5,7 @@ export const deleteGoalUseCase = async (userId: string, goalId: string) => {
   const goal = await goalRepository.findByIdAndUserId(goalId, userId);
   validateGoal(goal, userId);
 
-  const deleted = await goalRepository.delete(goalId);
+  const deleted = await goalRepository.delete(goalId, userId);
   validateDeleteGoal(deleted);
   return deleted;
 };

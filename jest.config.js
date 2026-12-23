@@ -22,6 +22,13 @@ module.exports = {
     '!src/infra/db/seed.ts',
   ],
   coverageDirectory: 'coverage',
+  // Piso por pasta de risco, só vale com --coverage (pnpm test:coverage). Abaixo do medido de
+  // propósito: o objetivo é impedir regressão, não perseguir número.
+  coverageThreshold: {
+    './src/core/middlewares/': { statements: 90, branches: 85 },
+    './src/modules/auth/': { statements: 70, branches: 40 },
+    './src/modules/financial-period/': { statements: 85, branches: 75 },
+  },
   coverageReporters: ['text', 'lcov', 'html'],
   projects: [
     {

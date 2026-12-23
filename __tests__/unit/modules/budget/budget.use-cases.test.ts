@@ -95,7 +95,7 @@ describe('card refunds in budgets', () => {
   });
 
   it('getBudgetProgressByCategoryUseCase nets the card refund from the spent', async () => {
-    budgetRepo.findByCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
     txRepo.findByPeriodId.mockResolvedValue(rows as never);
 
     const r = await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
@@ -221,7 +221,7 @@ describe('updateBudgetUseCase', () => {
     const r = await updateBudgetUseCase(USER, 'b1', { monthlyLimit: 2000 });
 
     expect(mockedValidateBudgetExists).toHaveBeenCalledWith('b1', USER);
-    expect(budgetRepo.update).toHaveBeenCalledWith('b1', {
+    expect(budgetRepo.update).toHaveBeenCalledWith('b1', USER, {
       monthlyLimit: 2000,
     });
     expect(r).toEqual({ id: 'b1' });
@@ -242,7 +242,7 @@ describe('deleteBudgetUseCase', () => {
     const r = await deleteBudgetUseCase(USER, 'b1');
 
     expect(mockedValidateBudgetExists).toHaveBeenCalledWith('b1', USER);
-    expect(budgetRepo.delete).toHaveBeenCalledWith('b1');
+    expect(budgetRepo.delete).toHaveBeenCalledWith('b1', USER);
     expect(r).toBe(true);
   });
 });
@@ -290,7 +290,7 @@ describe('getBudgetProgressUseCase with the card bill', () => {
 
 describe('getBudgetProgressByCategory', () => {
   it('no budget → safe 0%', async () => {
-    budgetRepo.findByCategoryId.mockResolvedValue(null);
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue(null);
 
     const r = await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
 
@@ -298,7 +298,7 @@ describe('getBudgetProgressByCategory', () => {
   });
 
   it('with budget computes percentage/status', async () => {
-    budgetRepo.findByCategoryId.mockResolvedValue({
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue({
       monthlyLimit: 1000,
     } as never);
     txRepo.findByPeriodId.mockResolvedValue([expense('950')] as never);
@@ -310,7 +310,7 @@ describe('getBudgetProgressByCategory', () => {
   });
 
   it('counts the unposted part of the card bill in its category', async () => {
-    budgetRepo.findByCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue({ monthlyLimit: 1000 } as never);
     txRepo.findByPeriodId.mockResolvedValue([expense('500')] as never);
     mockedUnposted.mockResolvedValue([unpostedRow(250), unpostedRow(900, 'other')]);
 

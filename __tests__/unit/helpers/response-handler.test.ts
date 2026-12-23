@@ -25,6 +25,22 @@ describe('ResponseHandler', () => {
       });
     });
 
+    it('keeps user text that looks like a decimal number untouched', () => {
+      const data = { title: '12.50', hoursWorked: '8.50' };
+      ResponseHandler.success(mockRes, data);
+
+      expect(mockRes.json).toHaveBeenCalledWith({ data: { title: '12.50', hoursWorked: '8.50' } });
+    });
+
+    it('keeps user text that looks like a decimal number untouched in a page', () => {
+      const data = [{ title: '12.50' }];
+      ResponseHandler.paginated(mockRes, data, { page: 1, limit: 10, total: 1, totalPages: 1 });
+
+      expect(mockRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({ data: [{ title: '12.50' }] })
+      );
+    });
+
     it('deve incluir mensagem quando fornecida', () => {
       const data = { id: '1' };
       const message = 'Operação realizada com sucesso';

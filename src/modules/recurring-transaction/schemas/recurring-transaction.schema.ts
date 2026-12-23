@@ -4,6 +4,7 @@ import {
   BUSINESS_DATE_MAX_PAST_YEARS,
   BUSINESS_DATE_WINDOW_MESSAGE,
 } from '@core/helpers/dates.constants';
+import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
 import { z } from 'zod';
 import { MAX_TOTAL_INSTALLMENTS } from '../recurring-transaction.constants';
 
@@ -21,7 +22,7 @@ const amountField = z
       .number({ invalid_type_error: 'O valor deve ser um número válido.' })
       .positive('O valor deve ser maior que zero.')
       .int('O valor deve ser em centavos (inteiro).')
-      .max(999999999, 'O valor não pode ser maior que R$ 9.999.999,99.')
+      .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
   );
 
 const recurringTransactionBaseSchema = z.object({
