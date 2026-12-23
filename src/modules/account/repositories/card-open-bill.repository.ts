@@ -27,8 +27,8 @@ export const cardOpenBillRepository = {
     return row!;
   },
 
-  async remove(key: CardOpenBillKey): Promise<boolean> {
-    const rows = await db.delete(cardOpenBills).where(byKey(key)).returning();
+  async remove(key: CardOpenBillKey, executor: DbExecutor = db): Promise<boolean> {
+    const rows = await executor.delete(cardOpenBills).where(byKey(key)).returning();
     return rows.length > 0;
   },
 

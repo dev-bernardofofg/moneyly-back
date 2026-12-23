@@ -1,6 +1,6 @@
 import type { Account, NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor, DbTransaction } from '@modules/financial-period/financial-period.types';
 import type {
   BillingData,
   BillLine,
@@ -41,7 +41,7 @@ export interface ITransactionRepository {
     userId: string,
     updateData: Partial<Omit<NewTransaction, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>
   ): Promise<Transaction | null>;
-  delete(id: string, userId: string): Promise<Transaction | null>;
+  delete(id: string, userId: string, executor?: DbExecutor): Promise<Transaction | null>;
   findAllByUserId(userId: string): Promise<TransactionWithCategory[]>;
   findByPeriodId(userId: string, periodId: string): Promise<TransactionWithCategory[]>;
   findByPeriodIdOrDate(
@@ -59,7 +59,12 @@ export interface ITransactionRepository {
     accountId: string,
     scope: ReconcileScope
   ): Promise<ReconcileCandidateRow[]>;
-  linkImported(id: string, userId: string, data: LinkImportedData): Promise<boolean>;
+  linkImported(
+    id: string,
+    userId: string,
+    data: LinkImportedData,
+    executor?: DbExecutor
+  ): Promise<boolean>;
   findRecentTitleCategories(userId: string, limit: number): Promise<TitleCategory[]>;
   findLinkedSince(userId: string, since: Date): Promise<LinkedTransactionRow[]>;
   sumCardBillByAccountAndCategory(
@@ -75,7 +80,8 @@ export interface ITransactionRepository {
   ): Promise<TransferCandidate[]>;
   findTransferCandidateById(
     id: string,
-    userId: string
+    userId: string,
+    executor?: DbExecutor
   ): Promise<TransferCandidateWithAccountType | null>;
   sumByPeriodAndCategory(userId: string, periodIds: string[]): Promise<PeriodCategoryTotal[]>;
   sumSignedSince(userId: string, accountId: string, since: Date): Promise<number>;
@@ -91,8 +97,10 @@ export interface ITransactionRepository {
     data: BillingData,
     executor?: DbExecutor
   ): Promise<void>;
+  runInTransaction<T>(work: (tx: DbTransaction) => Promise<T>): Promise<T>;
   createManyImported(
-    rows: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>[]
+    rows: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>[],
+    executor?: DbExecutor
   ): Promise<Transaction[]>;
 }
 

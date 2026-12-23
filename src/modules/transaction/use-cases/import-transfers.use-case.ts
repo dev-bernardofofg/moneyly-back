@@ -1,4 +1,5 @@
 import { BadRequestError } from '@core/errors';
+import type { DbExecutor } from '@modules/financial-period/financial-period.types';
 import type { Account } from '@infra/db/schema.types';
 import { validateActiveAccount } from '@modules/account/validations/account.validation';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
@@ -49,15 +50,20 @@ export const findTransferMatches = async (
 };
 
 /**
- * Junta a linha importada e a transação da outra conta numa transferência: a transação some
- * (deixa de contar como receita/despesa) e os dois external ids ficam na transferência.
+ * Confere, sem gravar, que a outra ponta ainda é uma transação de outra conta corrente com o mesmo
+ * valor e tipo oposto. Quem confirma roda isto para todas as linhas antes de abrir a transação.
  */
-export const convertToTransfer = async (
+export const assertTransferTarget = async (
   userId: string,
   account: Account,
-  row: StatementTransferRow
+  row: StatementTransferRow,
+  executor?: DbExecutor
 ) => {
-  const other = await transactionRepository.findTransferCandidateById(row.transferOf, userId);
+  const other = await transactionRepository.findTransferCandidateById(
+    row.transferOf,
+    userId,
+    executor
+  );
   const isPair =
     other &&
     other.accountType === 'checking' &&
@@ -67,43 +73,81 @@ export const convertToTransfer = async (
   if (account.type !== 'checking' || !isPair) {
     throw new BadRequestError('A transação indicada não é a outra ponta desta transferência');
   }
+  return other;
+};
+
+/**
+ * Junta a linha importada e a transação da outra conta numa transferência: a transação some
+ * (deixa de contar como receita/despesa) e os dois external ids ficam na transferência.
+ */
+export const convertToTransfer = async (
+  userId: string,
+  account: Account,
+  row: StatementTransferRow,
+  executor?: DbExecutor
+) => {
+  // Relida pelo executor: duas linhas para a mesma outra ponta não passam pelas duas.
+  const other = await assertTransferTarget(userId, account, row, executor);
 
   const incoming = row.type === 'income';
-  const transfer = await transferRepository.create({
-    userId,
-    fromAccountId: incoming ? other.accountId : account.id,
-    toAccountId: incoming ? account.id : other.accountId,
-    amount: row.amount,
-    // A data da saída é quando o dinheiro deixou de estar disponível.
-    date: incoming ? other.date : row.date,
-    description: null,
-    fromExternalId: incoming ? other.externalId : row.externalId,
-    toExternalId: incoming ? row.externalId : other.externalId,
-  });
-  await transactionRepository.delete(other.id, userId);
+  const transfer = await transferRepository.create(
+    {
+      userId,
+      fromAccountId: incoming ? other.accountId : account.id,
+      toAccountId: incoming ? account.id : other.accountId,
+      amount: row.amount,
+      // A data da saída é quando o dinheiro deixou de estar disponível.
+      date: incoming ? other.date : row.date,
+      description: null,
+      fromExternalId: incoming ? other.externalId : row.externalId,
+      toExternalId: incoming ? row.externalId : other.externalId,
+    },
+    executor
+  );
+  await transactionRepository.delete(other.id, userId, executor);
   return transfer;
+};
+
+/**
+ * Confere, sem gravar, que a linha é um movimento de caixinha e a caixinha está ativa.
+ */
+export const assertSavingsMove = async (
+  userId: string,
+  account: Account,
+  row: StatementSavingsRow
+) => {
+  const savings = await validateActiveAccount(row.savingsAccountId, userId);
+  const direction = savingsDirectionOf(row.title, row.type);
+  if (account.type !== 'checking' || savings.type !== 'savings' || direction === null) {
+    throw new BadRequestError('A linha não é um movimento de caixinha');
+  }
+  return { savings, direction };
 };
 
 /**
  * Dinheiro guardado ou resgatado: a caixinha não tem extrato, então só a ponta da conta
  * corrente leva o id do arquivo. Reimportar o arquivo reconhece a linha por esse id.
  */
-export const moveToSavings = async (userId: string, account: Account, row: StatementSavingsRow) => {
-  const savings = await validateActiveAccount(row.savingsAccountId, userId);
-  const direction = savingsDirectionOf(row.title, row.type);
-  if (account.type !== 'checking' || savings.type !== 'savings' || direction === null) {
-    throw new BadRequestError('A linha não é um movimento de caixinha');
-  }
+export const moveToSavings = async (
+  userId: string,
+  account: Account,
+  row: StatementSavingsRow,
+  executor?: DbExecutor
+) => {
+  const { savings, direction } = await assertSavingsMove(userId, account, row);
 
   const deposit = direction === 'deposit';
-  return transferRepository.create({
-    userId,
-    fromAccountId: deposit ? account.id : savings.id,
-    toAccountId: deposit ? savings.id : account.id,
-    amount: row.amount,
-    date: row.date,
-    description: null,
-    fromExternalId: deposit ? row.externalId : null,
-    toExternalId: deposit ? null : row.externalId,
-  });
+  return transferRepository.create(
+    {
+      userId,
+      fromAccountId: deposit ? account.id : savings.id,
+      toAccountId: deposit ? savings.id : account.id,
+      amount: row.amount,
+      date: row.date,
+      description: null,
+      fromExternalId: deposit ? row.externalId : null,
+      toExternalId: deposit ? null : row.externalId,
+    },
+    executor
+  );
 };

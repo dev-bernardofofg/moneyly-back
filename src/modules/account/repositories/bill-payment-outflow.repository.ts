@@ -4,9 +4,9 @@ import { billPaymentOutflows } from '@infra/db/schema';
 import type { IBillPaymentOutflowRepository } from './IBillPaymentOutflowRepository';
 
 export const billPaymentOutflowRepository = {
-  async createMany(rows) {
+  async createMany(rows, executor = db) {
     if (rows.length === 0) return;
-    await db
+    await executor
       .insert(billPaymentOutflows)
       .values(rows)
       .onConflictDoNothing({

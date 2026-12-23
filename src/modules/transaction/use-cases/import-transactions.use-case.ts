@@ -10,6 +10,7 @@ import { cardOpenBillRepository } from '@modules/account/repositories/card-open-
 import { isBill, isWeakStatementKey, requiredAccountType } from '../helpers/statement-key';
 import { assertAccountType, findStatementAccount } from '../helpers/statement-account';
 import { BadRequestError } from '@core/errors';
+import type { NewTransaction } from '@infra/db/schema.types';
 import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
 import {
@@ -23,7 +24,13 @@ import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
 import { salaryOfPendingRows } from './salary-of-rows.use-case';
-import { convertToTransfer, findTransferMatches, moveToSavings } from './import-transfers.use-case';
+import {
+  assertSavingsMove,
+  assertTransferTarget,
+  convertToTransfer,
+  findTransferMatches,
+  moveToSavings,
+} from './import-transfers.use-case';
 import {
   buildImportCategorySuggester,
   isBillPayment,
@@ -318,7 +325,7 @@ export const confirmTransactionImportUseCase = async (
   // Um período por dia que o decide, não por linha: extratos têm dezenas de lançamentos no
   // mesmo dia (e numa fatura todas as compras fecham no mesmo dia).
   const periodByDay = new Map<string, string>();
-  const rows = [];
+  const rows: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>[] = [];
   for (const item of transactionItems) {
     let salary: SalaryRecurrenceDay | null = null;
     let recurringTransactionId: string | null = null;
@@ -355,60 +362,26 @@ export const confirmTransactionImportUseCase = async (
     });
   }
 
-  // Sem notificação por linha: importar 80 lançamentos não pode virar 80 pushes.
-  const created = await transactionRepository.createManyImported(rows);
-  await financialPeriodService.settleRows(
-    userId,
-    created.map(({ id }) => id)
-  );
-
-  // A fatura em PDF substitui o valor informado. O arquivo pode trazer o vencimento empurrado
-  // (fim de semana), e o informado está no dia do cadastro do cartão.
-  if (billDueDate && account.type === 'credit_card') {
-    await cardOpenBillRepository.remove({
-      userId,
-      accountId: account.id,
-      dueDate: nearestDueDate(account.dueDay!, billDueDate),
-    });
-  }
-
-  const billsPaid = await registerImportedBillPayments(userId, account, billPayments);
-
-  // Na fatura a linha é só o crédito do pagamento: o dinheiro sai quando vem o extrato da conta.
-  if (account.type === 'checking') {
-    await billPaymentOutflowRepository.createMany(
-      billPayments
-        .filter((payment) => payment.type === 'expense')
-        .map(({ externalId, amount, date }) => ({
-          userId,
-          accountId: account.id,
-          amount,
-          date,
-          externalId,
-        }))
-    );
-  }
-
+  // Tudo que depende de outra linha é conferido antes de abrir a transação: erro de validação
+  // não pode deixar metade do arquivo gravada.
+  const transferIds = new Set<string>();
   for (const item of transferItems) {
-    await convertToTransfer(userId, account, { ...item, transferOf: item.transferOf! });
+    if (transferIds.has(item.transferOf!)) {
+      throw new BadRequestError(
+        'Mais de uma linha aponta para a mesma outra ponta da transferência'
+      );
+    }
+    transferIds.add(item.transferOf!);
+    await assertTransferTarget(userId, account, { ...item, transferOf: item.transferOf! });
   }
-
   for (const item of savingsItems) {
-    await moveToSavings(userId, account, { ...item, savingsAccountId: item.savingsAccountId! });
+    await assertSavingsMove(userId, account, { ...item, savingsAccountId: item.savingsAccountId! });
   }
-
-  // Já lançada no app: a linha confirma o lançamento (id do arquivo + valor real), sem duplicar.
-  let linked = 0;
   for (const item of linkItems) {
     const existing = await transactionRepository.findByIdAndUserId(item.duplicateOf!, userId);
     if (!existing || existing.accountId !== account.id || existing.type !== item.type) {
       throw new BadRequestError('O lançamento indicado não pertence a esta conta');
     }
-    const wasLinked = await transactionRepository.linkImported(existing.id, userId, {
-      externalId: item.externalId,
-      amount: item.amount,
-    });
-    if (wasLinked) linked++;
   }
 
   // DTEND futuro não pode marcar a conta como em dia além de hoje (nem vazar a ocorrência de
@@ -417,12 +390,90 @@ export const confirmTransactionImportUseCase = async (
   const capped = (date: Date) => (date > today ? today : date);
   let dueDate: Date | null = null;
   if (billDueDate != null) dueDate = billDueDate;
-  await accountRepository.recordImport(account.id, userId, {
-    statementKey: isWeakStatementKey(accountKey) ? undefined : accountKey,
-    from: from ? capped(from) : null,
-    through: capped(through),
-    dueDate,
+
+  // Sem notificação por linha: importar 80 lançamentos não pode virar 80 pushes.
+  const { created, linked } = await transactionRepository.runInTransaction(async (tx) => {
+    const inserted = await transactionRepository.createManyImported(rows, tx);
+
+    // A fatura em PDF substitui o valor informado. O arquivo pode trazer o vencimento empurrado
+    // (fim de semana), e o informado está no dia do cadastro do cartão.
+    if (billDueDate && account.type === 'credit_card') {
+      await cardOpenBillRepository.remove(
+        {
+          userId,
+          accountId: account.id,
+          dueDate: nearestDueDate(account.dueDay!, billDueDate),
+        },
+        tx
+      );
+    }
+
+    // Na fatura a linha é só o crédito do pagamento: o dinheiro sai quando vem o extrato da conta.
+    if (account.type === 'checking') {
+      await billPaymentOutflowRepository.createMany(
+        billPayments
+          .filter((payment) => payment.type === 'expense')
+          .map(({ externalId, amount, date }) => ({
+            userId,
+            accountId: account.id,
+            amount,
+            date,
+            externalId,
+          })),
+        tx
+      );
+    }
+
+    for (const item of transferItems) {
+      await convertToTransfer(userId, account, { ...item, transferOf: item.transferOf! }, tx);
+    }
+
+    for (const item of savingsItems) {
+      await moveToSavings(
+        userId,
+        account,
+        { ...item, savingsAccountId: item.savingsAccountId! },
+        tx
+      );
+    }
+
+    // Já lançada no app: a linha confirma o lançamento (id do arquivo + valor real), sem duplicar.
+    let linkedCount = 0;
+    for (const item of linkItems) {
+      const wasLinked = await transactionRepository.linkImported(
+        item.duplicateOf!,
+        userId,
+        { externalId: item.externalId, amount: item.amount },
+        tx
+      );
+      if (wasLinked) linkedCount++;
+    }
+
+    await accountRepository.recordImport(
+      account.id,
+      userId,
+      {
+        statementKey: isWeakStatementKey(accountKey) ? undefined : accountKey,
+        from: from ? capped(from) : null,
+        through: capped(through),
+        dueDate,
+      },
+      tx
+    );
+    return { created: inserted, linked: linkedCount };
   });
+
+  // Depois do commit: leem as linhas recém-gravadas. Falha aqui não desfaz a importação.
+  await financialPeriodService.settleRows(
+    userId,
+    created.map(({ id }) => id)
+  );
+  let billsPaid = 0;
+  try {
+    billsPaid = await registerImportedBillPayments(userId, account, billPayments);
+  } catch (error) {
+    logger.error('[transactions] marking imported bill payments failed', error as Error);
+  }
 
   return {
     created: created.length,

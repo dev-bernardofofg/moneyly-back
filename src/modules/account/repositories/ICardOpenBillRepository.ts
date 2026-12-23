@@ -8,7 +8,7 @@ export type CardOpenBillValue = CardOpenBillKey & { amount: number; informedAt: 
 export interface ICardOpenBillRepository {
   findByUserId(userId: string): Promise<CardOpenBill[]>;
   upsert(value: CardOpenBillValue): Promise<CardOpenBill>;
-  remove(key: CardOpenBillKey): Promise<boolean>;
+  remove(key: CardOpenBillKey, executor?: DbExecutor): Promise<boolean>;
   replace(
     removed: CardOpenBillKey[],
     added: CardOpenBillValue[],

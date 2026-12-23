@@ -78,8 +78,13 @@ export const accountRepository = {
   // GREATEST: reenviar um extrato antigo nunca recua a cobertura já registrada.
   // Sem statementKey mudam só a cobertura e o período do último arquivo. A chave é única por
   // usuário: quem a tinha perde, a última escolha vence.
-  async recordImport(id: string, userId: string, data: AccountImportRecord): Promise<void> {
-    await db.transaction(async (tx) => {
+  async recordImport(
+    id: string,
+    userId: string,
+    data: AccountImportRecord,
+    executor: DbExecutor = db
+  ): Promise<void> {
+    await executor.transaction(async (tx) => {
       if (data.statementKey) {
         await tx
           .update(accounts)
