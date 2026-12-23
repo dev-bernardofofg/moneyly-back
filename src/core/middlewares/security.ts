@@ -1,6 +1,6 @@
 import cors from 'cors';
 import express from 'express';
-import rateLimit, { Options } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from '../config/env';
 import { ForbiddenError } from '../errors';
@@ -13,9 +13,9 @@ import {
   REFRESH_RATE_LIMIT_MAX,
 } from './security.constants';
 import { readEmail } from './security.util';
-import { CorsCallback } from './security.types';
+import { CorsCallback, IRateLimitOptions } from './security.types';
 
-const buildRateLimit = (options: Partial<Options> & { max: number; message: string }) =>
+const buildRateLimit = (options: IRateLimitOptions) =>
   rateLimit({
     windowMs: env.RATE_LIMIT_WINDOW_MS,
     standardHeaders: true,
