@@ -316,6 +316,19 @@ describe('previewTransactionImportUseCase invalid rows', () => {
     expect(result.discardedRows).toBe(3);
   });
 
+  it('refuses a file whose end date the confirmation would refuse', async () => {
+    jest.mocked(isPdf).mockReturnValue(false);
+    jest.mocked(parseOfx).mockReturnValue({
+      accountKey: 'bank:1',
+      through: spMidnight('2099-01-01'),
+      transactions: [good],
+    } as never);
+
+    await expect(previewTransactionImportUseCase(USER_ID, 'JVBERi0x')).rejects.toThrow(
+      'A data deve estar entre'
+    );
+  });
+
   it('refuses a file with more rows than the confirmation takes in one request', async () => {
     const rows = Array.from({ length: 2001 }, (_, index) => ({
       ...good,

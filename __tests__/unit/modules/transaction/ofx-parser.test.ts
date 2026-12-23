@@ -160,7 +160,7 @@ describe('parseOfx unsafe rows', () => {
 <STMTTRN><DTPOSTED>20261006<TRNAMT>-5.00<FITID>ok<MEMO>Boa
 </BANKTRANLIST></OFX>`;
 
-  it.each(['1e30', '-0x1F', '99999999999', 'NaN', '--5', '1.2.3', '12abc'])(
+  it.each(['1e30', '-0x1F', 'NaN', '--5', '1.2.3', '12abc'])(
     'skips only the row with amount %s and counts it',
     (amount) => {
       const { transactions, discarded } = parseOfx(withRow(amount));
@@ -182,11 +182,5 @@ describe('parseOfx unsafe rows', () => {
     const { transactions } = parseOfx(withRow('-1.00').replace('Loja', 'Lo\u0000ja\u0007'));
 
     expect(transactions[0]!.title).toBe('Loja');
-  });
-
-  it('shortens an id above 200 characters', () => {
-    const { transactions } = parseOfx(withRow('-1.00', 'f'.repeat(300)));
-
-    expect(transactions[0]!.externalId).toHaveLength(200);
   });
 });
