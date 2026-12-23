@@ -57,19 +57,3 @@ export const sanitizeData = (req: Request, _res: Response, next: NextFunction) =
 
   next();
 };
-
-// Middleware específico para campos sensíveis
-export const sanitizeSensitiveFields = (req: Request, _res: Response, next: NextFunction) => {
-  // Remover campos sensíveis dos logs
-  const sensitiveFields = ['password', 'token', 'authorization'];
-
-  if (req.body) {
-    sensitiveFields.forEach((field) => {
-      if (req.body[field]) {
-        req.body[field] = '[REDACTED]';
-      }
-    });
-  }
-
-  next();
-};
