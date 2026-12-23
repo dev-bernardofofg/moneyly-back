@@ -169,6 +169,30 @@ describe('overtime use-cases', () => {
       expect(mockedTransactionRepo.update).not.toHaveBeenCalled();
     });
 
+    it('ignores the record itself when checking the overlap on edit', async () => {
+      mockedValidateOwnership.mockResolvedValue(existing);
+      mockedOvertimeRepo.update.mockResolvedValue({ id: 'ot-1' } as never);
+
+      await updateOvertimeUseCase('ot-1', USER, { endTime: '2026-03-10T21:00:00.000Z' });
+
+      expect(validateNoOverlap).toHaveBeenCalledWith(
+        USER,
+        'comp-1',
+        new Date('2026-03-10T18:00:00.000Z'),
+        new Date('2026-03-10T21:00:00.000Z'),
+        'ot-1'
+      );
+    });
+
+    it('does not check the overlap when only the description changes', async () => {
+      mockedValidateOwnership.mockResolvedValue(existing);
+      mockedOvertimeRepo.update.mockResolvedValue({ id: 'ot-1' } as never);
+
+      await updateOvertimeUseCase('ot-1', USER, { description: 'novo' });
+
+      expect(validateNoOverlap).not.toHaveBeenCalled();
+    });
+
     it('keeps the frozen hourly rate when the company rate changed afterwards', async () => {
       mockedValidateOwnership.mockResolvedValue(existing);
       mockedValidateActiveCompany.mockResolvedValue({ ...company, hourlyRate: 80 });
