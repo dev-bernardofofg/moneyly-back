@@ -12,7 +12,10 @@ export interface RouteOpts {
   params?: z.AnyZodObject;
   ok?: RouteOkResponse;
   csv?: boolean;
+  errors?: RouteErrorStatus[]; // 401/403/409 próprios da operação
 }
+
+export type RouteErrorStatus = 401 | 403 | 409;
 
 export interface RouteOkResponse {
   status: 200 | 201;

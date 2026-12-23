@@ -35,6 +35,18 @@ export function route(o: RouteOpts) {
     };
   }
 
+  const errorDescriptions: Record<number, string> = {
+    401: 'Credenciais ou token inválidos',
+    403: 'Acesso negado',
+    409: 'Conflito com o estado atual',
+  };
+  for (const status of o.errors || []) {
+    responses[status] = { description: errorDescriptions[status], ...json(errorResponse) };
+  }
+  // Valem para toda rota: o limitador geral e o error handler respondem no envelope de erro
+  responses[429] = { description: 'Limite de requisições excedido', ...json(errorResponse) };
+  responses[500] = { description: 'Erro interno do servidor', ...json(errorResponse) };
+
   const request: RouteRequest = {};
   if (o.body) request.body = json(o.body);
   if (o.query) request.query = o.query as z.AnyZodObject;

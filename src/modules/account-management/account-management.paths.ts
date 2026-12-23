@@ -26,6 +26,7 @@ route({
   path: '/accounts/',
   tag: 'Accounts',
   summary: 'Criar conta ou cartão',
+  errors: [409],
   body: createAccountSchema,
   ok: created(wrapSuccess(AccountSchema)),
 });
@@ -34,6 +35,7 @@ route({
   path: '/accounts/{id}',
   tag: 'Accounts',
   summary: 'Atualizar conta ou cartão',
+  errors: [409],
   params: idParamSchema,
   body: updateAccountSchema,
   ok: ok(wrapSuccess(AccountSchema)),
