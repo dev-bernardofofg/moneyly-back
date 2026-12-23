@@ -93,6 +93,7 @@ export const previewTransactionImportUseCase = async (
       if (!pdfStatement) pdfStatement = parseInterStatement(pdfText);
       if (!pdfStatement) pdfStatement = parseNubankStatement(pdfText);
     } catch (error) {
+      if (error instanceof BadRequestError) throw error;
       logger.warn(`[transactions] PDF text extraction failed: ${(error as Error).message}`);
     }
     if (!pdfStatement) {

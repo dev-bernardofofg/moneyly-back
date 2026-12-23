@@ -40,10 +40,12 @@ export function reconcile(
   };
 
   // Valor exato primeiro: evita que uma estimativa de recorrência roube a linha certa.
+  // Calculado uma vez por linha: dentro do comparador do sort cresceria com linhas × candidatos × log.
+  const hasExactAmount = new Map(
+    rows.map((row) => [row, candidates.some((c) => c.amount === row.amount && canMatch(row, c))])
+  );
   const ordered = [...rows].sort(
-    (a, b) =>
-      Number(candidates.some((c) => c.amount === b.amount && canMatch(b, c))) -
-      Number(candidates.some((c) => c.amount === a.amount && canMatch(a, c)))
+    (a, b) => Number(hasExactAmount.get(b)) - Number(hasExactAmount.get(a))
   );
   for (const row of ordered) {
     let best: ReconcileBest | null = null;
