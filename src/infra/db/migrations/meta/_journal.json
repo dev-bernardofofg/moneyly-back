@@ -204,6 +204,13 @@
       "when": 1798016380423,
       "tag": "0029_budget_category_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798016654859,
+      "tag": "0030_period_timeline_constraints",
+      "breakpoints": true
     }
   ]
 }
