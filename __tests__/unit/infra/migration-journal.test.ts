@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   MIGRATIONS_DIR,
+  describeMigrationStatus,
   findOutOfOrderEntries,
   findPendingMigrations,
   readMigrationJournal,
@@ -113,5 +114,25 @@ describe('migration journal', () => {
       });
 
     expect(hashes).toEqual(APPLIED_MIGRATION_HASHES);
+  });
+
+  it('reproduces the production state of 2026-12-22: db:migrate applies only what comes after 0022', () => {
+    const hashByTag: Record<string, string> = {};
+    entries.forEach((entry) => {
+      const sql = readFileSync(join(MIGRATIONS_DIR, `${entry.tag}.sql`), 'utf-8');
+      hashByTag[entry.tag] = createHash('sha256').update(sql).digest('hex');
+    });
+    // Linhas até a 0022, sem a 0005; a 0006 e a 0007 entraram à mão, com qualquer created_at.
+    const records = entries
+      .filter((entry) => entry.tag <= PRODUCTION_LAST_TAG && !entry.tag.startsWith('0005'))
+      .map((entry) => ({ hash: hashByTag[entry.tag]!, createdAt: entry.when }));
+
+    const status = describeMigrationStatus(entries, hashByTag, records);
+
+    expect(status.pending.map((entry) => entry.tag)).toEqual(
+      entries.filter((entry) => entry.tag > PRODUCTION_LAST_TAG).map((entry) => entry.tag)
+    );
+    expect(status.pending[0]!.tag).toBe('0023_transaction_bill_due_date');
+    expect(status.skipped.map((entry) => entry.tag)).toEqual(['0005_secret_newton_destine']);
   });
 });

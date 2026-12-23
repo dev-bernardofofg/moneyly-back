@@ -6,3 +6,15 @@ export interface IMigrationJournalEntry {
 export interface IMigrationJournal {
   entries: IMigrationJournalEntry[];
 }
+
+export interface IMigrationRecord {
+  hash: string;
+  createdAt: number;
+}
+
+export interface IMigrationStatus {
+  lastAppliedMillis: number | null;
+  pending: IMigrationJournalEntry[];
+  unrecorded: IMigrationJournalEntry[];
+  skipped: IMigrationJournalEntry[];
+}

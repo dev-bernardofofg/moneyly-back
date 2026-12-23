@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { IMigrationJournal, IMigrationJournalEntry } from './migration-journal.types';
+import type {
+  IMigrationJournal,
+  IMigrationJournalEntry,
+  IMigrationRecord,
+  IMigrationStatus,
+} from './migration-journal.types';
 
 export const MIGRATIONS_DIR = join(__dirname, 'migrations');
 
@@ -24,4 +29,24 @@ export function findOutOfOrderEntries(entries: IMigrationJournalEntry[]): string
     if (previous && entry.when <= previous.when) outOfOrder.push(entry.tag);
   });
   return outOfOrder;
+}
+
+// pending: o que o db:migrate aplicaria. unrecorded: sem linha no banco (hash). skipped: sem linha e
+// que o migrator NÃO aplicaria, porque o "when" não passa o último registro.
+export function describeMigrationStatus(
+  entries: IMigrationJournalEntry[],
+  hashByTag: Record<string, string>,
+  records: IMigrationRecord[]
+): IMigrationStatus {
+  let lastAppliedMillis: number | null = null;
+  for (const record of records) {
+    if (lastAppliedMillis === null || record.createdAt > lastAppliedMillis) {
+      lastAppliedMillis = record.createdAt;
+    }
+  }
+  const known = new Set(records.map((record) => record.hash));
+  const pending = findPendingMigrations(entries, lastAppliedMillis);
+  const unrecorded = entries.filter((entry) => !known.has(hashByTag[entry.tag]!));
+  const skipped = unrecorded.filter((entry) => !pending.includes(entry));
+  return { lastAppliedMillis, pending, unrecorded, skipped };
 }

@@ -12,6 +12,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
+    "db:status": "tsx src/scripts/migration-status.ts",
     "db:baseline": "tsx src/scripts/baseline-migrations.ts",
     "db:reset-user": "tsx src/scripts/reset-user-financial-data.ts",
     "db:convert-savings": "tsx src/scripts/convert-savings-moves.ts",
