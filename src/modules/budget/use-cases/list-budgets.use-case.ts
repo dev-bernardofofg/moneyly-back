@@ -35,14 +35,15 @@ export const listBudgetsUseCase = async (userId: string, periodId?: string) => {
 
     const monthlyLimit = Number(budget.monthlyLimit);
     const remaining = monthlyLimit - spent;
-    const percentage = monthlyLimit > 0 ? Math.round((spent / monthlyLimit) * PERCENT_BASE) : 0;
+    let exactPercentage = 0;
+    if (monthlyLimit > 0) exactPercentage = (spent / monthlyLimit) * PERCENT_BASE;
 
     return {
       ...budget,
       spent,
       remaining,
-      percentage,
-      status: getBudgetStatus(percentage),
+      percentage: Math.round(exactPercentage),
+      status: getBudgetStatus(exactPercentage),
     };
   });
 };
