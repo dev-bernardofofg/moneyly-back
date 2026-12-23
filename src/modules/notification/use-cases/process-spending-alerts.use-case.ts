@@ -1,3 +1,4 @@
+import { PERCENT_BASE } from '@core/helpers/percent.constants';
 import { logger } from '@core/lib/logger';
 import { findCardIds } from '@modules/account';
 import { getBudgetStatus } from '@modules/budget';
@@ -8,11 +9,7 @@ import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-c
 import { userRepository } from '@modules/user';
 import { notificationRepository } from '../repositories/notification.repository';
 import { spendingDedupeKey, statusesAbove } from '../helpers/spending-alerts';
-import {
-  PERCENT_BASE,
-  PERCENT_ROUNDING_FACTOR,
-  SPENDING_ALERT_STATUS_MAP,
-} from '../notification.constants';
+import { PERCENT_ROUNDING_FACTOR, SPENDING_ALERT_STATUS_MAP } from '../notification.constants';
 import type { SpendingStatus } from '../notification.types';
 import { dispatchNotification } from './dispatch-notification.use-case';
 

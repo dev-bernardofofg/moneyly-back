@@ -1,3 +1,4 @@
+import { DAY_MS } from '@core/helpers/dates.constants';
 import { formatCents } from '@core/helpers/amount';
 import { formatBrazilianDate, formatIsoDateSaoPaulo, spMidnight } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
@@ -5,7 +6,7 @@ import { nextDueDate } from '@modules/account/helpers/billing-date';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { billTotal } from '@modules/transaction/use-cases/bill-total.use-case';
-import { DAY_MS, REMINDER_WINDOW_DAYS } from '../notification.constants';
+import { REMINDER_WINDOW_DAYS } from '../notification.constants';
 import { dispatchNotification } from './dispatch-notification.use-case';
 
 /**

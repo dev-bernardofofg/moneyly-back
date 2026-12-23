@@ -1,4 +1,4 @@
-import { PERCENT_BASE } from '../account-management.constants';
+import { PERCENT_BASE } from '@core/helpers/percent.constants';
 import type { SavingsYield, SavingsYieldInput } from '../account-management.types';
 
 // O CDI do dia do saldo entra (>= since): o banco credita o rendimento de um dia no dia útil

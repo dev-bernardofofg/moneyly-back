@@ -1,3 +1,4 @@
+import { SPENDING_ALERT_PERCENT } from '@core/helpers/percent.constants';
 import { format } from 'date-fns';
 import { findCardIds } from '@modules/account';
 import { flowTotals } from '../helpers/flow-totals';
@@ -29,7 +30,7 @@ export const getMonthlySummaryUseCase = async (
     const stats = computeSpendingStats(
       monthData.expense,
       monthData.income,
-      'Você já usou mais de 80% das entradas do mês!'
+      `Você já usou mais de ${SPENDING_ALERT_PERCENT}% das entradas do mês!`
     );
     monthData.percentUsed = stats.percentUsed;
     monthData.alert = stats.alert;

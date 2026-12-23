@@ -1,8 +1,9 @@
+import { DAY_MS } from '@core/helpers/dates.constants';
 import { formatCents } from '@core/helpers/amount';
 import { formatBrazilianDate, formatIsoDateSaoPaulo } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
 import { recurringTransactionRepository } from '@modules/recurring-transaction';
-import { DAY_MS, REMINDER_WINDOW_DAYS } from '../notification.constants';
+import { REMINDER_WINDOW_DAYS } from '../notification.constants';
 import { dispatchNotification } from './dispatch-notification.use-case';
 
 /**

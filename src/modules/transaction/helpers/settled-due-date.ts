@@ -1,6 +1,7 @@
+import { DAY_MS } from '@core/helpers/dates.constants';
 import type { Account } from '@infra/db/schema.types';
 import { closedDueDates, nearestDueDate } from '@modules/account/helpers/billing-date';
-import { BILL_PAYMENT_MAX_GAP_DAYS, DAY_MS } from '../transaction.constants';
+import { BILL_PAYMENT_MAX_GAP_DAYS } from '../transaction.constants';
 import type { ImportedBillPayment, ProjectedInstallment } from '../transaction.types';
 import { settleableBillTotal } from '../use-cases/bill-total.use-case';
 

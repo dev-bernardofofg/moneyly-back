@@ -1,6 +1,5 @@
+import { DAY_MS } from '@core/helpers/dates.constants';
 import { categories, transactions } from '@infra/db/schema';
-
-export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const TITLE_HISTORY_LIMIT = 2000;
 export const RECONCILE_MARGIN_MS = 3 * DAY_MS;

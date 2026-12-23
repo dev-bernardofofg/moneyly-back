@@ -1,8 +1,8 @@
+import { DAY_MS } from '@core/helpers/dates.constants';
 import { spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
 import type { AccountFreshness } from '../account.types';
 
 const FRESH_WINDOW_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const daysBetween = (from: Date, to: Date) =>
   Math.round((spMidnight(to).getTime() - spMidnight(from).getTime()) / DAY_MS);

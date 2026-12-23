@@ -1,4 +1,4 @@
-import { PERCENT_BASE } from '../goal.constants';
+import { PERCENT_BASE } from '@core/helpers/percent.constants';
 import type { GoalProgress, GoalProgressSource } from '../goal.types';
 
 export function calculateGoalProgress(goal: GoalProgressSource): GoalProgress {

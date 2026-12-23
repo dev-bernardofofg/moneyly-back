@@ -1,3 +1,4 @@
+import { SPENDING_ALERT_PERCENT } from '@core/helpers/percent.constants';
 import { formatBrazilianDate } from '@core/helpers/dates';
 import { findCardIds } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
@@ -22,7 +23,7 @@ export const getCurrentPeriodSummaryUseCase = async (userId: string) => {
   const { percentUsed, alert } = computeSpendingStats(
     totalExpense,
     realIncome,
-    'Você já usou mais de 80% das entradas do período atual!'
+    `Você já usou mais de ${SPENDING_ALERT_PERCENT}% das entradas do período atual!`
   );
 
   return {
