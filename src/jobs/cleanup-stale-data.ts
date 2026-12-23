@@ -16,7 +16,12 @@ export const cleanupStaleData = async (): Promise<ICleanupResult> => {
     subDays(now, DEVICE_STALE_DAYS)
   );
 
-  const result: ICleanupResult = { refreshTokens, notifications, devices };
+  // Depois do refresh token vencido sair: aparelho de sessão expirada não recebe mais push.
+  const devicesWithoutSession = await deviceRegistrationRepository.deleteWithoutActiveSession(
+    new Date(now)
+  );
+
+  const result: ICleanupResult = { refreshTokens, notifications, devices, devicesWithoutSession };
   logger.info('[cleanup] dados vencidos removidos', { ...result });
   return result;
 };

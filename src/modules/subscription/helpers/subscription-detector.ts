@@ -1,12 +1,8 @@
+import { DAY_MS } from '@core/helpers/dates.constants';
 import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
 import { INSTALLMENT_MARK } from '@modules/transaction/transaction.constants';
-import {
-  AMOUNT_TOLERANCE,
-  INTERVAL_TOLERANCE,
-  MIN_OCCURRENCES,
-  MS_PER_DAY,
-} from '../subscription.constants';
+import { AMOUNT_TOLERANCE, INTERVAL_TOLERANCE, MIN_OCCURRENCES } from '../subscription.constants';
 import type {
   SubscriptionCadence,
   SubscriptionCandidate,
@@ -114,7 +110,7 @@ export function groupSubscriptionCandidates(
 
     const intervals: number[] = [];
     for (let i = 1; i < sorted.length; i++) {
-      intervals.push((sorted[i]!.getTime() - sorted[i - 1]!.getTime()) / MS_PER_DAY);
+      intervals.push((sorted[i]!.getTime() - sorted[i - 1]!.getTime()) / DAY_MS);
     }
     const avgInterval = intervals.reduce((s, v) => s + v, 0) / intervals.length;
 

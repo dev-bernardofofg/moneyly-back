@@ -86,8 +86,10 @@ export function buildPeriodInsights({
     byCategory.set(row.categoryId, entry);
   }
 
-  const categories = [...byCategory.entries()]
-    .filter(([, entry]) => entry.amount > 0)
+  const spentCategories = [...byCategory.entries()].filter(([, entry]) => entry.amount > 0);
+  // Estorno líquido de uma categoria sai da lista: a base é a soma do que aparece, para fechar 100%.
+  const categoriesTotal = spentCategories.reduce((total, [, entry]) => total + entry.amount, 0);
+  const categories = spentCategories
     .map(([categoryId, entry]) => {
       const averageAmount = averageOf(entry.previousTotal);
       const categoryDelta = averageAmount ? deltaOf(entry.amount, averageAmount) : null;
@@ -95,7 +97,7 @@ export function buildPeriodInsights({
         categoryId,
         name: entry.name,
         amount: entry.amount,
-        share: own.expense > 0 ? Number(((entry.amount / own.expense) * 100).toFixed(1)) : 0,
+        share: Number(((entry.amount / categoriesTotal) * 100).toFixed(1)),
         averageAmount,
         deltaPct: categoryDelta,
         signal: signalOf(categoryDelta),

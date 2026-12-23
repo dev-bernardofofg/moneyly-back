@@ -2,7 +2,6 @@ import type { NewUserCategoryPreference, UserCategoryPreference } from '@infra/d
 
 export interface IUserCategoryPreferencesRepository {
   create(data: NewUserCategoryPreference): Promise<UserCategoryPreference | undefined>;
-  findByUserId(userId: string): Promise<UserCategoryPreference[]>;
   findByUserIdAndCategoryId(
     userId: string,
     categoryId: string

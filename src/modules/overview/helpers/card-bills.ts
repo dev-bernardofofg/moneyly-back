@@ -16,6 +16,31 @@ import { toMoney } from './free-balance';
 export const toDueBills = (rows: CardDueTotal[]): BillAmount[] =>
   rows.map(({ accountId, due, total }) => ({ accountId, due, amount: total }));
 
+// Fatura com saldo credor (estorno maior que as compras) não devolve dinheiro: o banco abate o
+// crédito da fatura seguinte do mesmo cartão. Sem fatura seguinte, o crédito se perde.
+export const carryCreditToNextBill = (bills: BillAmount[]): BillAmount[] => {
+  const merged = new Map<string, BillAmount>();
+  for (const { accountId, due, amount } of bills) {
+    const key = `${accountId}:${due.getTime()}`;
+    const known = merged.get(key);
+    if (known) known.amount += amount;
+    else merged.set(key, { accountId, due, amount });
+  }
+
+  const ordered = [...merged.values()].sort(
+    (a, b) => a.accountId.localeCompare(b.accountId) || a.due.getTime() - b.due.getTime()
+  );
+  let carry = 0;
+  let carryCard = '';
+  return ordered.map(({ accountId, due, amount }) => {
+    if (accountId !== carryCard) carry = 0;
+    carryCard = accountId;
+    const net = amount + carry;
+    carry = Math.min(net, 0);
+    return { accountId, due, amount: Math.max(net, 0) };
+  });
+};
+
 const toCategories = (
   billed: AccountCategoryTotal[],
   projected: CardBillProjection[]

@@ -19,11 +19,11 @@ export const createRecurringTransactionUseCase = async (
   if (data.startDate != null) startDate = spMidnight(data.startDate);
   const startParts = spParts(startDate);
 
-  // Âncora persistida: sem ela, recorrência mensal criada dia 29-31 derraparia
-  // após passar por um mês curto (28/fev viraria a nova âncora).
+  // Âncora persistida: sem ela, recorrência mensal criada dia 29-31 derraparia após passar
+  // por um mês curto (28/fev viraria a nova âncora), e a anual de 29/02 ficaria em 28/02.
   let dayOfMonth: number | null = null;
   if (data.dayOfMonth != null) dayOfMonth = data.dayOfMonth;
-  else if (data.frequency === 'monthly') dayOfMonth = startParts.day;
+  else if (data.frequency === 'monthly' || data.frequency === 'yearly') dayOfMonth = startParts.day;
   let dayOfWeek: number | null = null;
   if (data.dayOfWeek != null) dayOfWeek = data.dayOfWeek;
   else if (data.frequency === 'weekly') dayOfWeek = startParts.weekday;

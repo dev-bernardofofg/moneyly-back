@@ -22,7 +22,8 @@ export const predictedAfter = (
   account: Pick<Account, 'type' | 'dataThrough' | 'openingBalanceDate'> | undefined,
   today: Date
 ) => {
-  let covered = today;
+  // Sem cobertura, a ocorrência de hoje ainda não está no saldo: o limite exclusivo recua 1 ms.
+  let covered = new Date(today.getTime() - 1);
   if (account?.dataThrough) covered = account.dataThrough;
   const opening = account?.type === 'checking' ? account.openingBalanceDate : null;
   return opening && opening.getTime() > covered.getTime() ? opening : covered;

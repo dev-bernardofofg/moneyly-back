@@ -1,3 +1,4 @@
+import { SPENDING_ALERT_PERCENT } from '@core/helpers/percent.constants';
 import { findCardIds } from '@modules/account';
 import { expenseByCategory } from '../helpers/expense-by-category';
 import { flowTotals } from '../helpers/flow-totals';
@@ -15,7 +16,7 @@ export const getTransactionSummaryUseCase = async (userId: string) => {
   const { percentUsed, alert } = computeSpendingStats(
     totalExpense,
     realIncome,
-    'Você já usou mais de 80% das suas entradas!'
+    `Você já usou mais de ${SPENDING_ALERT_PERCENT}% das suas entradas!`
   );
 
   return {

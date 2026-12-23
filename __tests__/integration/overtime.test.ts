@@ -134,11 +134,23 @@ describe('Overtime Endpoints', () => {
     companyId = company.body.data.id;
   });
 
+  // Registros da mesma empresa não podem se sobrepor: cada um usa a sua, no mesmo horário.
+  let companyCount = 0;
   async function createOvertime(hours: number) {
+    companyCount += 1;
+    const company = await request(app)
+      .post('/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: `Overtime Co ${companyCount}`, hourlyRate: 50 })
+      .expect(201);
     const res = await request(app)
       .post('/overtime')
       .set('Authorization', `Bearer ${token}`)
-      .send({ companyId, startTime: anchor.toISOString(), endTime: plusHours(anchor, hours) })
+      .send({
+        companyId: company.body.data.id,
+        startTime: anchor.toISOString(),
+        endTime: plusHours(anchor, hours),
+      })
       .expect(201);
     return res.body.data as { id: string; transactionId: string | null; amount: string };
   }
@@ -209,6 +221,26 @@ describe('Overtime Endpoints', () => {
       .expect(200);
 
     expect((await listOvertime(token)).map((r) => r.id)).not.toContain(record.id);
+  });
+
+  it('refuses a record that overlaps another one of the same company', async () => {
+    const send = (startTime: string, endTime: string) =>
+      request(app)
+        .post('/overtime')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ companyId, startTime, endTime });
+    await send(anchor.toISOString(), plusHours(anchor, 2)).expect(201);
+
+    await send(plusHours(anchor, 1), plusHours(anchor, 3)).expect(409);
+    await send(plusHours(anchor, 2), plusHours(anchor, 3)).expect(201);
+  });
+
+  it('refuses a shift longer than 24 hours', async () => {
+    await request(app)
+      .post('/overtime')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ companyId, startTime: anchor.toISOString(), endTime: plusHours(anchor, 30) })
+      .expect(400);
   });
 
   it('exports the month with total hours and amount described', async () => {

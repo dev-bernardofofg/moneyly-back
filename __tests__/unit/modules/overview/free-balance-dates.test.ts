@@ -1,3 +1,5 @@
+import { occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
+import { spMidnight } from '@core/helpers/dates';
 import {
   checkingCoverage,
   nextDay,
@@ -35,8 +37,8 @@ describe('checkingCoverage', () => {
 });
 
 describe('predictedAfter', () => {
-  it('is today for an unknown account', () => {
-    expect(predictedAfter(undefined, TODAY)).toBe(TODAY);
+  it('is the end of yesterday for an unknown account, so today still counts', () => {
+    expect(predictedAfter(undefined, TODAY).toISOString()).toBe('2026-03-10T02:59:59.999Z');
   });
 
   it('is the end of the imported statement when there is one', () => {
@@ -58,6 +60,51 @@ describe('predictedAfter', () => {
       openingBalanceDate: LATER,
     };
 
-    expect(predictedAfter(account, TODAY)).toBe(TODAY);
+    expect(predictedAfter(account, TODAY).toISOString()).toBe('2026-03-10T02:59:59.999Z');
+  });
+});
+
+const today = spMidnight('2026-12-10');
+const rent = {
+  frequency: 'monthly' as const,
+  dayOfMonth: 10,
+  dayOfWeek: null,
+  startDate: null,
+  nextExecution: today,
+  totalInstallments: null,
+  executedInstallments: 0,
+};
+const endOfMonth = spMidnight('2026-12-31');
+
+describe('predictedAfter with recurring occurrences', () => {
+  it('keeps the occurrence due today when the account has no coverage', () => {
+    const after = predictedAfter(
+      { type: 'checking', dataThrough: null, openingBalanceDate: null },
+      today
+    );
+
+    expect(occurrencesBetween(rent, after, endOfMonth)).toEqual([today]);
+  });
+
+  it('leaves out the occurrence of the day the statement covers', () => {
+    const after = predictedAfter(
+      { type: 'checking', dataThrough: today, openingBalanceDate: null },
+      today
+    );
+
+    expect(occurrencesBetween(rent, after, endOfMonth)).toEqual([]);
+  });
+
+  it('leaves out the occurrence of the day the opening balance was informed', () => {
+    const after = predictedAfter(
+      { type: 'checking', dataThrough: null, openingBalanceDate: today },
+      today
+    );
+
+    expect(occurrencesBetween(rent, after, endOfMonth)).toEqual([]);
+  });
+
+  it('keeps the occurrence due today when the account is unknown', () => {
+    expect(occurrencesBetween(rent, predictedAfter(undefined, today), endOfMonth)).toEqual([today]);
   });
 });

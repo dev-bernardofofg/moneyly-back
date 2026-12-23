@@ -10,13 +10,6 @@ export const userCategoryPreferencesRepository = {
     return preference;
   },
 
-  async findByUserId(userId: string): Promise<UserCategoryPreference[]> {
-    return db
-      .select()
-      .from(userCategoryPreferences)
-      .where(eq(userCategoryPreferences.userId, userId));
-  },
-
   async findByUserIdAndCategoryId(
     userId: string,
     categoryId: string

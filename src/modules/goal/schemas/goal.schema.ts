@@ -1,3 +1,4 @@
+import { centsInput } from '@core/schemas/cents.schema';
 import { isWithinYearsOfToday } from '@core/helpers/dates';
 import { BUSINESS_DATE_MAX_PAST_YEARS } from '@core/helpers/dates.constants';
 import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
@@ -18,19 +19,13 @@ export const createSavingsGoalSchema = z.object({
     .min(1, 'O título deve ter pelo menos 1 caractere.')
     .max(100, 'O título pode ter no máximo 100 caracteres.'),
   description: z.string().max(500, 'A descrição pode ter no máximo 500 caracteres.').optional(),
-  targetAmount: z
-    .union([z.string(), z.number()])
-    .transform((val) => {
-      const num = typeof val === 'string' ? parseFloat(val) : val;
-      return isNaN(num) ? 0 : num;
-    })
-    .pipe(
-      z
-        .number({ invalid_type_error: 'O valor deve ser um número válido.' })
-        .positive('O valor alvo deve ser maior que zero.')
-        .int('O valor deve ser em centavos (inteiro).')
-        .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
-    ),
+  targetAmount: centsInput.pipe(
+    z
+      .number({ invalid_type_error: 'O valor deve ser um número válido.' })
+      .positive('O valor alvo deve ser maior que zero.')
+      .int('O valor deve ser em centavos (inteiro).')
+      .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
+  ),
   targetDate: z
     .string({
       required_error: 'A data alvo é obrigatória.',
@@ -50,12 +45,7 @@ export const updateSavingsGoalSchema = z.object({
     .max(100, 'O título pode ter no máximo 100 caracteres.')
     .optional(),
   description: z.string().max(500, 'A descrição pode ter no máximo 500 caracteres.').optional(),
-  targetAmount: z
-    .union([z.string(), z.number()])
-    .transform((val) => {
-      const num = typeof val === 'string' ? parseFloat(val) : val;
-      return isNaN(num) ? 0 : num;
-    })
+  targetAmount: centsInput
     .pipe(
       z
         .number()
@@ -72,12 +62,7 @@ export const updateSavingsGoalSchema = z.object({
     }, 'A data alvo deve ser uma data válida.')
     .refine(isWithinTargetDateWindow, targetDateWindowMessage)
     .optional(),
-  currentAmount: z
-    .union([z.string(), z.number()])
-    .transform((val) => {
-      const num = typeof val === 'string' ? parseFloat(val) : val;
-      return isNaN(num) ? 0 : num;
-    })
+  currentAmount: centsInput
     .pipe(
       z
         .number()
@@ -93,17 +78,11 @@ export const updateSavingsGoalSchema = z.object({
 });
 
 export const addAmountToGoalSchema = z.object({
-  amount: z
-    .union([z.string(), z.number()])
-    .transform((val) => {
-      const num = typeof val === 'string' ? parseFloat(val) : val;
-      return isNaN(num) ? 0 : num;
-    })
-    .pipe(
-      z
-        .number({ invalid_type_error: 'O valor deve ser um número válido.' })
-        .positive('O valor deve ser maior que zero.')
-        .int('O valor deve ser em centavos (inteiro).')
-        .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
-    ),
+  amount: centsInput.pipe(
+    z
+      .number({ invalid_type_error: 'O valor deve ser um número válido.' })
+      .positive('O valor deve ser maior que zero.')
+      .int('O valor deve ser em centavos (inteiro).')
+      .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
+  ),
 });

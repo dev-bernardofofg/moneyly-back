@@ -1,10 +1,10 @@
+import { PERCENT_BASE } from '@core/helpers/percent.constants';
 import { findCardIds } from '@modules/account';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import { financialPeriodService } from '@modules/financial-period';
 import { NotFoundError } from '@core/errors';
-import { PERCENT_BASE } from '../budget.constants';
 import { getBudgetStatus } from '../helpers/budget-status';
 import { budgetRepository } from '../repositories/budget.repository';
 
@@ -35,14 +35,15 @@ export const listBudgetsUseCase = async (userId: string, periodId?: string) => {
 
     const monthlyLimit = Number(budget.monthlyLimit);
     const remaining = monthlyLimit - spent;
-    const percentage = monthlyLimit > 0 ? Math.round((spent / monthlyLimit) * PERCENT_BASE) : 0;
+    let exactPercentage = 0;
+    if (monthlyLimit > 0) exactPercentage = (spent / monthlyLimit) * PERCENT_BASE;
 
     return {
       ...budget,
       spent,
       remaining,
-      percentage,
-      status: getBudgetStatus(percentage),
+      percentage: Math.round(exactPercentage),
+      status: getBudgetStatus(exactPercentage),
     };
   });
 };

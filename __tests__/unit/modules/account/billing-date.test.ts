@@ -36,6 +36,21 @@ describe('invoiceDueDate', () => {
   it('crosses the year boundary', () => {
     expect(invoiceDueDate(spMidnight('2026-12-28'), 25, 5)).toEqual(spMidnight('2027-02-05'));
   });
+
+  it('moves a purchase on the clamped closing day of a short month to the next invoice', () => {
+    expect(invoiceDueDate(spMidnight('2027-02-28'), 30, 10)).toEqual(spMidnight('2027-04-10'));
+    expect(invoiceDueDate(spMidnight('2027-02-27'), 30, 10)).toEqual(spMidnight('2027-03-10'));
+  });
+
+  it('treats the closing day 31 of a 30 day month as the last day', () => {
+    expect(invoiceDueDate(spMidnight('2026-04-30'), 31, 10)).toEqual(spMidnight('2026-06-10'));
+    expect(invoiceDueDate(spMidnight('2026-04-29'), 31, 10)).toEqual(spMidnight('2026-05-10'));
+  });
+
+  it('behaves the same on the 29th of a leap year', () => {
+    expect(invoiceDueDate(spMidnight('2028-02-29'), 30, 10)).toEqual(spMidnight('2028-04-10'));
+    expect(invoiceDueDate(spMidnight('2028-02-28'), 30, 10)).toEqual(spMidnight('2028-03-10'));
+  });
 });
 
 describe('billingDateFor', () => {

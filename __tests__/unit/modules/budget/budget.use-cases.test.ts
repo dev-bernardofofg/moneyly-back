@@ -297,6 +297,14 @@ describe('getBudgetProgressByCategory', () => {
     expect(r).toEqual({ percentage: 0, status: 'safe' });
   });
 
+  it('reads only the budget of the requesting user', async () => {
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue(null);
+
+    await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
+
+    expect(budgetRepo.findByUserIdAndCategoryId).toHaveBeenCalledWith(USER, 'cat-1');
+  });
+
   it('with budget computes percentage/status', async () => {
     budgetRepo.findByUserIdAndCategoryId.mockResolvedValue({
       monthlyLimit: 1000,
@@ -317,5 +325,35 @@ describe('getBudgetProgressByCategory', () => {
     const r = await getBudgetProgressByCategoryUseCase(USER, 'cat-1');
 
     expect(r.percentage).toBeCloseTo(75);
+  });
+});
+
+describe('budget status near a threshold', () => {
+  beforeEach(() => {
+    budgetRepo.getBudgetWithCategory.mockResolvedValue([
+      budgetWithCat({ monthlyLimit: 100000 }),
+    ] as never);
+    txRepo.findByPeriodId.mockResolvedValue([expense('99950')] as never);
+  });
+
+  it('listBudgetsUseCase does not flag exceeded for 99.95% spent', async () => {
+    const r = await listBudgetsUseCase(USER);
+
+    expect(r[0]).toMatchObject({ percentage: 100, status: 'warning' });
+  });
+
+  it('listBudgetsUseCase and getBudgetProgressUseCase agree on the status', async () => {
+    const [listed] = await listBudgetsUseCase(USER);
+    const [progress] = await getBudgetProgressUseCase(USER);
+
+    expect(listed?.status).toBe(progress?.status);
+  });
+
+  it('listBudgetsUseCase keeps attention at 89.6% spent', async () => {
+    txRepo.findByPeriodId.mockResolvedValue([expense('89600')] as never);
+
+    const r = await listBudgetsUseCase(USER);
+
+    expect(r[0]).toMatchObject({ percentage: 90, status: 'attention' });
   });
 });

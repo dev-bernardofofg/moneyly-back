@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import {
   budgets,
@@ -24,7 +24,8 @@ export const categoryRepository = {
     const personal = await db
       .select()
       .from(categoriesTable)
-      .where(eq(categoriesTable.userId, userId));
+      .where(eq(categoriesTable.userId, userId))
+      .orderBy(asc(categoriesTable.name), asc(categoriesTable.id));
 
     const global = await db
       .select({
@@ -51,7 +52,8 @@ export const categoryRepository = {
             eq(userCategoryPreferences.isVisible, true)
           )
         )
-      );
+      )
+      .orderBy(asc(categoriesTable.name), asc(categoriesTable.id));
 
     return [...personal, ...global];
   },
@@ -97,6 +99,7 @@ export const categoryRepository = {
       .select()
       .from(categoriesTable)
       .where(eq(categoriesTable.userId, userId))
+      .orderBy(asc(categoriesTable.name), asc(categoriesTable.id))
       .limit(pagination.limit)
       .offset(pagination.offset);
 
@@ -131,6 +134,7 @@ export const categoryRepository = {
             )
           )
         )
+        .orderBy(asc(categoriesTable.name), asc(categoriesTable.id))
         .limit(remainingLimit)
         .offset(remainingOffset);
     }

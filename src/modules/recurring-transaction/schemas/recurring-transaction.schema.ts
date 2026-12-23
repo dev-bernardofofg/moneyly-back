@@ -1,4 +1,5 @@
-import { isWithinYearsOfToday } from '@core/helpers/dates';
+import { centsInput } from '@core/schemas/cents.schema';
+import { DATE_ONLY_RE, isWithinYearsOfToday, spMidnight } from '@core/helpers/dates';
 import {
   BUSINESS_DATE_MAX_FUTURE_YEARS,
   BUSINESS_DATE_MAX_PAST_YEARS,
@@ -11,19 +12,16 @@ import { MAX_TOTAL_INSTALLMENTS } from '../recurring-transaction.constants';
 const isWithinDateWindow = (value: string) =>
   isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS);
 
-const amountField = z
-  .union([z.string(), z.number()])
-  .transform((val) => {
-    const num = typeof val === 'string' ? parseFloat(val) : val;
-    return isNaN(num) ? 0 : num;
-  })
-  .pipe(
-    z
-      .number({ invalid_type_error: 'O valor deve ser um número válido.' })
-      .positive('O valor deve ser maior que zero.')
-      .int('O valor deve ser em centavos (inteiro).')
-      .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
-  );
+const isDayOrIsoDateTime = (value: string) =>
+  DATE_ONLY_RE.test(value) || z.string().datetime().safeParse(value).success;
+
+const amountField = centsInput.pipe(
+  z
+    .number({ invalid_type_error: 'O valor deve ser um número válido.' })
+    .positive('O valor deve ser maior que zero.')
+    .int('O valor deve ser em centavos (inteiro).')
+    .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
+);
 
 const recurringTransactionBaseSchema = z.object({
   type: z.enum(['income', 'expense'], {
@@ -64,12 +62,19 @@ const recurringTransactionBaseSchema = z.object({
       `O número de parcelas pode ser no máximo ${MAX_TOTAL_INSTALLMENTS}.`
     )
     .optional(),
+  // Dia de calendário (AAAA-MM-DD) vale como meia-noite de SP; o ISO com Z em 00:00 UTC viraria o dia anterior.
   startDate: z
     .string()
-    .datetime({ message: 'A data de início deve ser uma data válida no formato ISO 8601.' })
+    .refine(isDayOrIsoDateTime, {
+      message: 'A data de início deve ser AAAA-MM-DD ou uma data ISO 8601 válida.',
+    })
     .refine(isWithinDateWindow, BUSINESS_DATE_WINDOW_MESSAGE)
     .optional()
-    .transform((val) => (val ? new Date(val) : undefined)),
+    .transform((val) => {
+      if (!val) return undefined;
+      if (DATE_ONLY_RE.test(val)) return spMidnight(val);
+      return new Date(val);
+    }),
 });
 
 export const recurringTransactionSchema = recurringTransactionBaseSchema;

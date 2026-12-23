@@ -2,10 +2,8 @@ import type { AlertStatus, AlertStatusInfo, BudgetStatus } from './notification.
 
 export const MILESTONE_COMPLETED_PERCENTAGE = 100;
 
-export const PERCENT_BASE = 100;
 export const PERCENT_ROUNDING_FACTOR = 10000;
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
 export const REMINDER_WINDOW_DAYS = 3;
 export const CHECK_IN_REMINDER_INTERVAL_DAYS = 7;
 
