@@ -201,6 +201,8 @@ export type InstallmentSeriesKey = Pick<
 
 export interface NubankBillEntry {
   date: Date;
+  // Dia que entra no externalId: ids já gravados usam o ano de antes da correção da data.
+  idDate: Date;
   title: string;
   card: boolean;
   negative: boolean;
