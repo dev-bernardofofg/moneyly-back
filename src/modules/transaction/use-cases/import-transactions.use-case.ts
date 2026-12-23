@@ -44,6 +44,7 @@ import { parseNubankStatement } from '../helpers/nubank-statement-parser';
 import { decodeOfxFile, parseOfx } from '../helpers/ofx-parser';
 import { periodDateFor } from '../helpers/period-date';
 import { reconcile } from '../helpers/reconcile';
+import { remainingYield } from '../helpers/yield-overlap';
 import { savingsDirectionOf } from '../helpers/savings-move';
 import { isPdfExternalId, isYieldExternalId } from '../helpers/statement-source';
 import { extractPdfText, isPdf } from '../helpers/pdf-text';
@@ -161,6 +162,27 @@ export const previewTransactionImportUseCase = async (
     };
   }
 
+  // Extrato sobreposto: o rendimento cobre o período todo, então só entra o que o anterior não somou.
+  const countedYields = new Set<string>();
+  if (statement.from && statement.transactions.some((row) => isYieldExternalId(row.externalId))) {
+    const previousYields = await transactionRepository.findImportedYields(
+      userId,
+      account.id,
+      statement.accountKey
+    );
+    const { from: periodStart } = statement;
+    statement = {
+      ...statement,
+      transactions: statement.transactions.map((row) => {
+        if (!isYieldExternalId(row.externalId)) return row;
+        const remaining = remainingYield(row, periodStart, previousYields);
+        if (remaining <= 0) countedYields.add(row.externalId);
+        else if (remaining < row.amount) return { ...row, amount: remaining };
+        return row;
+      }),
+    };
+  }
+
   const times = statement.transactions.map((transaction) => transaction.date.getTime());
   const externalIds = statement.transactions.map((transaction) => transaction.externalId);
   let statementDue: Date | null = null;
@@ -200,18 +222,20 @@ export const previewTransactionImportUseCase = async (
   const isBillMovement = ({ title, type }: Pick<OfxTransaction, 'title' | 'type'>) =>
     isBillPayment(title, type, account.type) || isCarriedBalance(title, type, account.type);
 
-  const importedIds = new Set([...imported, ...importedAsTransfer, ...importedAsOutflow]);
+  const importedIds = new Set([
+    ...imported,
+    ...importedAsTransfer,
+    ...importedAsOutflow,
+    ...countedYields,
+  ]);
   const pendingRows = statement.transactions.filter(
     (transaction) => !importedIds.has(transaction.externalId) && !isBillMovement(transaction)
   );
   // No mesmo formato quem reconhece a linha é o externalId: valor e data iguais são outra linha.
-  // Exceção: o id do rendimento leva o fim do período, então extratos sobrepostos só casam por valor.
   const matches = reconcile(pendingRows, candidates, {
     samePeriod: 'billDueDate' in scope,
-    canMatch: (row, { externalId }) =>
-      externalId === null ||
-      isPdfExternalId(externalId) !== fromPdf ||
-      (isYieldExternalId(row.externalId) && isYieldExternalId(externalId)),
+    canMatch: (_row, { externalId }) =>
+      externalId === null || isPdfExternalId(externalId) !== fromPdf,
   });
   const transferMatches = await findTransferMatches(
     userId,

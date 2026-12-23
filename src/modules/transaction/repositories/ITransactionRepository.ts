@@ -5,6 +5,7 @@ import type {
   BillingData,
   BillLine,
   LinkImportedData,
+  PreviousYield,
   TransactionWithCategory,
 } from '../transaction.types';
 
@@ -54,6 +55,11 @@ export interface ITransactionRepository {
     userId: string
   ): Promise<TransactionWithCategory[]>;
   findImportedExternalIds(userId: string, externalIds: string[]): Promise<string[]>;
+  findImportedYields(
+    userId: string,
+    accountId: string,
+    accountKey: string
+  ): Promise<PreviousYield[]>;
   findReconcileCandidates(
     userId: string,
     accountId: string,

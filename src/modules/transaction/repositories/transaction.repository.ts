@@ -27,7 +27,12 @@ import {
   INSTALLMENT_TITLE_LIKE,
   TRANSACTION_BASE_SELECT,
 } from '../transaction.constants';
-import type { BillingData, LinkImportedData, TransactionWithCategory } from '../transaction.types';
+import type {
+  BillingData,
+  LinkImportedData,
+  PreviousYield,
+  TransactionWithCategory,
+} from '../transaction.types';
 import { buildTransactionConditions } from '../helpers/transaction-conditions';
 import type {
   AccountCategoryTotal,
@@ -177,6 +182,24 @@ export const transactionRepository = {
       .from(transactions)
       .where(and(eq(transactions.userId, userId), inArray(transactions.externalId, externalIds)));
     return rows.map((row) => row.externalId!);
+  },
+
+  async findImportedYields(
+    userId: string,
+    accountId: string,
+    accountKey: string
+  ): Promise<PreviousYield[]> {
+    const rows = await db
+      .select({ externalId: transactions.externalId, amount: transactions.amount })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.accountId, accountId),
+          like(transactions.externalId, `${accountKey}:rendimento:%`)
+        )
+      );
+    return rows.map((row) => ({ externalId: row.externalId!, amount: row.amount }));
   },
 
   async findReconcileCandidates(

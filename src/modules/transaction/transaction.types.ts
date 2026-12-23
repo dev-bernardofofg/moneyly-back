@@ -138,6 +138,11 @@ export interface OfxStatement {
   discarded?: number;
 }
 
+export interface PreviousYield {
+  externalId: string;
+  amount: number;
+}
+
 export interface LimitedImportRows {
   rows: OfxTransaction[];
   discarded: number;
