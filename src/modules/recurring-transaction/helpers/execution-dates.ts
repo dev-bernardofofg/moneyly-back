@@ -44,9 +44,16 @@ export function calculateNextExecution(
 export function calculateFirstExecution(
   frequency: RecurringFrequency,
   dayOfMonth?: number | null,
-  dayOfWeek?: number | null
+  dayOfWeek?: number | null,
+  startDate?: Date | null
 ): Date {
-  const now = new Date();
+  let now = new Date();
+  if (startDate != null && startDate.getTime() > now.getTime()) {
+    // Início futuro: a primeira execução é a partir do início, não de hoje.
+    if (frequency === 'yearly') return startDate;
+    const start = spParts(startDate);
+    now = spMidnightPlusDays(start.year, start.month, start.day, -1);
+  }
   const { year, month, day } = spParts(now);
 
   switch (frequency) {

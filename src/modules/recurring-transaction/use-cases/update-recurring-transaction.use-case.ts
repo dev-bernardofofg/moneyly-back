@@ -44,7 +44,7 @@ export const updateRecurringTransactionUseCase = async (
     if (data.dayOfWeek != null) dayOfWeek = data.dayOfWeek;
     else if (existing.dayOfWeek != null) dayOfWeek = existing.dayOfWeek;
 
-    nextExecution = calculateFirstExecution(frequency, dayOfMonth, dayOfWeek);
+    nextExecution = calculateFirstExecution(frequency, dayOfMonth, dayOfWeek, existing.startDate);
   }
 
   const payload: Parameters<typeof recurringTransactionRepository.update>[2] = { ...data };
