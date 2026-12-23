@@ -26,6 +26,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Bloqueia só crítico: o aviso alto do zod exige a migração para a v4 (major), que o
+      # Dependabot ignora. O segundo passo mostra o que sobra sem derrubar o CI.
+      - run: pnpm audit --prod --audit-level critical
+      - run: pnpm audit --prod --audit-level high
+        continue-on-error: true
       # openapi.json é versionado: falha se alguém mudou schema/rota sem regenerar.
       - run: pnpm openapi:gen && git diff --exit-code -- openapi.json
       - run: pnpm typecheck
