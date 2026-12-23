@@ -378,6 +378,17 @@ describe('GoalService', () => {
   });
 
   describe('addAmountToGoalService', () => {
+    it('rejects a contribution that does not fit in the goal', async () => {
+      (validateGoal as jest.Mock).mockReset();
+      (goalRepository.findByIdAndUserId as jest.Mock).mockResolvedValue({ id: 'goal-123' });
+      (goalRepository.findMilestonesByGoalId as jest.Mock).mockResolvedValue([]);
+      (goalRepository.addAmount as jest.Mock).mockResolvedValue(null);
+
+      await expect(addAmountToGoalUseCase('user-123', 'goal-123', 500)).rejects.toThrow(
+        'O valor acumulado passa do limite da meta.'
+      );
+    });
+
     const mockUserId = 'user-123';
     const mockGoalId = 'goal-123';
     const mockGoal = {

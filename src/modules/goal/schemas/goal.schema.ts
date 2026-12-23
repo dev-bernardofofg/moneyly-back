@@ -68,6 +68,7 @@ export const updateSavingsGoalSchema = z.object({
         .number()
         .int('O valor deve ser em centavos (inteiro).')
         .min(0, 'O valor atual não pode ser negativo.')
+        .max(MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE)
     )
     .optional(),
   isActive: z

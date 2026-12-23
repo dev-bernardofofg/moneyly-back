@@ -1,9 +1,9 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, lte, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { goalMilestones, goals } from '@infra/db/schema';
 import type { Goal, GoalMilestone, NewGoal, NewGoalMilestone } from '@infra/db/schema.types';
 import type { GoalWithMilestones, IGoalRepository } from './IGoalRepository';
-import { GOAL_MILESTONE_PERCENTAGES } from '../goal.constants';
+import { GOAL_MAX_CURRENT_AMOUNT, GOAL_MILESTONE_PERCENTAGES } from '../goal.constants';
 import { calculateGoalProgress } from '../helpers/goal-progress';
 import { calculateMilestoneAmount } from '../helpers/milestone-amount';
 
@@ -77,7 +77,13 @@ export const goalRepository: IGoalRepository = {
         currentAmount: sql`coalesce(${goals.currentAmount}, 0) + ${amount}`,
         updatedAt: new Date(),
       })
-      .where(eq(goals.id, id))
+      // A condição vai no UPDATE para valer também com aportes simultâneos.
+      .where(
+        and(
+          eq(goals.id, id),
+          lte(sql`coalesce(${goals.currentAmount}, 0)`, GOAL_MAX_CURRENT_AMOUNT - amount)
+        )
+      )
       .returning();
     if (updatedGoal == null) return null;
 
