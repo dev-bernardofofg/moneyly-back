@@ -1,19 +1,7 @@
-import { formatCents } from '@core/helpers/amount';
-import { buildCsv, neutralizeFormula } from '@core/helpers/csv';
-import {
-  formatBrazilianDate,
-  formatBrazilianTime,
-  formatIsoDateSaoPaulo,
-} from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import type { AuthRequest } from '@modules/auth';
-import {
-  formatHoursDecimal,
-  formatHoursLong,
-  overtimeTotals,
-  periodLabel,
-} from './helpers/export-totals';
+import { buildOvertimeCsv } from './helpers/overtime-csv';
 import type { OvertimeFilters, OvertimeListFilters, OvertimeSummaryQuery } from './overtime.types';
 import { overtimeRepository } from './repositories/overtime.repository';
 import { BadRequestError } from '@core/errors';
@@ -58,43 +46,7 @@ export const exportOvertimeCsv = asyncHandler<AuthRequest>(async (req, res) => {
 
   const records = await overtimeRepository.findByUserId(req.user.id, { month, year, companyId });
 
-  const headers = ['Empresa', 'Data', 'Início', 'Fim', 'Horas', 'Valor (R$)', 'Descrição'];
-  const rows = records.map((r) => [
-    neutralizeFormula(r.company.name),
-    formatBrazilianDate(r.startTime),
-    formatBrazilianTime(r.startTime),
-    formatBrazilianTime(r.endTime),
-    formatHoursDecimal(Number(r.hoursWorked)),
-    formatCents(r.amount),
-    r.description === null ? '' : neutralizeFormula(r.description),
-  ]);
-
-  // Resumo depois de uma linha em branco: a tabela continua somável na planilha.
-  const totals = overtimeTotals(records);
-  const summary: string[][] = [
-    [],
-    ['Resumo', periodLabel(month, year)],
-    ['Registros', String(records.length)],
-    ['Total de horas', formatHoursDecimal(totals.hours), formatHoursLong(totals.hours)],
-    ['Valor total (R$)', formatCents(totals.amount)],
-  ];
-  if (totals.byCompany.length > 1) {
-    summary.push([], ['Por empresa', 'Horas', 'Valor (R$)']);
-    for (const company of totals.byCompany) {
-      summary.push([
-        neutralizeFormula(company.name),
-        formatHoursDecimal(company.hours),
-        formatCents(company.amount),
-      ]);
-    }
-  }
-
-  const csv = buildCsv([headers, ...rows, ...summary]);
-
-  const filename = `horas-extras-${formatIsoDateSaoPaulo(new Date())}.csv`;
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send('﻿' + csv);
+  return ResponseHandler.csv(res, 'horas-extras', buildOvertimeCsv(records, { month, year }));
 });
 
 export const deleteOvertime = asyncHandler<AuthRequest>(async (req, res) => {

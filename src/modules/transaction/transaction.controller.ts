@@ -1,14 +1,8 @@
-import { formatCents } from '@core/helpers/amount';
-import { buildCsv, neutralizeFormula } from '@core/helpers/csv';
-import {
-  formatBrazilianDate,
-  formatIsoDateSaoPaulo,
-  parseTransactionDate,
-} from '@core/helpers/dates';
+import { parseTransactionDate } from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import type { PaginationParams } from '@core/helpers/pagination.types';
+import { buildTransactionsCsv } from './helpers/transaction-csv';
 import { buildTransactionDateRange, buildTransactionFilters } from './helpers/transaction-filters';
-import { CARD_UNPOSTED_TITLE } from './transaction.constants';
 import type { UpdateTransactionData } from './transaction.types';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import type { AuthRequest } from '@modules/auth';
@@ -140,34 +134,7 @@ export const exportTransactionsCsv = asyncHandler<AuthRequest>(async (req, res) 
 
   const { transactions, unposted } = await getTransactionListUseCase(req.user.id, filters);
 
-  const headers = ['ID', 'Tipo', 'Título', 'Valor', 'Categoria', 'Descrição', 'Data'];
-  const rows = transactions.map((tx) => [
-    tx.id,
-    tx.type === 'income' ? 'Receita' : 'Despesa',
-    neutralizeFormula(tx.title),
-    formatCents(tx.amount),
-    neutralizeFormula(tx.category.name),
-    tx.description === null ? '' : neutralizeFormula(tx.description),
-    formatBrazilianDate(tx.date),
-  ]);
-  for (const row of unposted) {
-    rows.push([
-      '',
-      'Despesa',
-      CARD_UNPOSTED_TITLE,
-      formatCents(row.amount),
-      neutralizeFormula(row.category.name),
-      '',
-      '',
-    ]);
-  }
-
-  const csv = buildCsv([headers, ...rows]);
-
-  const filename = `transacoes-${formatIsoDateSaoPaulo(new Date())}.csv`;
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send('﻿' + csv);
+  return ResponseHandler.csv(res, 'transacoes', buildTransactionsCsv(transactions, unposted));
 });
 
 export const getCurrentFinancialPeriodSummary = asyncHandler<AuthRequest>(async (req, res) => {
