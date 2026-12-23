@@ -8,6 +8,7 @@ import { z } from 'zod';
 import {
   IMPORT_MAX_AMOUNT,
   IMPORT_MAX_EXTERNAL_ID,
+  IMPORT_MAX_FILE_BASE64_LENGTH,
   IMPORT_MAX_ITEMS,
   IMPORT_MAX_TITLE,
 } from '../transaction.constants';
@@ -18,7 +19,7 @@ export const previewImportSchema = z.object({
   file: z
     .string({ required_error: 'O arquivo OFX é obrigatório.' })
     .min(1, 'O arquivo OFX está vazio.')
-    .max(7_000_000, 'O arquivo OFX pode ter no máximo 5 MB.')
+    .max(IMPORT_MAX_FILE_BASE64_LENGTH, 'O arquivo pode ter no máximo 3 MB.')
     .regex(/^[A-Za-z0-9_-]+$/, 'O arquivo deve ser enviado em base64url sem padding.'),
   // Conta do extrato: permite casar transferência com a outra ponta já lançada.
   accountId: z.string().uuid('O ID da conta deve ser um UUID válido.').optional(),
