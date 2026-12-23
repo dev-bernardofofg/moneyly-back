@@ -71,7 +71,7 @@ export const transactionRepository = {
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
-      .orderBy(desc(transactions.date))
+      .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
       .limit(pagination.limit)
       .offset(pagination.offset);
 
@@ -90,7 +90,7 @@ export const transactionRepository = {
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
-      .orderBy(desc(transactions.date));
+      .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id));
   },
 
   async findByIdAndUserId(id: string, userId: string): Promise<Transaction | null> {

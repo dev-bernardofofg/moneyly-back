@@ -45,7 +45,7 @@ export const recurringTransactionRepository = {
       .select()
       .from(recurringTransactions)
       .where(and(...conditions))
-      .orderBy(recurringTransactions.nextExecution)
+      .orderBy(recurringTransactions.nextExecution, recurringTransactions.id)
       .limit(pagination.limit)
       .offset(pagination.offset);
 
