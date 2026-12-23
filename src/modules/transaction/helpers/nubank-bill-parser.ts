@@ -5,7 +5,12 @@ import type {
   OfxTransaction,
   PendingNubankEntry,
 } from '../transaction.types';
-import { INSTALLMENT_MARK, NUBANK_PDF_PREFIX } from '../transaction.constants';
+import {
+  INSTALLMENT_MARK,
+  NUBANK_BILL_KEY,
+  NUBANK_COMPANY_BILL_KEY,
+  NUBANK_PDF_PREFIX,
+} from '../transaction.constants';
 import { nextOccurrenceOrder } from './occurrence-order';
 
 const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
@@ -21,6 +26,10 @@ const INLINE_AMOUNT = /^(.*?)\s*(?:^|\s)([−-])?R\$\s*([\d.]+,\d{2})$/;
 const STANDALONE_AMOUNT = /^([−-])?R\$\s*([\d.]+,\d{2})$/;
 const CARD_MARK = /^•+ \d{4}\s*/;
 const PAYMENT = /^Pagamento em\b/i;
+// Estorno de compra traz a loja entre aspas e não repete o "•••• 1234"; o de juros não tem aspas.
+const REFUND = /^Estorno de ["“]/i;
+// A fatura PJ cumprimenta com a raiz do CNPJ antes do nome; a pessoal, só com o nome.
+const COMPANY_GREETING = /Olá,\s*\d{2}\.\d{3}\.\d{3}\b/;
 
 const toCents = (value: string) => Number(value.replace(/\D/g, ''));
 
@@ -28,7 +37,7 @@ const toCents = (value: string) => Number(value.replace(/\D/g, ''));
  * Texto extraído da fatura em PDF do Nubank. Só vale o que está depois de "TRANSAÇÕES DE".
  * Lançamento começa em "07 OUT" e o valor ("R$ 8,50", crédito "−R$ 8,50") está no fim da
  * mesma linha ou sozinho numa linha adiante; notas de encargos citam "R$" no texto.
- * Viram transação só compras (com "•••• 1234" ou "Parcela N/M") e o pagamento da fatura;
+ * Viram transação só compras (com "•••• 1234" ou "Parcela N/M"), seus estornos e o pagamento;
  * saldos, juros, multa e IOF de dívida são contabilidade do banco e entram no ajuste único
  * que fecha a soma com o total da fatura.
  */
@@ -86,12 +95,14 @@ export function parseNubankBill(text: string): BillStatement | null {
   }
 
   const occurrences = new Map<string, number>();
-  const accountKey = 'nubank:fatura';
+  let accountKey = NUBANK_BILL_KEY;
+  if (COMPANY_GREETING.test(text)) accountKey = NUBANK_COMPANY_BILL_KEY;
   const transactions: OfxTransaction[] = [];
   let purchases = 0;
   for (const entry of entries) {
     if (entry.amount === 0 || !entry.title) continue;
-    const isPurchase = entry.card || INSTALLMENT_MARK.test(entry.title);
+    const isRefund = entry.negative && REFUND.test(entry.title);
+    const isPurchase = entry.card || INSTALLMENT_MARK.test(entry.title) || isRefund;
     const isPayment = !isPurchase && entry.negative && PAYMENT.test(entry.title);
     if (!isPurchase && !isPayment) continue;
     if (isPurchase) purchases += entry.negative ? -entry.amount : entry.amount;
@@ -117,7 +128,7 @@ export function parseNubankBill(text: string): BillStatement | null {
   const adjustment = total === null ? 0 : total - purchases;
   if (adjustment !== 0) {
     transactions.push({
-      externalId: `nubank:fatura:${spDayString(dueDate)}:ajuste`,
+      externalId: `${accountKey}:${spDayString(dueDate)}:ajuste`,
       type: adjustment < 0 ? 'income' : 'expense',
       amount: Math.abs(adjustment),
       date: through,

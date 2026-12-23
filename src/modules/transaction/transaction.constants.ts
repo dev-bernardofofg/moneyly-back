@@ -13,7 +13,11 @@ export const INTER_PDF_PREFIX = 'inter-pdf:';
 export const BILL_LINE_PREFIXES = [NUBANK_PDF_PREFIX, INTER_PDF_PREFIX];
 // Linhas de PDF sem o prefixo: rendimento do extrato e ajuste da fatura Nubank.
 export const NUBANK_YIELD_ID = /^nubank:conta:\d+-\d+:rendimento:/;
-export const NUBANK_ADJUSTMENT_ID = /^nubank:fatura:[\d-]+:ajuste/;
+export const NUBANK_ADJUSTMENT_ID = /^nubank:fatura:(pj:)?[\d-]+:ajuste/;
+
+// A fatura em PDF não traz número de conta: a chave separa só o cartão PJ do pessoal.
+export const NUBANK_BILL_KEY = 'nubank:fatura';
+export const NUBANK_COMPANY_BILL_KEY = 'nubank:fatura:pj';
 
 // A 1ª parcela leva o resto da divisão: até 1 centavo por parcela ainda é a mesma compra.
 export const INSTALLMENT_TOLERANCE_CENTS = 1;
