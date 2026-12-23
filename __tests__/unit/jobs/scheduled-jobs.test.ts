@@ -18,6 +18,9 @@ jest.mock('@modules/notification', () => ({
   processCheckInReminders: jest.fn(),
   processSpendingAlerts: jest.fn(),
 }));
+jest.mock('../../../src/jobs/cleanup-stale-data', () => ({
+  cleanupStaleData: jest.fn(),
+}));
 jest.mock('@modules/recurring-transaction', () => ({
   processRecurringTransactions: jest.fn(),
 }));
@@ -37,6 +40,13 @@ describe('runScheduledJobs', () => {
     expect(processCardBillReminders).toHaveBeenCalledTimes(1);
     expect(processCheckInReminders).toHaveBeenCalledTimes(1);
     expect(syncCdiRates).toHaveBeenCalledTimes(1);
+    expect(cleanupStaleData).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps running the other jobs when the cleanup fails', async () => {
+    (cleanupStaleData as jest.Mock).mockRejectedValueOnce(new Error('falha'));
+
+    await expect(runScheduledJobs()).resolves.toEqual({ failed: ['cleanup stale data'] });
   });
 
   it('purges the expired refresh tokens', async () => {

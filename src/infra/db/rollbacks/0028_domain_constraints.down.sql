@@ -1,0 +1,25 @@
+-- Rodar à mão; o migrator não lê esta pasta. Só remove as constraints: nenhum dado muda.
+ALTER TABLE "users" DROP CONSTRAINT IF EXISTS "users_financial_day_end_check";
+ALTER TABLE "users" DROP CONSTRAINT IF EXISTS "users_financial_day_start_check";
+ALTER TABLE "transfers" DROP CONSTRAINT IF EXISTS "transfers_distinct_accounts_check";
+ALTER TABLE "transfers" DROP CONSTRAINT IF EXISTS "transfers_amount_check";
+ALTER TABLE "transactions" DROP CONSTRAINT IF EXISTS "transactions_type_check";
+ALTER TABLE "transactions" DROP CONSTRAINT IF EXISTS "transactions_amount_check";
+ALTER TABLE "recurring_transactions" DROP CONSTRAINT IF EXISTS "recurring_transactions_day_of_week_check";
+ALTER TABLE "recurring_transactions" DROP CONSTRAINT IF EXISTS "recurring_transactions_day_of_month_check";
+ALTER TABLE "recurring_transactions" DROP CONSTRAINT IF EXISTS "recurring_transactions_frequency_check";
+ALTER TABLE "recurring_transactions" DROP CONSTRAINT IF EXISTS "recurring_transactions_type_check";
+ALTER TABLE "recurring_transactions" DROP CONSTRAINT IF EXISTS "recurring_transactions_amount_check";
+ALTER TABLE "overtime_records" DROP CONSTRAINT IF EXISTS "overtime_records_month_year_check";
+ALTER TABLE "notifications" DROP CONSTRAINT IF EXISTS "notifications_severity_check";
+ALTER TABLE "notifications" DROP CONSTRAINT IF EXISTS "notifications_type_check";
+ALTER TABLE "financial_periods" DROP CONSTRAINT IF EXISTS "financial_periods_end_after_start_check";
+ALTER TABLE "card_bill_payments" DROP CONSTRAINT IF EXISTS "card_bill_payments_source_check";
+ALTER TABLE "bill_payment_outflows" DROP CONSTRAINT IF EXISTS "bill_payment_outflows_amount_check";
+ALTER TABLE "accounts" DROP CONSTRAINT IF EXISTS "accounts_card_days_check";
+ALTER TABLE "accounts" DROP CONSTRAINT IF EXISTS "accounts_due_day_check";
+ALTER TABLE "accounts" DROP CONSTRAINT IF EXISTS "accounts_closing_day_check";
+ALTER TABLE "accounts" DROP CONSTRAINT IF EXISTS "accounts_type_check";
+ALTER TABLE "transactions" DROP CONSTRAINT IF EXISTS "transactions_recurring_fk";
+ALTER TABLE "transactions" DROP CONSTRAINT IF EXISTS "transactions_overtime_record_id_overtime_records_id_fk";
+ALTER TABLE "overtime_records" DROP CONSTRAINT IF EXISTS "overtime_records_transaction_id_transactions_id_fk";

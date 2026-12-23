@@ -59,7 +59,9 @@ pnpm start              # Inicia servidor em produção
 ```bash
 pnpm db:generate        # Gera migrations
 pnpm db:migrate         # Executa migrations
-pnpm db:baseline        # Marca migrations já aplicadas (1x em banco criado via push)
+pnpm db:status          # Só leitura: banco alvo e migrations pendentes
+pnpm db:check           # drizzle-kit check (snapshots)
+pnpm db:baseline        # Ensaio; --confirm registra migrations que o banco já tem (ver specs/operations)
 pnpm db:studio          # Abre Drizzle Studio
 pnpm restore:categories # Restaura categorias padrão
 ```

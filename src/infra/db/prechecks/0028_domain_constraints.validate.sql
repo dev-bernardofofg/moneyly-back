@@ -1,0 +1,26 @@
+-- Rodar à mão, depois que o precheck zerar e a 0028 estiver aplicada. Valida as linhas antigas;
+-- falha (sem alterar nada) se ainda houver violação. Cada instrução pode rodar isolada.
+ALTER TABLE "transactions" VALIDATE CONSTRAINT "transactions_amount_check";
+ALTER TABLE "transactions" VALIDATE CONSTRAINT "transactions_type_check";
+ALTER TABLE "transactions" VALIDATE CONSTRAINT "transactions_recurring_fk";
+ALTER TABLE "transactions" VALIDATE CONSTRAINT "transactions_overtime_record_id_overtime_records_id_fk";
+ALTER TABLE "overtime_records" VALIDATE CONSTRAINT "overtime_records_transaction_id_transactions_id_fk";
+ALTER TABLE "overtime_records" VALIDATE CONSTRAINT "overtime_records_month_year_check";
+ALTER TABLE "transfers" VALIDATE CONSTRAINT "transfers_amount_check";
+ALTER TABLE "transfers" VALIDATE CONSTRAINT "transfers_distinct_accounts_check";
+ALTER TABLE "bill_payment_outflows" VALIDATE CONSTRAINT "bill_payment_outflows_amount_check";
+ALTER TABLE "accounts" VALIDATE CONSTRAINT "accounts_type_check";
+ALTER TABLE "accounts" VALIDATE CONSTRAINT "accounts_closing_day_check";
+ALTER TABLE "accounts" VALIDATE CONSTRAINT "accounts_due_day_check";
+ALTER TABLE "accounts" VALIDATE CONSTRAINT "accounts_card_days_check";
+ALTER TABLE "recurring_transactions" VALIDATE CONSTRAINT "recurring_transactions_amount_check";
+ALTER TABLE "recurring_transactions" VALIDATE CONSTRAINT "recurring_transactions_type_check";
+ALTER TABLE "recurring_transactions" VALIDATE CONSTRAINT "recurring_transactions_frequency_check";
+ALTER TABLE "recurring_transactions" VALIDATE CONSTRAINT "recurring_transactions_day_of_month_check";
+ALTER TABLE "recurring_transactions" VALIDATE CONSTRAINT "recurring_transactions_day_of_week_check";
+ALTER TABLE "users" VALIDATE CONSTRAINT "users_financial_day_start_check";
+ALTER TABLE "users" VALIDATE CONSTRAINT "users_financial_day_end_check";
+ALTER TABLE "financial_periods" VALIDATE CONSTRAINT "financial_periods_end_after_start_check";
+ALTER TABLE "card_bill_payments" VALIDATE CONSTRAINT "card_bill_payments_source_check";
+ALTER TABLE "notifications" VALIDATE CONSTRAINT "notifications_type_check";
+ALTER TABLE "notifications" VALIDATE CONSTRAINT "notifications_severity_check";

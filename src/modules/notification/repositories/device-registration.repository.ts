@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, lt } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { deviceRegistrations } from '@infra/db/schema';
 import type { DeviceRegistration } from '@infra/db/schema.types';
@@ -40,6 +40,14 @@ export const deviceRegistrationRepository = {
   async deleteMany(fids: string[]): Promise<void> {
     if (fids.length === 0) return;
     await db.delete(deviceRegistrations).where(inArray(deviceRegistrations.fid, fids));
+  },
+
+  async deleteNotSeenSince(cutoff: Date): Promise<number> {
+    const result = await db
+      .delete(deviceRegistrations)
+      .where(lt(deviceRegistrations.lastSeenAt, cutoff))
+      .returning({ id: deviceRegistrations.id });
+    return result.length;
   },
 } satisfies IDeviceRegistrationRepository;
 

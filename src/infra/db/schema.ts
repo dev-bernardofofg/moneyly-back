@@ -1,8 +1,10 @@
 import { relations, sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   decimal,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -12,21 +14,43 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import {
+  ACCOUNT_TYPES,
+  BILL_PAYMENT_SOURCES,
+  NOTIFICATION_SEVERITIES,
+  NOTIFICATION_TYPES,
+  RECURRING_FREQUENCIES,
+  TRANSACTION_TYPES,
+} from './schema.constants';
+import { inList } from './schema.util';
 
 // Tabela de usuários
-export const users = pgTable('users', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  password: text('password'), // Tornando opcional para suportar OAuth
-  googleId: text('google_id').unique(), // ID único do Google
-  avatar: text('avatar'), // URL do avatar do Google
-  financialDayStart: integer('financial_day_start').default(1), // Dia do mês que inicia o período financeiro
-  financialDayEnd: integer('financial_day_end').default(31), // Dia do mês que termina o período financeiro
-  firstAccess: boolean('first_access').default(true),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    password: text('password'), // Tornando opcional para suportar OAuth
+    googleId: text('google_id').unique(), // ID único do Google
+    avatar: text('avatar'), // URL do avatar do Google
+    financialDayStart: integer('financial_day_start').default(1), // Dia do mês que inicia o período financeiro
+    financialDayEnd: integer('financial_day_end').default(31), // Dia do mês que termina o período financeiro
+    firstAccess: boolean('first_access').default(true),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    check(
+      'users_financial_day_start_check',
+      sql`${table.financialDayStart} is null or ${table.financialDayStart} between 1 and 31`
+    ),
+    check(
+      'users_financial_day_end_check',
+      sql`${table.financialDayEnd} is null or ${table.financialDayEnd} between 1 and 31`
+    ),
+  ]
+);
 
 // Tabela de transações
 export const transactions = pgTable(
@@ -36,7 +60,7 @@ export const transactions = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    type: text('type', { enum: ['income', 'expense'] }).notNull(),
+    type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
     title: text('title').notNull(),
     amount: integer('amount').notNull(),
     // no action (não cascade): apagar categoria em uso falha em vez de levar o histórico junto.
@@ -49,7 +73,9 @@ export const transactions = pgTable(
       onDelete: 'cascade',
     }),
     recurringTransactionId: uuid('recurring_transaction_id'),
-    overtimeRecordId: uuid('overtime_record_id'),
+    overtimeRecordId: uuid('overtime_record_id').references((): AnyPgColumn => overtimeRecords.id, {
+      onDelete: 'set null',
+    }),
     // De onde o dinheiro saiu (conta corrente ou cartão). Ver specs/features/12-accounts-and-cards.md.
     accountId: uuid('account_id')
       .notNull()
@@ -66,6 +92,14 @@ export const transactions = pgTable(
   (table) => [
     unique('transactions_user_external_id_unique').on(table.userId, table.externalId),
     index('transactions_account_id_idx').on(table.accountId),
+    // Nome curto de propósito: o gerado passa de 63 caracteres e o Postgres o trunca.
+    foreignKey({
+      name: 'transactions_recurring_fk',
+      columns: [table.recurringTransactionId],
+      foreignColumns: [recurringTransactions.id],
+    }).onDelete('set null'),
+    check('transactions_amount_check', sql`${table.amount} > 0`),
+    check('transactions_type_check', inList(table.type, TRANSACTION_TYPES)),
   ]
 );
 
@@ -78,7 +112,7 @@ export const accounts = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    type: text('type', { enum: ['checking', 'credit_card', 'savings'] }).notNull(),
+    type: text('type', { enum: ACCOUNT_TYPES }).notNull(),
     closingDay: integer('closing_day'),
     dueDay: integer('due_day'),
     creditLimit: integer('credit_limit'), // Centavos; só cartão. Null = não informado.
@@ -108,6 +142,19 @@ export const accounts = pgTable(
     uniqueIndex('accounts_user_statement_key_unique')
       .on(table.userId, table.statementKey)
       .where(sql`${table.statementKey} is not null`),
+    check('accounts_type_check', inList(table.type, ACCOUNT_TYPES)),
+    check(
+      'accounts_closing_day_check',
+      sql`${table.closingDay} is null or ${table.closingDay} between 1 and 31`
+    ),
+    check(
+      'accounts_due_day_check',
+      sql`${table.dueDay} is null or ${table.dueDay} between 1 and 31`
+    ),
+    check(
+      'accounts_card_days_check',
+      sql`${table.type} <> 'credit_card' or (${table.closingDay} is not null and ${table.dueDay} is not null)`
+    ),
   ]
 );
 
@@ -137,6 +184,8 @@ export const transfers = pgTable(
     index('transfers_user_date_idx').on(table.userId, table.date),
     uniqueIndex('transfers_user_from_external_unique').on(table.userId, table.fromExternalId),
     uniqueIndex('transfers_user_to_external_unique').on(table.userId, table.toExternalId),
+    check('transfers_amount_check', sql`${table.amount} > 0`),
+    check('transfers_distinct_accounts_check', sql`${table.fromAccountId} <> ${table.toAccountId}`),
   ]
 );
 
@@ -158,6 +207,7 @@ export const billPaymentOutflows = pgTable(
   },
   (table) => [
     uniqueIndex('bill_payment_outflows_user_external_unique').on(table.userId, table.externalId),
+    check('bill_payment_outflows_amount_check', sql`${table.amount} > 0`),
   ]
 );
 
@@ -180,12 +230,13 @@ export const cardBillPayments = pgTable(
       .notNull()
       .references(() => accounts.id),
     dueDate: timestamp('due_date').notNull(),
-    source: text('source', { enum: ['manual', 'import'] }).notNull(),
+    source: text('source', { enum: BILL_PAYMENT_SOURCES }).notNull(),
     paidAt: timestamp('paid_at').defaultNow().notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex('card_bill_payments_account_due_unique').on(table.accountId, table.dueDate),
+    check('card_bill_payments_source_check', inList(table.source, BILL_PAYMENT_SOURCES)),
   ]
 );
 
@@ -308,6 +359,10 @@ export const financialPeriods = pgTable(
       table.startDate,
       table.endDate
     ),
+    endAfterStartCheck: check(
+      'financial_periods_end_after_start_check',
+      sql`${table.endDate} >= ${table.startDate}`
+    ),
   })
 );
 
@@ -415,33 +470,47 @@ export const refreshTokens = pgTable('refresh_tokens', {
 });
 
 // Tabela de transações recorrentes
-export const recurringTransactions = pgTable('recurring_transactions', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  type: text('type', { enum: ['income', 'expense'] }).notNull(),
-  title: text('title').notNull(),
-  amount: integer('amount').notNull(),
-  categoryId: uuid('category_id')
-    .notNull()
-    .references(() => categories.id, { onDelete: 'no action' }),
-  frequency: text('frequency', {
-    enum: ['daily', 'weekly', 'monthly', 'yearly'],
-  }).notNull(),
-  // Null = conta padrão do usuário. Cartão: cada cobrança cai no período da fatura.
-  accountId: uuid('account_id').references(() => accounts.id),
-  dayOfMonth: integer('day_of_month'), // Para frequência monthly (1-31)
-  dayOfWeek: integer('day_of_week'), // Para frequência weekly (0-6, domingo = 0)
-  startDate: timestamp('start_date'),
-  totalInstallments: integer('total_installments'),
-  executedInstallments: integer('executed_installments').default(0).notNull(),
-  nextExecution: timestamp('next_execution').notNull(),
-  isActive: boolean('is_active').default(true).notNull(),
-  description: text('description'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const recurringTransactions = pgTable(
+  'recurring_transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
+    title: text('title').notNull(),
+    amount: integer('amount').notNull(),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'no action' }),
+    frequency: text('frequency', { enum: RECURRING_FREQUENCIES }).notNull(),
+    // Null = conta padrão do usuário. Cartão: cada cobrança cai no período da fatura.
+    accountId: uuid('account_id').references(() => accounts.id),
+    dayOfMonth: integer('day_of_month'), // Para frequência monthly (1-31)
+    dayOfWeek: integer('day_of_week'), // Para frequência weekly (0-6, domingo = 0)
+    startDate: timestamp('start_date'),
+    totalInstallments: integer('total_installments'),
+    executedInstallments: integer('executed_installments').default(0).notNull(),
+    nextExecution: timestamp('next_execution').notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    description: text('description'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    check('recurring_transactions_amount_check', sql`${table.amount} > 0`),
+    check('recurring_transactions_type_check', inList(table.type, TRANSACTION_TYPES)),
+    check('recurring_transactions_frequency_check', inList(table.frequency, RECURRING_FREQUENCIES)),
+    check(
+      'recurring_transactions_day_of_month_check',
+      sql`${table.dayOfMonth} is null or ${table.dayOfMonth} between 1 and 31`
+    ),
+    check(
+      'recurring_transactions_day_of_week_check',
+      sql`${table.dayOfWeek} is null or ${table.dayOfWeek} between 0 and 6`
+    ),
+  ]
+);
 
 // Relacionamentos para refresh tokens
 export const refreshTokensRelations = relations(refreshTokens, ({ one }) => ({
@@ -478,55 +547,64 @@ export const companies = pgTable('companies', {
 });
 
 // Tabela de registros de horas extras (F7)
-export const overtimeRecords = pgTable('overtime_records', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  companyId: uuid('company_id')
-    .notNull()
-    .references(() => companies.id, { onDelete: 'cascade' }),
-  description: text('description'),
-  startTime: timestamp('start_time').notNull(),
-  endTime: timestamp('end_time').notNull(),
-  hoursWorked: decimal('hours_worked', { precision: 10, scale: 2 }).notNull(),
-  hourlyRateSnapshot: integer('hourly_rate_snapshot').notNull(),
-  amount: integer('amount').notNull(),
-  month: integer('month').notNull(),
-  year: integer('year').notNull(),
-  transactionId: uuid('transaction_id'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const overtimeRecords = pgTable(
+  'overtime_records',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    description: text('description'),
+    startTime: timestamp('start_time').notNull(),
+    endTime: timestamp('end_time').notNull(),
+    hoursWorked: decimal('hours_worked', { precision: 10, scale: 2 }).notNull(),
+    hourlyRateSnapshot: integer('hourly_rate_snapshot').notNull(),
+    amount: integer('amount').notNull(),
+    month: integer('month').notNull(),
+    year: integer('year').notNull(),
+    transactionId: uuid('transaction_id').references((): AnyPgColumn => transactions.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    // A 0006 gravou 0/0 nos registros anteriores às colunas: valor legado que não pode quebrar update.
+    check(
+      'overtime_records_month_year_check',
+      sql`(${table.month} = 0 and ${table.year} = 0) or (${table.month} between 1 and 12 and ${table.year} >= 2000)`
+    ),
+  ]
+);
 
 // Tabela de notificações (F2 — alertas de orçamento, extensível)
-export const notifications = pgTable('notifications', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  type: text('type', {
-    enum: [
-      'budget_alert',
-      'bill_reminder',
-      'goal_milestone',
-      'spending_alert',
-      'transaction_income',
-      'transaction_expense',
-      'check_in_reminder',
-    ],
-  }).notNull(),
-  severity: text('severity', { enum: ['info', 'warning', 'danger'] }).notNull(),
-  title: text('title').notNull(),
-  message: text('message').notNull(),
-  relatedId: uuid('related_id'), // ex: budgetId (nullable p/ outros tipos futuros)
-  periodId: uuid('period_id').references(() => financialPeriods.id, {
-    onDelete: 'cascade',
-  }),
-  dedupeKey: text('dedupe_key').notNull().unique(), // idempotência
-  isRead: boolean('is_read').default(false).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type', { enum: NOTIFICATION_TYPES }).notNull(),
+    severity: text('severity', { enum: NOTIFICATION_SEVERITIES }).notNull(),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    relatedId: uuid('related_id'), // ex: budgetId (nullable p/ outros tipos futuros)
+    periodId: uuid('period_id').references(() => financialPeriods.id, {
+      onDelete: 'cascade',
+    }),
+    dedupeKey: text('dedupe_key').notNull().unique(), // idempotência
+    isRead: boolean('is_read').default(false).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    check('notifications_type_check', inList(table.type, NOTIFICATION_TYPES)),
+    check('notifications_severity_check', inList(table.severity, NOTIFICATION_SEVERITIES)),
+  ]
+);
 
 export const notificationsRelations = relations(notifications, ({ one }) => ({
   user: one(users, {

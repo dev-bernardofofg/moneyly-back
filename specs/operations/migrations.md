@@ -1,0 +1,74 @@
+# Migrations
+
+## Regras
+
+- O migrator do drizzle **não compara hash**: aplica toda migration cujo `when` do journal seja maior
+  que o `created_at` do último registro em `drizzle.__drizzle_migrations`. Um `when` menor que o da
+  anterior faz a migration ser pulada em silêncio em qualquer banco que já passou dela.
+  `__tests__/unit/infra/migration-journal.test.ts` falha se o journal sair de ordem.
+- Nunca escreva `when` à mão; use `pnpm db:generate`. Se o relógio da máquina estiver atrás do
+  último `when`, o teste acima acusa.
+- Nunca altere o conteúdo de uma migration já aplicada em produção: o hash muda e o `db:baseline`
+  registraria uma linha nova. O teste fixa o hash das migrations 0000 a 0024.
+- Escreva migration reexecutável (`IF NOT EXISTS`, guarda em `DO $$`): produção já recebeu
+  migrations aplicadas à mão.
+- Constraint nova em tabela com dado: `NOT VALID` e um `VALIDATE` à parte. Um índice único não aceita
+  `NOT VALID`; antes dele, rode o pré-check.
+- Toda migration que apaga ou converte dado tem um `.down.sql` em `src/infra/db/rollbacks/`
+  (rodado à mão; o migrator não lê a pasta).
+- `schema.ts`, snapshots e migrations precisam concordar. O CI roda `drizzle-kit check`, um
+  `generate` que não pode gerar nada e `__tests__/integration/schema-migrations-drift.test.ts`.
+- O prefixo numérico vem da posição no journal. Com lacuna (a 0028 foi escolhida para não colidir com
+  migrations de PRs abertos), renomeie o prefixo da próxima se ele colidir.
+
+## Ordem de merge com migrations de outros PRs
+
+O migrator pula qualquer migration cujo `when` seja menor que o do último registro. A 0028 tem `when`
+maior que o das migrations 0025 e 0026 do PR de integridade de categorias (e da possível 0027). Então:
+
+- Faça o merge **e migre** os outros PRs antes da 0028, ou rode tudo no mesmo `db:migrate`.
+  Se a 0028 for migrada primeiro em produção, o `db:migrate` seguinte **não** aplica 0025 e 0026.
+- Se a ordem for inevitável, aumente o `when` das migrations atrasadas para acima do da 0028
+  (só vale enquanto elas não foram aplicadas em lugar nenhum).
+- Quem faz o merge por último resolve o conflito do `_journal.json` (entradas e `idx`) e regenera o
+  snapshot do schema final; sem isso o `generate` do CI acusa diferença.
+- `pnpm db:status --check` no alvo, depois do merge, confirma o que será aplicado.
+
+## Snapshots do drizzle-kit
+
+Existem `0000`-`0005`, `0024` e `0028`. As intermediárias nunca foram geradas (o schema foi aplicado
+por `push` e SQL à mão). O `0024` é o schema atual como baseline; o `generate` compara com o último.
+Quando outro PR trouxer migrations 0025-0027 sem snapshot, regenere o snapshot do schema final
+depois do merge e confira com `pnpm db:check` e um `pnpm db:generate` que não gere nada.
+
+## Estado conhecido de produção (conferido em 2026-12-22)
+
+- `drizzle.__drizzle_migrations` tem linhas até a 0022 (0006 e 0007 inseridas à mão).
+- 0005, 0023 e 0024 estão aplicadas mas sem registro; 0023 e 0024 são reexecutáveis.
+- `pnpm db:status` mostra o que o `db:migrate` aplicaria: com esse estado, 0023, 0024 e as novas
+  (as duas primeiras viram no-op e passam a ficar registradas). A 0005 aparece como "sem registro que
+  o migrator não aplica": está certa, já existe no banco.
+- Os `when` da 0006 e da 0007 foram corrigidos no journal. Produção tem linhas posteriores, então o
+  migrator não reexecuta nem pula nada nela. Um banco cujo último registro é exatamente a 0005 e que
+  já tem o conteúdo da 0006/0007 (aplicado à mão) as reexecutaria agora; a 0007 tem guarda só parcial
+  (o `ADD CONSTRAINT` falha na segunda vez). Esse não é o caso de produção; se existir outro, rode `db:baseline` antes.
+
+## `db:baseline`
+
+Registra migrations que o banco já tem, sem rodar o SQL. Ensaio por padrão: imprime o banco e confere
+se as tabelas, colunas, índices e constraints de cada migration existem. `--confirm` grava, numa
+transação, só se tudo conferir; migration sem objeto a conferir (0012) exige `--allow-unverified` e
+conferência manual.
+
+## 0028: constraints de domínio
+
+`src/infra/db/prechecks/0028_domain_constraints.precheck.sql` (somente leitura) conta, por
+constraint, as linhas atuais que a violariam. Constraints `CHECK` valem em todo `UPDATE` da linha,
+mesmo sem mexer na coluna: uma linha antiga inválida passa a falhar ao ser editada (erro 400, código
+`23514`) até ser corrigida. Com o pré-check zerado, `0028_domain_constraints.validate.sql` valida as
+linhas antigas.
+
+Ficaram de fora: unique `(user_id, category_id)` em `budgets` e em `user_category_preferences`
+(precisam de pré-check de duplicata, e o de categoria depende do PR de integridade de categorias),
+FK composto `(user_id, id)` para `account_id` e `CHECK` de `financial_periods.end_date > start_date`
+(a 0028 aceita `>=`: não foi conferido se existe período com início igual ao fim).

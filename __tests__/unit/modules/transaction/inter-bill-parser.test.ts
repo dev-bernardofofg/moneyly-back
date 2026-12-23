@@ -76,4 +76,31 @@ describe('parseInterBill', () => {
   it('returns null for text that is not an Inter bill', () => {
     expect(parseInterBill('Extrato qualquer\n01/09/2026 compra 10,00')).toBeNull();
   });
+
+  it('parses an open entry followed by thousands of lines in linear time', () => {
+    const noise = Array.from({ length: 20000 }, () => 'texto qualquer sem valor');
+    const text = ['Data de Vencimento', '01/01/2026', '01 de set. 2026 x', ...noise].join('\n');
+
+    const startedAt = Date.now();
+    const result = parseInterBill(text);
+
+    expect(result).toBeNull();
+    expect(Date.now() - startedAt).toBeLessThan(500);
+  });
+
+  it('drops an entry that never reaches an amount and keeps the next one', () => {
+    const noise = Array.from({ length: 30 }, () => 'texto qualquer sem valor');
+    const text = [
+      'Data de Vencimento',
+      '01/01/2026',
+      '01 de set. 2026 x',
+      ...noise,
+      '02 de set. 2026 PADARIA CENTRAL \t- \tR$ 8,00',
+    ].join('\n');
+
+    const result = parseInterBill(text)!;
+
+    expect(result.transactions).toHaveLength(1);
+    expect(result.transactions[0]!.title).toBe('PADARIA CENTRAL');
+  });
 });

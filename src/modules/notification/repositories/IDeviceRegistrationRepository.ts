@@ -5,4 +5,5 @@ export interface IDeviceRegistrationRepository {
   findByUser(userId: string): Promise<DeviceRegistration[]>;
   deleteByFid(userId: string, fid: string): Promise<void>;
   deleteMany(fids: string[]): Promise<void>;
+  deleteNotSeenSince(cutoff: Date): Promise<number>;
 }

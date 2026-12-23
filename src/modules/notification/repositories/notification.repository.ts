@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, lt } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { notifications } from '@infra/db/schema';
 import type { Notification } from '@infra/db/schema.types';
@@ -95,6 +95,14 @@ export const notificationRepository = {
       .set({ isRead: true })
       .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)))
       .returning();
+    return result.length;
+  },
+
+  async deleteCreatedBefore(cutoff: Date): Promise<number> {
+    const result = await db
+      .delete(notifications)
+      .where(lt(notifications.createdAt, cutoff))
+      .returning({ id: notifications.id });
     return result.length;
   },
 } satisfies INotificationRepository;
