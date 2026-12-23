@@ -10,6 +10,7 @@
     "start": "node dist/src/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
     "db:baseline": "tsx src/scripts/baseline-migrations.ts",
     "db:reset-user": "tsx src/scripts/reset-user-financial-data.ts",

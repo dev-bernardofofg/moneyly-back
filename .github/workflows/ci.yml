@@ -24,6 +24,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # openapi.json é versionado: falha se alguém mudou schema/rota sem regenerar.
       - run: pnpm openapi:gen && git diff --exit-code -- openapi.json
+      # Snapshots do drizzle-kit coerentes entre si e com o schema.ts: se o generate gerar algo,
+      # alguém mudou o schema sem migration (ou editou a migration sem o snapshot).
+      - run: pnpm db:check
+      - run: |
+          pnpm db:generate --name ci_schema_drift
+          test -z "$(git status --porcelain -- src/infra/db/migrations)" || { git status --short -- src/infra/db/migrations; exit 1; }
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test:unit
