@@ -90,6 +90,11 @@ describe('calculateFirstExecution with a future start', () => {
     );
   });
 
+  it('uses the stored anchor day for the first yearly execution', () => {
+    expect(calculateFirstExecution('yearly', 10)).toEqual(sp('2027-12-10'));
+    expect(calculateFirstExecution('yearly')).toEqual(sp('2027-12-23'));
+  });
+
   it('behaves as before without a start date', () => {
     expect(calculateFirstExecution('monthly', 10)).toEqual(sp('2027-01-10'));
     expect(calculateFirstExecution('monthly', 28)).toEqual(sp('2026-12-28'));
