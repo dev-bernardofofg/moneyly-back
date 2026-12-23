@@ -1,9 +1,6 @@
 import { formatCents } from '@core/helpers/amount';
-import {
-  formatBrazilianDate,
-  formatIsoDateSaoPaulo,
-  getCurrentSaoPauloDate,
-} from '@core/helpers/dates';
+import { formatBrazilianDate, formatIsoDateSaoPaulo } from '@core/helpers/dates';
+import { logger } from '@core/lib/logger';
 import { recurringTransactionRepository } from '@modules/recurring-transaction';
 import { DAY_MS, REMINDER_WINDOW_DAYS } from '../notification.constants';
 import { dispatchNotification } from './dispatch-notification.use-case';
@@ -15,30 +12,34 @@ import { dispatchNotification } from './dispatch-notification.use-case';
  * gera um dedupeKey novo naturalmente.
  */
 export const processBillReminders = async (): Promise<void> => {
-  const now = getCurrentSaoPauloDate();
+  const now = new Date();
   const until = new Date(now.getTime() + REMINDER_WINDOW_DAYS * DAY_MS);
 
   const upcoming = await recurringTransactionRepository.findUpcomingExpenses(now, until);
 
   for (const recurring of upcoming) {
-    const dedupeKey = `bill:${recurring.id}:${formatIsoDateSaoPaulo(recurring.nextExecution)}`;
+    try {
+      const dedupeKey = `bill:${recurring.id}:${formatIsoDateSaoPaulo(recurring.nextExecution)}`;
 
-    const daysUntil = Math.max(
-      1,
-      Math.ceil((recurring.nextExecution.getTime() - now.getTime()) / DAY_MS)
-    );
-    const dayLabel = daysUntil === 1 ? 'dia' : 'dias';
+      const daysUntil = Math.max(
+        1,
+        Math.ceil((recurring.nextExecution.getTime() - now.getTime()) / DAY_MS)
+      );
+      const dayLabel = daysUntil === 1 ? 'dia' : 'dias';
 
-    await dispatchNotification({
-      userId: recurring.userId,
-      type: 'bill_reminder',
-      severity: 'info',
-      title: `Conta a vencer: ${recurring.title}`,
-      message: `${recurring.title} de R$ ${formatCents(recurring.amount)} vence em ${daysUntil} ${dayLabel} (${formatBrazilianDate(recurring.nextExecution)}).`,
-      relatedId: recurring.id,
-      periodId: null,
-      dedupeKey,
-      isRead: false,
-    });
+      await dispatchNotification({
+        userId: recurring.userId,
+        type: 'bill_reminder',
+        severity: 'info',
+        title: `Conta a vencer: ${recurring.title}`,
+        message: `${recurring.title} de R$ ${formatCents(recurring.amount)} vence em ${daysUntil} ${dayLabel} (${formatBrazilianDate(recurring.nextExecution)}).`,
+        relatedId: recurring.id,
+        periodId: null,
+        dedupeKey,
+        isRead: false,
+      });
+    } catch (error) {
+      logger.error(`[notifications] bill reminder failed for ${recurring.id}`, error as Error);
+    }
   }
 };
