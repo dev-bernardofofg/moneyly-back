@@ -5,6 +5,7 @@ import { asyncHandler } from '@core/middlewares/async-handler';
 import type { AuthRequest } from './auth.types';
 import { BadRequestError } from '@core/errors';
 import { googleSignInUseCase } from './use-cases/google-sign-in.use-case';
+import { logoutAllUseCase } from './use-cases/logout-all.use-case';
 import { logoutUseCase } from './use-cases/logout.use-case';
 import { refreshTokenUseCase } from './use-cases/refresh-token.use-case';
 import { signInUseCase } from './use-cases/sign-in.use-case';
@@ -56,4 +57,9 @@ export const logout = asyncHandler<AuthRequest>(async (req, res) => {
 
   await logoutUseCase(req.user.id, refreshTokenValue);
   return ResponseHandler.success(res, { success: true }, 'Logout realizado com sucesso');
+});
+
+export const logoutAll = asyncHandler<AuthRequest>(async (req, res) => {
+  const result = await logoutAllUseCase(req.user.id);
+  return ResponseHandler.success(res, result, 'Todas as sessões foram encerradas');
 });

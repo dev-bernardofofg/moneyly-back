@@ -4,6 +4,7 @@ import {
   createSession,
   createUser,
   logout,
+  logoutAll,
   refreshToken,
 } from './auth.controller';
 import { authenticateUser } from './middlewares/auth';
@@ -33,5 +34,8 @@ AuthRouters.post('/refresh', refreshRateLimit, validateBody(refreshTokenSchema),
 
 // Rota para fazer logout (revogar refresh token)
 AuthRouters.post('/logout', authenticateUser, validateBody(refreshTokenSchema), logout);
+
+// Encerra todas as sessões do usuário (revoga todos os refresh tokens)
+AuthRouters.post('/logout-all', authenticateUser, logoutAll);
 
 export { AuthRouters };

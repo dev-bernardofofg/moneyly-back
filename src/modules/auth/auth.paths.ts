@@ -56,3 +56,10 @@ route({
   body: refreshTokenSchema,
   ok: ok(wrapSuccess(z.object({ success: z.boolean() }))),
 });
+route({
+  method: 'post',
+  path: '/auth/logout-all',
+  tag: 'Auth',
+  summary: 'Encerrar todas as sessões (revoga todos os refresh tokens do usuário)',
+  ok: ok(wrapSuccess(z.object({ revoked: z.number() }))),
+});
