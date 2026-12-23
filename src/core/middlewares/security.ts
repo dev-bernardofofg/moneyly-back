@@ -1,31 +1,61 @@
 import cors from 'cors';
 import express from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { Options } from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from '../config/env';
 import { ForbiddenError } from '../errors';
+import { ResponseHandler } from '../helpers/response-handler';
+import {
+  API_RATE_LIMIT_MESSAGE,
+  AUTH_RATE_LIMIT_MAX,
+  AUTH_RATE_LIMIT_MESSAGE,
+  RATE_LIMITED_STATUS,
+  REFRESH_RATE_LIMIT_MAX,
+} from './security.constants';
+import { readEmail } from './security.util';
 import { CorsCallback } from './security.types';
 
-// Rate limiting para endpoints de autenticação
-export const authRateLimit = rateLimit({
-  windowMs: env.RATE_LIMIT_WINDOW_MS,
-  max: 10,
-  message: {
-    error: 'Muitas tentativas de login. Tente novamente em 15 minutos.',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
+const buildRateLimit = (options: Partial<Options> & { max: number; message: string }) =>
+  rateLimit({
+    windowMs: env.RATE_LIMIT_WINDOW_MS,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      ResponseHandler.error(res, options.message, undefined, RATE_LIMITED_STATUS);
+    },
+    ...options,
+  });
+
+// Um limitador por rota de auth: com um contador só, refresh legítimo gastava a cota do login.
+// O contador é em memória, por instância serverless; um store compartilhado ainda é necessário.
+export const signInRateLimit = buildRateLimit({
+  max: AUTH_RATE_LIMIT_MAX,
+  message: AUTH_RATE_LIMIT_MESSAGE,
+  // IP + e-mail: quem erra a senha de uma conta não bloqueia as outras contas do mesmo NAT,
+  // e um terceiro não tranca o dono só por conhecer o e-mail dele (a chave inclui o IP).
+  keyGenerator: (req) => `${req.ip}|${readEmail(req)}`,
+  skipSuccessfulRequests: true,
+});
+
+export const signUpRateLimit = buildRateLimit({
+  max: AUTH_RATE_LIMIT_MAX,
+  message: AUTH_RATE_LIMIT_MESSAGE,
+});
+
+export const googleRateLimit = buildRateLimit({
+  max: AUTH_RATE_LIMIT_MAX,
+  message: AUTH_RATE_LIMIT_MESSAGE,
+});
+
+export const refreshRateLimit = buildRateLimit({
+  max: REFRESH_RATE_LIMIT_MAX,
+  message: API_RATE_LIMIT_MESSAGE,
 });
 
 // Rate limiting geral para a API
-export const apiRateLimit = rateLimit({
-  windowMs: env.RATE_LIMIT_WINDOW_MS,
+export const apiRateLimit = buildRateLimit({
   max: env.RATE_LIMIT_MAX,
-  message: {
-    error: 'Muitas requisições. Tente novamente em 15 minutos.',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
+  message: API_RATE_LIMIT_MESSAGE,
 });
 
 // Configuração CORS segura
