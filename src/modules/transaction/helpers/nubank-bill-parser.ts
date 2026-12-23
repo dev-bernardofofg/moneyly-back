@@ -5,7 +5,12 @@ import type {
   OfxTransaction,
   PendingNubankEntry,
 } from '../transaction.types';
-import { INSTALLMENT_MARK, NUBANK_PDF_PREFIX } from '../transaction.constants';
+import {
+  INSTALLMENT_MARK,
+  NUBANK_BILL_KEY,
+  NUBANK_COMPANY_BILL_KEY,
+  NUBANK_PDF_PREFIX,
+} from '../transaction.constants';
 import { nextOccurrenceOrder } from './occurrence-order';
 
 const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
@@ -21,6 +26,8 @@ const INLINE_AMOUNT = /^(.*?)\s*(?:^|\s)([−-])?R\$\s*([\d.]+,\d{2})$/;
 const STANDALONE_AMOUNT = /^([−-])?R\$\s*([\d.]+,\d{2})$/;
 const CARD_MARK = /^•+ \d{4}\s*/;
 const PAYMENT = /^Pagamento em\b/i;
+// A fatura PJ cumprimenta com a raiz do CNPJ antes do nome; a pessoal, só com o nome.
+const COMPANY_GREETING = /Olá,\s*\d{2}\.\d{3}\.\d{3}\b/;
 
 const toCents = (value: string) => Number(value.replace(/\D/g, ''));
 
@@ -86,7 +93,8 @@ export function parseNubankBill(text: string): BillStatement | null {
   }
 
   const occurrences = new Map<string, number>();
-  const accountKey = 'nubank:fatura';
+  let accountKey = NUBANK_BILL_KEY;
+  if (COMPANY_GREETING.test(text)) accountKey = NUBANK_COMPANY_BILL_KEY;
   const transactions: OfxTransaction[] = [];
   let purchases = 0;
   for (const entry of entries) {
@@ -117,7 +125,7 @@ export function parseNubankBill(text: string): BillStatement | null {
   const adjustment = total === null ? 0 : total - purchases;
   if (adjustment !== 0) {
     transactions.push({
-      externalId: `nubank:fatura:${spDayString(dueDate)}:ajuste`,
+      externalId: `${accountKey}:${spDayString(dueDate)}:ajuste`,
       type: adjustment < 0 ? 'income' : 'expense',
       amount: Math.abs(adjustment),
       date: through,
