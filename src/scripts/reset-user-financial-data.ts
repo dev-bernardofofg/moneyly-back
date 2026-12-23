@@ -133,7 +133,9 @@ export async function resetUserFinancialData(
     await tx.delete(cardOpenBills).where(eq(cardOpenBills.userId, userId));
     await tx.delete(billPaymentOutflows).where(eq(billPaymentOutflows.userId, userId));
     await tx.delete(recurringTransactions).where(eq(recurringTransactions.userId, userId));
-    // Orçamento de categoria própria cai junto (cascade).
+    await tx
+      .delete(budgets)
+      .where(and(eq(budgets.userId, userId), inArray(budgets.categoryId, ownCategoryIds)));
     await tx.delete(categories).where(isOwnCategory);
     // statement_key fica: reimportar precisa reconhecer as contas.
     await tx

@@ -1,10 +1,16 @@
-import { and, count, eq, isNull, or } from 'drizzle-orm';
+import { and, count, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
-import { categories as categoriesTable, userCategoryPreferences } from '@infra/db/schema';
+import {
+  budgets,
+  categories as categoriesTable,
+  recurringTransactions,
+  transactions,
+  userCategoryPreferences,
+} from '@infra/db/schema';
 import type { Category, NewCategory } from '@infra/db/schema.types';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
-import type { GlobalCategoryVisibilityResult } from '../category.types';
+import type { GlobalCategoryVisibilityResult, ICategoryUsage } from '../category.types';
 import type { ICategoryRepository } from './ICategoryRepository';
 import { userCategoryPreferencesRepository } from './user-category-preferences.repository';
 
@@ -138,22 +144,16 @@ export const categoryRepository = {
     );
   },
 
-  async findByName(name: string): Promise<Category | null> {
-    const [category] = await db
+  async findByNameVisibleToUser(name: string, userId: string): Promise<Category[]> {
+    return db
       .select()
       .from(categoriesTable)
-      .where(eq(categoriesTable.name, name));
-    if (category == null) return null;
-    return category;
-  },
-
-  async findByNameAndUserId(name: string, userId: string): Promise<Category | null> {
-    const [category] = await db
-      .select()
-      .from(categoriesTable)
-      .where(and(eq(categoriesTable.name, name), eq(categoriesTable.userId, userId)));
-    if (category == null) return null;
-    return category;
+      .where(
+        and(
+          sql`lower(${categoriesTable.name}) = lower(${name})`,
+          or(eq(categoriesTable.userId, userId), eq(categoriesTable.isGlobal, true))
+        )
+      );
   },
 
   async findByIdAndUserId(id: string, userId: string): Promise<Category | null> {
@@ -208,6 +208,25 @@ export const categoryRepository = {
       .delete(categoriesTable)
       .where(and(eq(categoriesTable.id, id), eq(categoriesTable.userId, userId)))
       .returning();
+  },
+
+  async countUsage(id: string): Promise<ICategoryUsage> {
+    const [transactionRows, recurringRows, budgetRows] = await Promise.all([
+      db.select({ value: count() }).from(transactions).where(eq(transactions.categoryId, id)),
+      db
+        .select({ value: count() })
+        .from(recurringTransactions)
+        .where(eq(recurringTransactions.categoryId, id)),
+      db.select({ value: count() }).from(budgets).where(eq(budgets.categoryId, id)),
+    ]);
+    const usage: ICategoryUsage = { transactions: 0, recurringTransactions: 0, budgets: 0 };
+    const [transactionRow] = transactionRows;
+    if (transactionRow) usage.transactions = transactionRow.value;
+    const [recurringRow] = recurringRows;
+    if (recurringRow) usage.recurringTransactions = recurringRow.value;
+    const [budgetRow] = budgetRows;
+    if (budgetRow) usage.budgets = budgetRow.value;
+    return usage;
   },
 
   async findGlobalCategories(): Promise<Category[]> {

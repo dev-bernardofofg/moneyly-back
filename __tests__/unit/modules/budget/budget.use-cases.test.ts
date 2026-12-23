@@ -14,12 +14,14 @@ import { financialPeriodService } from '@modules/financial-period';
 import { validateBudgetExists } from '@modules/budget/validations/budget.validation';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import { findCardIds } from '@modules/account';
+import { validateCategoryExistsForUser } from '@modules/transaction/validations/transaction.validation';
 import { HttpError } from '@core/errors/http-error';
 
 jest.mock('@modules/account', () => ({ findCardIds: jest.fn() }));
 jest.mock('@modules/budget/repositories/budget.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/budget/validations/budget.validation');
+jest.mock('@modules/transaction/validations/transaction.validation');
 jest.mock('@modules/transaction/use-cases/card-unposted.use-case');
 jest.mock('@modules/financial-period', () => ({
   ensurePeriodExists: jest.fn((_req: unknown, _res: unknown, next: () => void) => next()),
@@ -135,6 +137,27 @@ describe('createBudgetUseCase', () => {
       monthlyLimit: 1500.5,
     });
     expect(r).toEqual({ id: 'b1' });
+  });
+
+  it('checks that the category belongs to the user before creating', async () => {
+    budgetRepo.findByUserIdAndCategoryId.mockResolvedValue(null);
+    budgetRepo.create.mockResolvedValue({ id: 'b1' } as never);
+
+    await createBudgetUseCase(USER, { categoryId: 'cat-1', monthlyLimit: 100 });
+
+    expect(validateCategoryExistsForUser).toHaveBeenCalledWith('cat-1', USER);
+  });
+
+  it('does not create a budget for a category the user cannot use', async () => {
+    jest
+      .mocked(validateCategoryExistsForUser)
+      .mockRejectedValueOnce(new HttpError(404, 'Categoria não encontrada'));
+
+    await expect(
+      createBudgetUseCase(USER, { categoryId: 'foreign-cat', monthlyLimit: 100 })
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(budgetRepo.create).not.toHaveBeenCalled();
   });
 
   it('rejects duplicate (409)', async () => {

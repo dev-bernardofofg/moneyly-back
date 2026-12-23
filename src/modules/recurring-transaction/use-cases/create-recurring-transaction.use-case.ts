@@ -2,6 +2,7 @@ import type { RecurringTransaction } from '@infra/db/schema.types';
 import { spMidnight, spParts } from '@core/helpers/dates';
 import { resolveAccountId } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
+import { validateCategoryExistsForUser } from '@modules/transaction/validations/transaction.validation';
 import { calcMonthsNeeded } from '../helpers/installments';
 import { advanceSchedule } from '../helpers/schedule';
 import { recurringTransactionRepository } from '../repositories/recurring-transaction.repository';
@@ -11,6 +12,8 @@ export const createRecurringTransactionUseCase = async (
   userId: string,
   data: CreateRecurringTransactionInput
 ): Promise<RecurringTransaction> => {
+  await validateCategoryExistsForUser(data.categoryId, userId);
+
   // Contrato: dia-semântica → meia-noite SP.
   let startDate = spMidnight(new Date());
   if (data.startDate != null) startDate = spMidnight(data.startDate);

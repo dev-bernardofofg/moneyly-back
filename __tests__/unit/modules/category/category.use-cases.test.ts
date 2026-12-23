@@ -8,10 +8,10 @@ import { deleteCategoryUseCase } from '@modules/category/use-cases/delete-catego
 import { listCategoriesUseCase } from '@modules/category/use-cases/list-categories.use-case';
 import { updateCategoryUseCase } from '@modules/category/use-cases/update-category.use-case';
 import {
-  validateCategoryExists,
   validateCategoryExistsByUserId,
   validateCategoryIsNotGlobal,
-  validateCategoryNameIsNotInUse,
+  validateCategoryIsNotInUse,
+  validateCategoryNameAvailable,
   validateHideGlobalCategory,
 } from '@modules/category/validations/category.validation';
 import { validatePagination } from '@core/validations/pagination.validation';
@@ -41,12 +41,11 @@ describe('CategoryService', () => {
     };
 
     it('creates a category successfully', async () => {
-      (validateCategoryExists as jest.Mock).mockResolvedValue(undefined);
       (categoryRepository.create as jest.Mock).mockResolvedValue(mockCreatedCategory);
 
       const result = await createCategoryUseCase(mockCategoryName, mockUserId);
 
-      expect(validateCategoryExists).toHaveBeenCalledWith(mockCategoryName);
+      expect(validateCategoryNameAvailable).toHaveBeenCalledWith(mockCategoryName, mockUserId);
       expect(categoryRepository.create).toHaveBeenCalledWith({
         name: mockCategoryName,
         userId: mockUserId,
@@ -55,7 +54,9 @@ describe('CategoryService', () => {
     });
 
     it('validates whether the category already exists before creating', async () => {
-      (validateCategoryExists as jest.Mock).mockRejectedValue(new Error('Categoria já existe'));
+      (validateCategoryNameAvailable as jest.Mock).mockRejectedValue(
+        new Error('Categoria já existe')
+      );
 
       await expect(createCategoryUseCase(mockCategoryName, mockUserId)).rejects.toThrow(
         'Categoria já existe'
@@ -180,17 +181,19 @@ describe('CategoryService', () => {
 
     it('updates a category successfully', async () => {
       (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryExists as jest.Mock).mockResolvedValue(undefined);
       (validateCategoryIsNotGlobal as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryNameIsNotInUse as jest.Mock).mockResolvedValue(undefined);
+      (validateCategoryNameAvailable as jest.Mock).mockResolvedValue(undefined);
       (categoryRepository.update as jest.Mock).mockResolvedValue(mockUpdatedCategory);
 
       const result = await updateCategoryUseCase(mockCategoryId, mockNewName, mockUserId);
 
       expect(validateCategoryExistsByUserId).toHaveBeenCalledWith(mockCategoryId, mockUserId);
-      expect(validateCategoryExists).toHaveBeenCalledWith(mockNewName);
       expect(validateCategoryIsNotGlobal).toHaveBeenCalledWith(mockCategoryId, mockUserId);
-      expect(validateCategoryNameIsNotInUse).toHaveBeenCalledWith(mockNewName, mockUserId);
+      expect(validateCategoryNameAvailable).toHaveBeenCalledWith(
+        mockNewName,
+        mockUserId,
+        mockCategoryId
+      );
       expect(categoryRepository.update).toHaveBeenCalledWith(mockCategoryId, {
         name: mockNewName,
         userId: mockUserId,
@@ -212,7 +215,6 @@ describe('CategoryService', () => {
 
     it('throws an error when trying to update a global category', async () => {
       (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryExists as jest.Mock).mockResolvedValue(undefined);
       (validateCategoryIsNotGlobal as jest.Mock).mockRejectedValue(
         new Error('Não é possível atualizar categoria global')
       );
@@ -226,9 +228,8 @@ describe('CategoryService', () => {
 
     it('throws an error when the new name is already in use', async () => {
       (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryExists as jest.Mock).mockResolvedValue(undefined);
       (validateCategoryIsNotGlobal as jest.Mock).mockResolvedValue(undefined);
-      (validateCategoryNameIsNotInUse as jest.Mock).mockRejectedValue(
+      (validateCategoryNameAvailable as jest.Mock).mockRejectedValue(
         new Error('Nome já está em uso')
       );
 
@@ -243,18 +244,31 @@ describe('CategoryService', () => {
   describe('deleteCategoryService', () => {
     const mockUserId = 'user-123';
     const mockCategoryId = 'cat-123';
+    const ownCategory = { id: mockCategoryId, userId: mockUserId, isGlobal: false };
+    const globalCategory = { id: 'global-cat-123', userId: null, isGlobal: true };
 
-    it('deletes a category successfully', async () => {
-      (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(undefined);
-      (validateHideGlobalCategory as jest.Mock).mockResolvedValue(undefined);
-      (categoryRepository.delete as jest.Mock).mockResolvedValue(true);
+    it('deletes an own category that nothing references', async () => {
+      (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(ownCategory);
+      (validateCategoryIsNotInUse as jest.Mock).mockResolvedValue(undefined);
+      (categoryRepository.delete as jest.Mock).mockResolvedValue([ownCategory]);
 
       const result = await deleteCategoryUseCase(mockCategoryId, mockUserId);
 
-      expect(validateCategoryExistsByUserId).toHaveBeenCalledWith(mockCategoryId, mockUserId);
-      expect(validateHideGlobalCategory).toHaveBeenCalledWith(mockCategoryId, mockUserId);
+      expect(validateCategoryIsNotInUse).toHaveBeenCalledWith(mockCategoryId);
+      expect(validateHideGlobalCategory).not.toHaveBeenCalled();
       expect(categoryRepository.delete).toHaveBeenCalledWith(mockCategoryId, mockUserId);
-      expect(result).toBe(true);
+      expect(result).toEqual([ownCategory]);
+    });
+
+    it('does not delete an own category that is still in use', async () => {
+      (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(ownCategory);
+      (validateCategoryIsNotInUse as jest.Mock).mockRejectedValue(new Error('Categoria em uso'));
+
+      await expect(deleteCategoryUseCase(mockCategoryId, mockUserId)).rejects.toThrow(
+        'Categoria em uso'
+      );
+
+      expect(categoryRepository.delete).not.toHaveBeenCalled();
     });
 
     it('throws an error when the category does not exist', async () => {
@@ -269,29 +283,15 @@ describe('CategoryService', () => {
       expect(categoryRepository.delete).not.toHaveBeenCalled();
     });
 
-    it('throws an error when trying to delete a global category', async () => {
-      (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(undefined);
-      (validateHideGlobalCategory as jest.Mock).mockRejectedValue(
-        new Error('Não é possível deletar categoria global')
-      );
-
-      await expect(deleteCategoryUseCase(mockCategoryId, mockUserId)).rejects.toThrow(
-        'Não é possível deletar categoria global'
-      );
-
-      expect(categoryRepository.delete).not.toHaveBeenCalled();
-    });
-
-    it('allows only hiding a global category', async () => {
-      const globalCategoryId = 'global-cat-123';
-      (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(undefined);
+    it('only hides a global category, never deletes it', async () => {
+      (validateCategoryExistsByUserId as jest.Mock).mockResolvedValue(globalCategory);
       (validateHideGlobalCategory as jest.Mock).mockResolvedValue(undefined);
-      (categoryRepository.delete as jest.Mock).mockResolvedValue(true);
 
-      const result = await deleteCategoryUseCase(globalCategoryId, mockUserId);
+      await deleteCategoryUseCase(globalCategory.id, mockUserId);
 
-      expect(validateHideGlobalCategory).toHaveBeenCalledWith(globalCategoryId, mockUserId);
-      expect(result).toBe(true);
+      expect(validateHideGlobalCategory).toHaveBeenCalledWith(globalCategory.id, mockUserId);
+      expect(validateCategoryIsNotInUse).not.toHaveBeenCalled();
+      expect(categoryRepository.delete).not.toHaveBeenCalled();
     });
   });
 });
