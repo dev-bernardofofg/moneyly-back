@@ -185,6 +185,30 @@ describe('parseOfx unsafe rows', () => {
   });
 });
 
+describe('parseOfx impossible dates', () => {
+  const withDate = (posted: string, tail = '') =>
+    `<OFX><BANKID>1<ACCTID>2${tail}<STMTTRN><DTPOSTED>${posted}<TRNAMT>-5.00<FITID>a<MEMO>Loja
+<STMTTRN><DTPOSTED>20261006<TRNAMT>-5.00<FITID>ok<MEMO>Boa
+</BANKTRANLIST></OFX>`;
+
+  it.each(['20240231', '20241399', '20260000'])(
+    'skips only the row posted on %s and counts it',
+    (posted) => {
+      const { transactions, discarded } = parseOfx(withDate(posted));
+
+      expect(transactions.map((row) => row.externalId)).toEqual(['1:2:ok']);
+      expect(discarded).toBe(1);
+    }
+  );
+
+  it('ignores an impossible DTEND and DTSTART and falls back to the rows', () => {
+    const { through, from } = parseOfx(withDate('20261005', '<DTSTART>20261301<DTEND>20260230'));
+
+    expect(through).toEqual(spMidnight('2026-10-06'));
+    expect(from).toEqual(spMidnight('2026-10-05'));
+  });
+});
+
 describe('parseOfx ambiguous files', () => {
   const block = (fitId: string, memo: string) =>
     `<STMTTRN><DTPOSTED>20261005<TRNAMT>-5.00<FITID>${fitId}<MEMO>${memo}`;
