@@ -22,7 +22,7 @@ const stepBack = (rec: RecurrenceSchedule, from: Date): Date => {
     case 'monthly':
       return spMidnightOf(year, month - 1, rec.dayOfMonth == null ? day : rec.dayOfMonth);
     case 'yearly':
-      return spMidnightOf(year - 1, month, day);
+      return spMidnightOf(year - 1, month, rec.dayOfMonth == null ? day : rec.dayOfMonth);
   }
 };
 

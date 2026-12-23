@@ -31,8 +31,12 @@ export function calculateNextExecution(
       return spMidnightOf(year, month + 1, anchor);
     }
 
-    case 'yearly':
-      return spMidnightOf(year + 1, month, day);
+    case 'yearly': {
+      // Âncora persistida: sem ela, 29/02 viraria 28/02 e nunca mais voltaria ao 29.
+      let anchor = day;
+      if (dayOfMonth != null) anchor = dayOfMonth;
+      return spMidnightOf(year + 1, month, anchor);
+    }
   }
 }
 
