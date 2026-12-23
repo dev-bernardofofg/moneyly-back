@@ -107,6 +107,33 @@ describe('parseNubankBill', () => {
     expect(isBillPayment('Crédito de estorno', 'income', 'credit_card')).toBe(false);
   });
 
+  describe('refunded purchase', () => {
+    // O estorno vem sem "•••• 1234", com a loja entre aspas e o valor numa linha à parte.
+    const refunded = parseNubankBill(
+      [
+        'Nubank',
+        'Data de vencimento: 7 NOV 2026',
+        'Total a pagar R$ 12,34',
+        'TRANSAÇÕES DE 8 SET A 7 OUT',
+        '10 SET •••• 1234 Loja Exemplo R$ 500,00',
+        '19 SET Estorno de "Loja Exemplo"',
+        'Estorno referente a compra em Loja Exemplo, de valor R$',
+        '500,00, realizada em 10 de setembro de 2026',
+        '−R$ 500,00',
+        '03 OUT Saldo restante da fatura anterior R$ 12,34',
+        '05 OUT Estorno de juros da dívida encerrada −R$ 0,35',
+      ].join('\n')
+    )!;
+
+    it('reads the refund as a credit and leaves only bank rows in the adjustment', () => {
+      expect(refunded.transactions.map((t) => [t.title, t.type, t.amount])).toEqual([
+        ['Loja Exemplo', 'expense', 50000],
+        ['Estorno de "Loja Exemplo"', 'income', 50000],
+        [ADJUSTMENT_TITLE, 'expense', 1234],
+      ]);
+    });
+  });
+
   describe('company card', () => {
     // A fatura PJ cumprimenta com a raiz do CNPJ antes do nome.
     const company = parseNubankBill(`Olá, 12.345.678 Fulano\nde Tal.\n${build('400,00')}`)!;
