@@ -4,6 +4,7 @@ import { connectDB } from '@infra/db';
 import { env } from '@core/config/env';
 import { logger } from '@core/lib/logger';
 import { errorHandler } from '@core/middlewares/error-handler';
+import { jsonBody } from '@core/middlewares/json-body';
 import { sanitizeData } from '@core/middlewares/sanitize';
 import { securityMiddleware } from '@core/middlewares/security';
 import router from './routes';
@@ -18,7 +19,7 @@ app.use('/internal/cron', CronRouter);
 
 securityMiddleware(app);
 
-app.use(express.json({ limit: '10mb' })); // Limitar tamanho do payload
+app.use(jsonBody);
 
 app.use(sanitizeData);
 
