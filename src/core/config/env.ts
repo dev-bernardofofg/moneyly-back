@@ -73,13 +73,15 @@ export const env = {
   REQUEST_TIMEOUT: parseInt(process.env.REQUEST_TIMEOUT || '30000'), // 30 segundos
 };
 
-// Log das configurações (sem dados sensíveis)
-console.log('🔧 Configurações carregadas:', {
-  NODE_ENV: env.NODE_ENV,
-  PORT: env.PORT,
-  ALLOWED_ORIGINS: env.ALLOWED_ORIGINS,
-  DATABASE_URL: env.DATABASE_URL ? '✅ Configurado' : '❌ Não configurado',
-  JWT_SECRET: env.JWT_SECRET ? '✅ Configurado' : '❌ Não configurado',
-  GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID ? '✅ Configurado' : '❌ Não configurado',
-  FIREBASE: env.FIREBASE_PROJECT_ID ? '✅ Configurado' : '⚠️ Push desabilitado',
-});
+// Log das configurações (sem dados sensíveis). Calado nos testes: cada worker importa este módulo.
+if (NODE_ENV !== 'test') {
+  console.log('🔧 Configurações carregadas:', {
+    NODE_ENV: env.NODE_ENV,
+    PORT: env.PORT,
+    ALLOWED_ORIGINS: env.ALLOWED_ORIGINS,
+    DATABASE_URL: env.DATABASE_URL ? '✅ Configurado' : '❌ Não configurado',
+    JWT_SECRET: env.JWT_SECRET ? '✅ Configurado' : '❌ Não configurado',
+    GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID ? '✅ Configurado' : '❌ Não configurado',
+    FIREBASE: env.FIREBASE_PROJECT_ID ? '✅ Configurado' : '⚠️ Push desabilitado',
+  });
+}
