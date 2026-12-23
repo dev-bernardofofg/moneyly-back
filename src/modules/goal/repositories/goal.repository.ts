@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { goalMilestones, goals } from '@infra/db/schema';
 import type { Goal, GoalMilestone, NewGoal, NewGoalMilestone } from '@infra/db/schema.types';
@@ -67,18 +67,18 @@ export const goalRepository: IGoalRepository = {
   },
 
   async addAmount(id: string, amount: number): Promise<Goal | null> {
-    const goal = await goalRepository.findById(id);
-    if (!goal) return null;
-
-    const newAmount = Number(goal.currentAmount || 0) + amount;
+    // Soma no próprio UPDATE: ler, somar e gravar perdia aportes simultâneos.
     const [updatedGoal] = await db
       .update(goals)
-      .set({ currentAmount: newAmount, updatedAt: new Date() })
+      .set({
+        currentAmount: sql`coalesce(${goals.currentAmount}, 0) + ${amount}`,
+        updatedAt: new Date(),
+      })
       .where(eq(goals.id, id))
       .returning();
-
-    await checkMilestones(id, newAmount);
     if (updatedGoal == null) return null;
+
+    await checkMilestones(id, Number(updatedGoal.currentAmount));
     return updatedGoal;
   },
 
