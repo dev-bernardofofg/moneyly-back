@@ -16,9 +16,20 @@ const mockQuery = (rows: object[] = []) => {
     innerJoin: jest.fn(),
     where: jest.fn(),
     groupBy: jest.fn(),
+    orderBy: jest.fn(),
+    limit: jest.fn(),
+    offset: jest.fn(),
     then: (resolve: (value: object[]) => unknown) => Promise.resolve(rows).then(resolve),
   };
-  for (const step of [query.from, query.innerJoin, query.where, query.groupBy]) {
+  for (const step of [
+    query.from,
+    query.innerJoin,
+    query.where,
+    query.groupBy,
+    query.orderBy,
+    query.limit,
+    query.offset,
+  ]) {
     step.mockReturnValue(query);
   }
   jest.mocked(db.select).mockReturnValue(query as never);
@@ -73,5 +84,32 @@ describe('transactionRepository bill reads', () => {
     const { sql } = whereOf(query);
     expect(sql).toContain('"transactions"."bill_due_date" = ');
     expect(sql).not.toContain('period_id');
+  });
+});
+
+const orderOf = (query: ReturnType<typeof mockQuery>) =>
+  query.orderBy.mock.calls[0]!.map((column: SQL) => new PgDialect().sqlToQuery(column).sql);
+
+describe('transactionRepository list order', () => {
+  const tieBreakers = [
+    '"transactions"."date" desc',
+    '"transactions"."created_at" desc',
+    '"transactions"."id" desc',
+  ];
+
+  it('breaks date ties by creation and id in the paginated list', async () => {
+    const query = mockQuery([{ value: 0 }]);
+
+    await transactionRepository.findByUserIdPaginated('u', { limit: 10, offset: 10 });
+
+    expect(orderOf(query)).toEqual(tieBreakers);
+  });
+
+  it('breaks date ties by creation and id in the full list', async () => {
+    const query = mockQuery();
+
+    await transactionRepository.findByUserId('u');
+
+    expect(orderOf(query)).toEqual(tieBreakers);
   });
 });
