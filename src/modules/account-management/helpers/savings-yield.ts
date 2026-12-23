@@ -24,8 +24,8 @@ export const estimateSavingsYield = ({
     );
     for (const leg of arrived) balance += leg.type === 'income' ? leg.amount : -leg.amount;
 
-    // O percentual multiplica a taxa diária, nunca a anual.
-    const dayYield = (balance * (day.rate / PERCENT_BASE) * cdiPercent) / PERCENT_BASE;
+    // O percentual multiplica a taxa diária, nunca a anual. Saldo negativo não rende.
+    const dayYield = (Math.max(balance, 0) * (day.rate / PERCENT_BASE) * cdiPercent) / PERCENT_BASE;
     balance += dayYield;
     earned += dayYield;
     previous = day.date.getTime();
