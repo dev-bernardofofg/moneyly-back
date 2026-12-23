@@ -13,65 +13,23 @@ const isCalendarDay = (value: string) => {
 const calendarDay = (message: string) =>
   z.string().regex(DATE_ONLY_RE, message).refine(isCalendarDay, message);
 
-export const updateFinancialPeriodSchema = z
-  .object({
-    financialDayStart: z
-      .number()
-      .min(1, 'Dia de início deve ser entre 1 e 31')
-      .max(31, 'Dia de início deve ser entre 1 e 31'),
-    financialDayEnd: z
-      .number()
-      .min(1, 'Dia de fim deve ser entre 1 e 31')
-      .max(31, 'Dia de fim deve ser entre 1 e 31'),
-  })
-  .refine(
-    (data) => {
-      if (data.financialDayStart === data.financialDayEnd) {
-        return true;
-      }
+// Qualquer par de dias é válido: início maior que o fim vira o período que atravessa o mês.
+const periodDaysSchema = z.object({
+  financialDayStart: z
+    .number()
+    .int('Dia de início deve ser um número inteiro')
+    .min(1, 'Dia de início deve ser entre 1 e 31')
+    .max(31, 'Dia de início deve ser entre 1 e 31'),
+  financialDayEnd: z
+    .number()
+    .int('Dia de fim deve ser um número inteiro')
+    .min(1, 'Dia de fim deve ser entre 1 e 31')
+    .max(31, 'Dia de fim deve ser entre 1 e 31'),
+});
 
-      if (data.financialDayStart > data.financialDayEnd) {
-        return true;
-      }
+export const updateFinancialPeriodSchema = periodDaysSchema;
 
-      return data.financialDayStart < data.financialDayEnd;
-    },
-    {
-      message:
-        'Período financeiro inválido. Exemplos válidos: dia 5 a dia 5, dia 1 a dia 31, dia 15 a dia 14',
-      path: ['financialDayEnd'],
-    }
-  );
-
-export const updateIncomeAndPeriodSchema = z
-  .object({
-    financialDayStart: z
-      .number()
-      .min(1, 'Dia de início deve ser entre 1 e 31')
-      .max(31, 'Dia de início deve ser entre 1 e 31'),
-    financialDayEnd: z
-      .number()
-      .min(1, 'Dia de fim deve ser entre 1 e 31')
-      .max(31, 'Dia de fim deve ser entre 1 e 31'),
-  })
-  .refine(
-    (data) => {
-      if (data.financialDayStart === data.financialDayEnd) {
-        return true;
-      }
-
-      if (data.financialDayStart > data.financialDayEnd) {
-        return true;
-      }
-
-      return data.financialDayStart < data.financialDayEnd;
-    },
-    {
-      message:
-        'Período financeiro inválido. Exemplos válidos: dia 5 a dia 5, dia 1 a dia 31, dia 15 a dia 14',
-      path: ['financialDayEnd'],
-    }
-  );
+export const updateIncomeAndPeriodSchema = periodDaysSchema;
 
 // Último dia inclusivo; data prevista exclusiva, como o endDate (o último dia exibido é o anterior).
 export const closeFinancialPeriodSchema = z.object({
