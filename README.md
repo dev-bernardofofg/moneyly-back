@@ -124,7 +124,7 @@ PORT=5000
 # CORS: origens do front separadas por vírgula, sem barra no final. Em produção (Vercel) é
 # obrigatória: sem ela só localhost é aceito e todo request do front real leva 403.
 # Padrão: http://localhost:5000,http://localhost:3000 (o front Next roda na 3000).
-# Requisição sem Origin (curl, monitor) só passa em /health e /api-docs em produção.
+# Requisição sem Origin (curl, monitor) só passa em /health em produção (e em /api-docs, se aberto).
 ALLOWED_ORIGINS=http://localhost:3000
 
 # Banco de Dados
@@ -145,6 +145,9 @@ GOOGLE_CLIENT_SECRET=your-google-client-secret
 RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX=100
 REQUEST_TIMEOUT=30000
+
+# Swagger (/api-docs e /api-docs.json): em produção respondem 404, a menos que seja 'true'.
+API_DOCS_ENABLED=false
 
 # Criação de conta, por e-mail ou Google. Fechada por padrão; só 'true' abre.
 SIGN_UP_ENABLED=false

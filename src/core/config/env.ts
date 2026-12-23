@@ -49,6 +49,9 @@ export const env = {
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || '',
 
+  // Swagger e openapi.json públicos. Em produção ficam fora do ar (404) salvo com 'true'.
+  API_DOCS_ENABLED: process.env.API_DOCS_ENABLED === 'true',
+
   // Criação de conta (e-mail ou Google). Fechada se a variável não for exatamente 'true'.
   SIGN_UP_ENABLED: process.env.SIGN_UP_ENABLED === 'true',
 
