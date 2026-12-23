@@ -164,6 +164,7 @@ export const RecurringTransactionSchema = registry.register(
     nextExecution: isoDate,
     isActive: z.boolean(),
     description: z.string().nullable(),
+    idempotencyKey: z.string().nullable(),
     createdAt: isoDate,
     updatedAt: isoDate,
   })
@@ -509,6 +510,7 @@ export const TransferSchema = registry.register(
     description: z.string().nullable(),
     fromExternalId: z.string().nullable(),
     toExternalId: z.string().nullable(),
+    idempotencyKey: z.string().nullable(),
     createdAt: isoDate,
   })
 );

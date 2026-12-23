@@ -1,6 +1,6 @@
 import { spMidnightOf, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import type { PeriodRange } from '@modules/financial-period/financial-period.types';
+import type { PeriodRange } from '@modules/financial-period';
 
 /**
  * Vencimento da fatura que recebe uma compra. Compra no dia do fechamento ou depois cai

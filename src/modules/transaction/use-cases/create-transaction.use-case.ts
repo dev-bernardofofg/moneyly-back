@@ -1,21 +1,34 @@
 import { parseTransactionDate } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
-import { billDueDateFor } from '@modules/account/helpers/billing-date';
-import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
+import { billDueDateFor, withResolvedAccount } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import { notifyTransactionCreated } from '@modules/notification';
 import { periodDateFor } from '../helpers/period-date';
 import { transactionRepository } from '../repositories/transaction.repository';
+import type { Account } from '@infra/db/schema.types';
 import type { ITransaction } from '../transaction.types';
 import { validateCategoryExistsForUser } from '../validations/transaction.validation';
 
 export const createTransactionUseCase = async (userId: string, transaction: ITransaction) => {
-  await validateCategoryExistsForUser(transaction.category, userId);
+  // Reenvio do mesmo envio: devolve a linha criada, sem validar, notificar nem assentar de novo.
+  if (transaction.idempotencyKey) {
+    const replay = await transactionRepository.findByIdempotencyKey(
+      userId,
+      transaction.idempotencyKey
+    );
+    if (replay) return replay;
+  }
 
+  await validateCategoryExistsForUser(transaction.category, userId);
+  return withResolvedAccount(userId, transaction.accountId, (account) =>
+    createOnAccount(userId, transaction, account)
+  );
+};
+
+const createOnAccount = async (userId: string, transaction: ITransaction, account: Account) => {
   // Contrato: dia-semântica → instante canônico (meia-noite SP).
   const transactionDate = parseTransactionDate(transaction.date);
 
-  const account = await resolveAccount(userId, transaction.accountId);
   // Cartão: o período é o do fechamento da fatura, não o da compra.
   const periodId = await financialPeriodService.findOrCreatePeriodForDate(
     userId,
@@ -29,7 +42,7 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
 
   const billDueDate = billDueDateFor(account, transactionDate);
 
-  const newTransaction = await transactionRepository.create({
+  const created = await transactionRepository.createOnce({
     userId,
     type: transaction.type,
     title: transaction.title,
@@ -41,7 +54,18 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
     billDueDate,
     recurringTransactionId,
     accountId: account.id,
+    idempotencyKey: transaction.idempotencyKey,
   });
+  if (!created) {
+    // Dois envios com a mesma chave chegaram juntos e o outro gravou primeiro.
+    const winner = await transactionRepository.findByIdempotencyKey(
+      userId,
+      transaction.idempotencyKey!
+    );
+    if (!winner) throw new Error('Falha ao criar transação');
+    return winner;
+  }
+  const newTransaction = created;
   await financialPeriodService.settleRows(userId, [newTransaction.id]);
 
   try {

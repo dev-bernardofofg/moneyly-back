@@ -1,8 +1,7 @@
 import { NotFoundError } from '@core/errors';
 import { financialPeriodService, periodLabelOf } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
-import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
-import { cardUnpostedByPeriod } from '@modules/transaction/use-cases/card-unposted.use-case';
+import { cardUnpostedByPeriod, transactionRepository } from '@modules/transaction';
 import { buildPeriodInsights, toUnpostedTotals } from '../helpers/period-insights';
 import { HISTORY_SIZE } from '../overview.constants';
 import { getPeriodProjectionUseCase } from './get-period-projection.use-case';

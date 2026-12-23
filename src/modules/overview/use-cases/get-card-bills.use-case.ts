@@ -2,15 +2,16 @@ import { sumAmounts } from '@core/helpers/amount';
 import { spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
 import { NotFoundError } from '@core/errors';
 import type { Account, FinancialPeriod } from '@infra/db/schema.types';
-import { duesClosingIn, nextDueDate } from '@modules/account/helpers/billing-date';
-import { accountRepository } from '@modules/account/repositories/account.repository';
-import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
-import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import {
+  accountRepository,
+  cardBillPaymentRepository,
+  cardOpenBillRepository,
+  duesClosingIn,
+  nextDueDate,
+} from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
-import type { AccountCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
-import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
-import { billTotal } from '@modules/transaction/use-cases/bill-total.use-case';
-import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
+import type { AccountCategoryTotal } from '@modules/transaction';
+import { billTotal, projectedInstallments, transactionRepository } from '@modules/transaction';
 import { toCardBillAmounts, toDueBills } from '../helpers/card-bills';
 import { checkingCoverage } from '../helpers/free-balance-dates';
 import { toMoney } from '../helpers/free-balance';

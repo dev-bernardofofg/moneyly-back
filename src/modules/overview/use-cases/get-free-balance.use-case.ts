@@ -1,14 +1,18 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
-import { billingDateFor } from '@modules/account/helpers/billing-date';
-import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
-import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
-import { listAccountsUseCase } from '@modules/account-management/use-cases/account.use-cases';
-import { findSalary, occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
-import { SALARY_MATCH_DAYS } from '@modules/recurring-transaction/recurring-transaction.constants';
-import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
-import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
-import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
+import {
+  billingDateFor,
+  cardBillPaymentRepository,
+  cardOpenBillRepository,
+} from '@modules/account';
+import { listAccountsUseCase } from '@modules/account-management';
+import {
+  findSalary,
+  occurrencesBetween,
+  recurringTransactionRepository,
+  SALARY_MATCH_DAYS,
+} from '@modules/recurring-transaction';
+import { projectedInstallments, transactionRepository } from '@modules/transaction';
 import { requireUser } from '@modules/user';
 import { carryCreditToNextBill, toDueBills } from '../helpers/card-bills';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';

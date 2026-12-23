@@ -1,21 +1,21 @@
 import type { z } from 'zod';
-import type { AuthRequest } from '@modules/auth/auth.types';
+import type { AuthRequest } from '@modules/auth';
 import type {
   CardBillPayment,
   Category,
   RecurringTransaction,
   Transaction,
 } from '@infra/db/schema.types';
-import type { AccountFreshness } from '@modules/account/account.types';
-import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
-import type { TransactionWithCategory } from '@modules/transaction/repositories/transaction.repository';
+import type { AccountFreshness } from '@modules/account';
 import type {
   CategoryChartData,
   InstallmentLine,
   InstallmentSeriesKey,
+  PeriodCategoryTotal,
   ProjectedInstallment,
   TransactionStats,
-} from '@modules/transaction/transaction.types';
+  TransactionWithCategory,
+} from '@modules/transaction';
 import type {
   getAvailablePeriodsQuerySchema,
   getDashboardOverviewQuerySchema,

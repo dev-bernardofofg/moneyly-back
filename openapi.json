@@ -483,6 +483,10 @@
             "type": "string",
             "nullable": true
           },
+          "idempotencyKey": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "example": "2026-05-17T00:00:00.000Z"
@@ -509,6 +513,7 @@
           "nextExecution",
           "isActive",
           "description",
+          "idempotencyKey",
           "createdAt",
           "updatedAt"
         ]
@@ -1629,6 +1634,10 @@
             "type": "string",
             "nullable": true
           },
+          "idempotencyKey": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "example": "2026-05-17T00:00:00.000Z"
@@ -1644,6 +1653,7 @@
           "description",
           "fromExternalId",
           "toExternalId",
+          "idempotencyKey",
           "createdAt"
         ]
       },
@@ -10902,6 +10912,12 @@
                   },
                   "startDate": {
                     "type": "string"
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Chave gerada pelo cliente por envio (ex.: UUID). Reenviar a mesma chave devolve o registro já criado em vez de duplicar."
                   }
                 },
                 "required": [
@@ -12365,6 +12381,12 @@
                   },
                   "date": {
                     "type": "string"
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Chave gerada pelo cliente por envio (ex.: UUID). Reenviar a mesma chave devolve o registro já criado em vez de duplicar."
                   }
                 },
                 "required": [
@@ -14511,6 +14533,12 @@
                   "description": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Chave gerada pelo cliente por envio (ex.: UUID). Reenviar a mesma chave devolve o registro já criado em vez de duplicar."
                   }
                 },
                 "required": [
@@ -17314,6 +17342,12 @@
                   "description": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Chave gerada pelo cliente por envio (ex.: UUID). Reenviar a mesma chave devolve o registro já criado em vez de duplicar."
                   }
                 },
                 "required": [

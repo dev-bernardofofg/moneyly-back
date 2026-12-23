@@ -1,6 +1,6 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/auth.types';
+import type { AuthRequest } from '@modules/auth';
 import { BadRequestError, NotFoundError } from '@core/errors';
 import type { RecurringTransactionQuery } from './recurring-transaction.types';
 import { createRecurringTransactionUseCase } from './use-cases/create-recurring-transaction.use-case';
@@ -24,6 +24,7 @@ export const createRecurringTransaction = asyncHandler<AuthRequest>(async (req, 
     description,
     totalInstallments,
     startDate,
+    idempotencyKey,
   } = req.body;
   const recurring = await createRecurringTransactionUseCase(req.user.id, {
     type,
@@ -37,6 +38,7 @@ export const createRecurringTransaction = asyncHandler<AuthRequest>(async (req, 
     description,
     totalInstallments,
     startDate,
+    idempotencyKey,
   });
   return ResponseHandler.created(res, recurring, 'Transação recorrente criada com sucesso');
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db } from '@infra/db';
 import {
@@ -82,7 +83,7 @@ async function seedUser(label: string) {
   const globalCategory = one(
     await db
       .insert(categories)
-      .values({ name: `Global ${label}`, isGlobal: true })
+      .values({ name: `Global ${label} ${randomUUID()}`, isGlobal: true })
       .returning()
   );
   await db.insert(budgets).values([

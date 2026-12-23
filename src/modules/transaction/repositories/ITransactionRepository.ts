@@ -1,6 +1,6 @@
 import type { Account, NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
-import type { DbExecutor, DbTransaction } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor, DbTransaction } from '@modules/financial-period';
 import type {
   BillingData,
   BillLine,
@@ -28,6 +28,10 @@ export type ReconcileScope = { billDueDate: Date } | { start: Date; end: Date };
 
 export interface ITransactionRepository {
   create(data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>): Promise<Transaction>;
+  createOnce(
+    data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<Transaction | null>;
+  findByIdempotencyKey(userId: string, key: string): Promise<Transaction | null>;
   findByUserIdPaginated(
     userId: string,
     pagination: PaginationQuery,

@@ -1,5 +1,5 @@
 import type { Account, CardOpenBill } from '@infra/db/schema.types';
-import { invoiceDueDate } from '@modules/account/helpers/billing-date';
+import { invoiceDueDate } from '@modules/account';
 import type { OpenBill } from '../account-management.types';
 
 export const toOpenBill = ({ dueDate, amount, informedAt }: CardOpenBill): OpenBill => ({

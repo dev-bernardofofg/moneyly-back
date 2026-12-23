@@ -1,7 +1,6 @@
 import { sumAmounts } from '@core/helpers/amount';
 import type { Account } from '@infra/db/schema.types';
-import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
-import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import { cardOpenBillRepository, resolveBillAmount } from '@modules/account';
 import { transactionRepository } from '../repositories/transaction.repository';
 import type { ProjectedInstallment } from '../transaction.types';
 import { projectedInstallments } from './projected-installments.use-case';

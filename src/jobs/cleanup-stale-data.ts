@@ -1,8 +1,7 @@
 import { subDays } from 'date-fns';
 import { logger } from '@core/lib/logger';
-import { refreshTokenRepository } from '@modules/auth/repositories/refresh-token.repository';
-import { deviceRegistrationRepository } from '@modules/notification/repositories/device-registration.repository';
-import { notificationRepository } from '@modules/notification/repositories/notification.repository';
+import { refreshTokenRepository } from '@modules/auth';
+import { deviceRegistrationRepository, notificationRepository } from '@modules/notification';
 import { DEVICE_STALE_DAYS, NOTIFICATION_RETENTION_DAYS } from './cleanup-stale-data.constants';
 import type { ICleanupResult } from './cleanup-stale-data.types';
 

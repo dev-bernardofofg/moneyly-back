@@ -1,7 +1,4 @@
-import {
-  DEFAULT_FINANCIAL_DAY_END,
-  DEFAULT_FINANCIAL_DAY_START,
-} from '@modules/financial-period/financial-period.constants';
+import { DEFAULT_FINANCIAL_DAY_END, DEFAULT_FINANCIAL_DAY_START } from '@modules/financial-period';
 import type { AuthenticatedUser, UserResponse } from '../auth.types';
 
 export const mapUserResponse = (user: AuthenticatedUser, includeGoogle = false): UserResponse => {

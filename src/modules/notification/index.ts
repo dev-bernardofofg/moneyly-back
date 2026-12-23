@@ -1,4 +1,3 @@
-export { NotificationRouter } from './notification.router';
 export {
   processBudgetAlerts,
   processUserBudgetAlerts,
@@ -14,3 +13,5 @@ export { notifyGoalMilestones } from './use-cases/notify-goal-milestones.use-cas
 export { notifyTransactionCreated } from './use-cases/notify-transaction-created.use-case';
 export { dispatchNotification } from './use-cases/dispatch-notification.use-case';
 export { sendPushToUser } from './services/push.service';
+export { deviceRegistrationRepository } from './repositories/device-registration.repository';
+export { notificationRepository } from './repositories/notification.repository';

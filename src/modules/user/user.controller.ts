@@ -1,7 +1,7 @@
 import { spMidnight } from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/auth.types';
+import type { AuthRequest } from '@modules/auth';
 import { financialPeriodService } from '@modules/financial-period';
 import { startFinancialPeriodUseCase } from './use-cases/start-financial-period.use-case';
 import { updateFinancialPeriodUseCase } from './use-cases/update-financial-period.use-case';

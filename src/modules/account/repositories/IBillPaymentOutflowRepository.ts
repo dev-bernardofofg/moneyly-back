@@ -1,5 +1,5 @@
 import type { NewBillPaymentOutflow } from '@infra/db/schema.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor } from '@modules/financial-period';
 
 export interface IBillPaymentOutflowRepository {
   createMany(rows: NewBillPaymentOutflow[], executor?: DbExecutor): Promise<void>;

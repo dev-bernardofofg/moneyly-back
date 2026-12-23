@@ -197,6 +197,48 @@
       "when": 1798008019876,
       "tag": "0028_domain_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798016380423,
+      "tag": "0029_budget_category_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798016654859,
+      "tag": "0030_period_timeline_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798016847144,
+      "tag": "0031_account_and_global_category_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798017095520,
+      "tag": "0032_query_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798017229833,
+      "tag": "0033_idempotency_keys_transactions_transfers",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798017634003,
+      "tag": "0034_idempotency_key_recurring_transactions",
+      "breakpoints": true
     }
   ]
 }

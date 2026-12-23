@@ -1,4 +1,4 @@
-import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { transactionRepository } from '@modules/transaction';
 import { NotFoundError } from '@core/errors';
 import { overtimeRepository } from '../repositories/overtime.repository';
 import { validateOvertimeOwnership } from '../validations/overtime.validation';

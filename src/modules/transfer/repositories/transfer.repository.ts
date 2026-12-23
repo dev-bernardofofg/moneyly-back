@@ -2,7 +2,7 @@ import { and, desc, eq, gte, inArray, lt, or } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { transfers } from '@infra/db/schema';
 import type { NewTransfer, Transfer } from '@infra/db/schema.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor } from '@modules/financial-period';
 import type { ITransferRepository } from './ITransferRepository';
 
 export const transferRepository = {
@@ -12,6 +12,26 @@ export const transferRepository = {
   ): Promise<Transfer> {
     const [transfer] = await executor.insert(transfers).values(data).returning();
     if (!transfer) throw new Error('Falha ao criar transferência');
+    return transfer;
+  },
+
+  // null: outro envio com a mesma chave de idempotência gravou primeiro. Sem chave nunca conflita.
+  async createOnce(data: Omit<NewTransfer, 'id' | 'createdAt'>): Promise<Transfer | null> {
+    const [transfer] = await db
+      .insert(transfers)
+      .values(data)
+      .onConflictDoNothing({ target: [transfers.userId, transfers.idempotencyKey] })
+      .returning();
+    if (!transfer) return null;
+    return transfer;
+  },
+
+  async findByIdempotencyKey(userId: string, key: string): Promise<Transfer | null> {
+    const [transfer] = await db
+      .select()
+      .from(transfers)
+      .where(and(eq(transfers.userId, userId), eq(transfers.idempotencyKey, key)));
+    if (!transfer) return null;
     return transfer;
   },
 

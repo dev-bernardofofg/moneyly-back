@@ -1,8 +1,11 @@
 import type { Account } from '@infra/db/schema.types';
 import { financialPeriodService } from '@modules/financial-period';
-import { closingDateOf, rebilledDueDate } from '@modules/account/helpers/billing-date';
-import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
-import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import {
+  cardBillPaymentRepository,
+  cardOpenBillRepository,
+  closingDateOf,
+  rebilledDueDate,
+} from '@modules/account';
 import type { OpenBillMove } from '../account-management.types';
 
 // Fechamento ou vencimento mudou: o informado acompanha as compras da mesma fatura, senão soma sobre elas.

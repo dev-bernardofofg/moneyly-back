@@ -17,10 +17,17 @@ jest.mock('@modules/account/repositories/account.repository', () => ({
     findByIdAndUserId: jest.fn().mockResolvedValue({ id: 'account-1', type: 'checking' }),
   },
 }));
-jest.mock('@modules/account/use-cases/account.use-cases', () => ({
-  resolveAccountId: jest.fn().mockResolvedValue('account-1'),
-  resolveAccount: jest.fn().mockResolvedValue({ id: 'account-1', type: 'checking' }),
-}));
+jest.mock('@modules/account/use-cases/account.use-cases', () => {
+  const resolveAccount = jest.fn().mockResolvedValue({ id: 'account-1', type: 'checking' });
+  return {
+    resolveAccountId: jest.fn().mockResolvedValue('account-1'),
+    resolveAccount,
+    withResolvedAccount: jest.fn(
+      async (userId: string, accountId: string, work: (account: unknown) => Promise<unknown>) =>
+        work(await resolveAccount(userId, accountId))
+    ),
+  };
+});
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/validations/transaction.validation');
 jest.mock('@modules/notification');
@@ -65,7 +72,7 @@ describe('TransactionService', () => {
 
     it('creates a transaction successfully', async () => {
       (validateCategoryExistsForUser as jest.Mock).mockResolvedValue(undefined);
-      (transactionRepository.create as jest.Mock).mockResolvedValue(mockCreatedTransaction);
+      (transactionRepository.createOnce as jest.Mock).mockResolvedValue(mockCreatedTransaction);
 
       const result = await createTransactionUseCase(mockUserId, mockTransactionData);
 
@@ -73,7 +80,7 @@ describe('TransactionService', () => {
         mockTransactionData.category,
         mockUserId
       );
-      expect(transactionRepository.create).toHaveBeenCalledWith(
+      expect(transactionRepository.createOnce).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: mockUserId,
           type: mockTransactionData.type,
@@ -95,7 +102,7 @@ describe('TransactionService', () => {
       const incomeData = { ...mockTransactionData, type: 'income' as const };
       const created = { ...mockCreatedTransaction, type: 'income' as const };
       (validateCategoryExistsForUser as jest.Mock).mockResolvedValue(undefined);
-      (transactionRepository.create as jest.Mock).mockResolvedValue(created);
+      (transactionRepository.createOnce as jest.Mock).mockResolvedValue(created);
 
       await createTransactionUseCase(mockUserId, incomeData);
 
@@ -105,7 +112,7 @@ describe('TransactionService', () => {
 
     it('still creates the transaction when notification fails', async () => {
       (validateCategoryExistsForUser as jest.Mock).mockResolvedValue(undefined);
-      (transactionRepository.create as jest.Mock).mockResolvedValue(mockCreatedTransaction);
+      (transactionRepository.createOnce as jest.Mock).mockResolvedValue(mockCreatedTransaction);
       (notifyTransactionCreated as jest.Mock).mockRejectedValueOnce(new Error('push down'));
 
       const result = await createTransactionUseCase(mockUserId, mockTransactionData);
@@ -118,11 +125,11 @@ describe('TransactionService', () => {
       delete (dataWithoutDate as Partial<typeof mockTransactionData>).date;
 
       (validateCategoryExistsForUser as jest.Mock).mockResolvedValue(undefined);
-      (transactionRepository.create as jest.Mock).mockResolvedValue(mockCreatedTransaction);
+      (transactionRepository.createOnce as jest.Mock).mockResolvedValue(mockCreatedTransaction);
 
       await createTransactionUseCase(mockUserId, dataWithoutDate as any);
 
-      expect(transactionRepository.create).toHaveBeenCalledWith(
+      expect(transactionRepository.createOnce).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: mockUserId,
           date: expect.any(Date),
@@ -137,14 +144,14 @@ describe('TransactionService', () => {
         closingDay: 25,
         dueDay: 5,
       });
-      (transactionRepository.create as jest.Mock).mockResolvedValue(mockCreatedTransaction);
+      (transactionRepository.createOnce as jest.Mock).mockResolvedValue(mockCreatedTransaction);
 
       await createTransactionUseCase(mockUserId, {
         ...mockTransactionData,
         date: spMidnight('2026-10-04'),
       });
 
-      expect(transactionRepository.create).toHaveBeenCalledWith(
+      expect(transactionRepository.createOnce).toHaveBeenCalledWith(
         expect.objectContaining({ billDueDate: spMidnight('2026-11-05') })
       );
       expect(financialPeriodService.findOrCreatePeriodForDate).toHaveBeenCalledWith(
@@ -154,11 +161,11 @@ describe('TransactionService', () => {
     });
 
     it('stores no bill for a checking account purchase', async () => {
-      (transactionRepository.create as jest.Mock).mockResolvedValue(mockCreatedTransaction);
+      (transactionRepository.createOnce as jest.Mock).mockResolvedValue(mockCreatedTransaction);
 
       await createTransactionUseCase(mockUserId, mockTransactionData);
 
-      expect(transactionRepository.create).toHaveBeenCalledWith(
+      expect(transactionRepository.createOnce).toHaveBeenCalledWith(
         expect.objectContaining({ billDueDate: null })
       );
     });
@@ -172,7 +179,7 @@ describe('TransactionService', () => {
         'Categoria não encontrada'
       );
 
-      expect(transactionRepository.create).not.toHaveBeenCalled();
+      expect(transactionRepository.createOnce).not.toHaveBeenCalled();
     });
 
     it('throws an error when the category does not belong to the user', async () => {
@@ -184,7 +191,55 @@ describe('TransactionService', () => {
         'Categoria não pertence ao usuário'
       );
 
-      expect(transactionRepository.create).not.toHaveBeenCalled();
+      expect(transactionRepository.createOnce).not.toHaveBeenCalled();
+    });
+
+    describe('with an idempotency key', () => {
+      const keyed = { ...mockTransactionData, idempotencyKey: 'key-1' };
+
+      it('returns the stored row, without validating, settling or notifying, when the key was already used', async () => {
+        (transactionRepository.findByIdempotencyKey as jest.Mock).mockResolvedValue(
+          mockCreatedTransaction
+        );
+
+        const result = await createTransactionUseCase(mockUserId, keyed);
+
+        expect(result).toEqual(mockCreatedTransaction);
+        expect(transactionRepository.findByIdempotencyKey).toHaveBeenCalledWith(
+          mockUserId,
+          'key-1'
+        );
+        expect(validateCategoryExistsForUser).not.toHaveBeenCalled();
+        expect(transactionRepository.createOnce).not.toHaveBeenCalled();
+        expect(financialPeriodService.settleRows).not.toHaveBeenCalled();
+        expect(notifyTransactionCreated).not.toHaveBeenCalled();
+      });
+
+      it('reads the winner, and does not settle or notify, when another request inserts first', async () => {
+        (validateCategoryExistsForUser as jest.Mock).mockResolvedValue(undefined);
+        (transactionRepository.findByIdempotencyKey as jest.Mock)
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(mockCreatedTransaction);
+        (transactionRepository.createOnce as jest.Mock).mockResolvedValue(null);
+
+        const result = await createTransactionUseCase(mockUserId, keyed);
+
+        expect(result).toEqual(mockCreatedTransaction);
+        expect(financialPeriodService.settleRows).not.toHaveBeenCalled();
+        expect(notifyTransactionCreated).not.toHaveBeenCalled();
+      });
+
+      it('stores the key on the new row', async () => {
+        (validateCategoryExistsForUser as jest.Mock).mockResolvedValue(undefined);
+        (transactionRepository.findByIdempotencyKey as jest.Mock).mockResolvedValue(null);
+        (transactionRepository.createOnce as jest.Mock).mockResolvedValue(mockCreatedTransaction);
+
+        await createTransactionUseCase(mockUserId, keyed);
+
+        expect(transactionRepository.createOnce).toHaveBeenCalledWith(
+          expect.objectContaining({ idempotencyKey: 'key-1' })
+        );
+      });
     });
   });
 

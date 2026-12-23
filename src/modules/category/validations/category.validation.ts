@@ -1,6 +1,5 @@
 import { categoryRepository } from '../repositories/category.repository';
-import { ConflictError } from '@core/errors';
-import { HttpError } from '@core/errors/http-error';
+import { BadRequestError, ConflictError, NotFoundError } from '@core/errors';
 
 export const validateCategoryNameAvailable = async (
   name: string,
@@ -9,14 +8,14 @@ export const validateCategoryNameAvailable = async (
 ) => {
   const matches = await categoryRepository.findByNameVisibleToUser(name, userId);
   if (matches.some((category) => category.id !== ignoreCategoryId)) {
-    throw new HttpError(400, 'Categoria já existe');
+    throw new BadRequestError('Categoria já existe');
   }
 };
 
 export const validateCategoryExistsByUserId = async (id: string, userId: string) => {
   const category = await categoryRepository.findByIdAndUserId(id, userId);
   if (!category) {
-    throw new HttpError(404, 'Categoria não encontrada');
+    throw new NotFoundError('Categoria não encontrada');
   }
   return category;
 };
@@ -38,13 +37,13 @@ export const validateCategoryIsNotInUse = async (id: string) => {
 export const validateCategoryIsNotGlobal = async (id: string, userId: string) => {
   const category = await categoryRepository.findByIdAndUserId(id, userId);
   if (category?.isGlobal) {
-    throw new HttpError(400, 'Não é possível editar categorias globais');
+    throw new BadRequestError('Não é possível editar categorias globais');
   }
 };
 
 export const validateHideGlobalCategory = async (id: string, userId: string) => {
   const category = await categoryRepository.hideGlobalCategoryForUser(userId, id);
   if (!category) {
-    throw new HttpError(400, 'Não é possível ocultar categorias globais');
+    throw new BadRequestError('Não é possível ocultar categorias globais');
   }
 };

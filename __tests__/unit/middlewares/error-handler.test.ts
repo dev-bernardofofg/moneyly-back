@@ -106,6 +106,7 @@ describe('errorHandler', () => {
       ['23503', 400, 'Referência inválida - verifique se a categoria existe'],
       ['23505', 409, 'Dados duplicados'],
       ['23514', 400, 'Dados inválidos'],
+      ['23P01', 409, 'Conflito com dados existentes'],
     ])('maps postgres code %s to status %i', (code, status, message) => {
       const res = handle(buildError({ code }));
 

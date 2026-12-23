@@ -1,8 +1,8 @@
 import { BadRequestError } from '@core/errors';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor } from '@modules/financial-period';
 import type { Account } from '@infra/db/schema.types';
-import { validateActiveAccount } from '@modules/account/validations/account.validation';
-import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
+import { validateActiveAccount } from '@modules/account';
+import { transferRepository } from '@modules/transfer';
 import { transactionRepository } from '../repositories/transaction.repository';
 import { TRANSFER_MATCH_WINDOW_MS } from '../transaction.constants';
 import { savingsDirectionOf } from '../helpers/savings-move';

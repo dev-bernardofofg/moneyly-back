@@ -12,7 +12,6 @@ import { env } from '@core/config/env';
 // Mock dos repositories e módulos
 jest.mock('@modules/user/repositories/user.repository');
 jest.mock('@modules/auth/repositories/refresh-token.repository');
-jest.mock('@infra/db/seed');
 jest.mock('@core/helpers/token');
 
 // Mock das funções de token e seed
@@ -27,7 +26,7 @@ jest.mock('@core/helpers/token', () => ({
   hashRefreshToken: () => mockHashRefreshToken(),
 }));
 
-jest.mock('@infra/db/seed', () => ({
+jest.mock('@modules/category', () => ({
   createDefaultPreferencesForUser: () => mockCreateDefaultPreferencesForUser(),
 }));
 

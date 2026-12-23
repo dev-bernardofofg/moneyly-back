@@ -1,7 +1,9 @@
 import type { Account } from '@infra/db/schema.types';
-import { nearestClosedDueDate } from '@modules/account/helpers/billing-date';
-import { accountRepository } from '@modules/account/repositories/account.repository';
-import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
+import {
+  accountRepository,
+  cardBillPaymentRepository,
+  nearestClosedDueDate,
+} from '@modules/account';
 import type { ImportedBillPayment } from '../transaction.types';
 import { settledDueDate } from '../helpers/settled-due-date';
 import { settleableBillTotal } from './bill-total.use-case';

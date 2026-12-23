@@ -11,7 +11,7 @@ A estrutura atual é **layer-first** (`src/controllers/`, `src/services/`, `src/
 
 - **Coesão:** mexer em budgets = 1 pasta. Deleta-se/extrai-se um domínio inteiro sem caça-arquivos.
 - **Use-cases:** 1 operação de negócio por arquivo, em vez de services-deus com 8 funções (`goal.service.ts` hoje mistura CRUD, status, milestones).
-- **Fronteira explícita:** `core/` não conhece `modules/`; módulo não importa internals de outro módulo (só sua interface pública via `index.ts`).
+- **Fronteira explícita:** `core/` não conhece `modules/`; módulo não importa internals de outro módulo (só sua interface pública via `index.ts`). O `index.ts` não exporta o router (só o `routes.ts` o importa pelo arquivo). O lint (`no-restricted-imports`) avisa sobre import de arquivo interno de outro módulo; restam alguns onde passar pelo `index.ts` fecharia um ciclo entre arquivos ou trocaria o que os testes unitários mocam (testes que mocam o `index.ts` de `financial-period`, `user` ou `transaction`).
 
 ## O que transfere do serverJB (e o que não)
 
@@ -45,7 +45,7 @@ src/
 │       └── index.ts               # conexão/db
 ├── modules/
 │   └── <dominio>/
-│       ├── index.ts               # interface pública do módulo (o que outros módulos podem usar)
+│       ├── index.ts               # interface pública do módulo (sem o router)
 │       ├── <x>.router.ts          # monta rotas, aplica middlewares
 │       ├── <x>.controller.ts      # HTTP fino: extrai req, chama use-case, ResponseHandler
 │       ├── <x>.paths.ts           # registro openapi do módulo (importado por core/openapi/generate)
@@ -55,7 +55,7 @@ src/
 │       ├── services/              # utilitários stateless compartilhados entre use-cases (opcional)
 │       ├── repositories/
 │       │   ├── <x>.repository.ts  # satisfies IXRepository
-│       │   └── interfaces.ts      # I*Repository do módulo
+│       │   └── I<X>Repository.ts  # interface do repository (um arquivo por interface)
 │       ├── validations/           # existência/ownership → HttpError
 │       └── helpers/               # lógica pura testável do domínio (ex: subscription-detector)
 ├── routes.ts                      # agrega <x>.router de cada módulo
@@ -86,7 +86,7 @@ api/index.ts                       # entrypoint Vercel (inalterado)
 | `src/controllers/x.controller.ts`                             | `src/modules/x/x.controller.ts`                               |
 | `src/services/x.service.ts` (N funções)                       | `src/modules/x/use-cases/*.use-case.ts` (N arquivos)          |
 | `src/repositories/x.repository.ts`                            | `src/modules/x/repositories/x.repository.ts`                  |
-| `src/repositories/interfaces/IXRepository.ts` (+ index gordo) | `src/modules/x/repositories/interfaces.ts`                    |
+| `src/repositories/interfaces/IXRepository.ts` (+ index gordo) | `src/modules/x/repositories/IXRepository.ts`                  |
 | `src/routes/x.router.ts`                                      | `src/modules/x/x.router.ts`                                   |
 | `src/schemas/x.schema.ts`                                     | `src/modules/x/schemas/`                                      |
 | `src/validations/x.validation.ts`                             | `src/modules/x/validations/`                                  |

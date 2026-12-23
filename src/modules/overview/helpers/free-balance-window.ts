@@ -1,7 +1,7 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { financialPeriodService } from '@modules/financial-period';
-import { overtimeRepository } from '@modules/overtime/repositories/overtime.repository';
-import { overtimeMonthForSalary } from '@modules/recurring-transaction/helpers/occurrences';
+import { overtimeRepository } from '@modules/overtime';
+import { overtimeMonthForSalary } from '@modules/recurring-transaction';
 import type { NextPayment, SalaryPayment } from '../overview.types';
 
 export const getWindow = async (userId: string, salaryDate?: Date) => {

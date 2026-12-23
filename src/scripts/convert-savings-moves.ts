@@ -11,10 +11,7 @@ import { assertExpectedHost, readExpectedHost } from './expected-host.util';
 import { db, disconnectDB } from '@infra/db';
 import { accounts, billPaymentOutflows, transactions, transfers, users } from '@infra/db/schema';
 import type { Account } from '@infra/db/schema.types';
-import {
-  SAVINGS_DEPOSIT_TITLE,
-  SAVINGS_WITHDRAW_TITLE,
-} from '@modules/transaction/transaction.constants';
+import { SAVINGS_DEPOSIT_TITLE, SAVINGS_WITHDRAW_TITLE } from '@modules/transaction';
 import type {
   ConvertOptions,
   ConvertResult,

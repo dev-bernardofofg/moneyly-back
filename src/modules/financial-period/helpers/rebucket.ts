@@ -1,4 +1,4 @@
-import { closingDateOf } from '@modules/account/helpers/billing-date';
+import { closingDateOf } from '@modules/account';
 import { isMonthlyIncome } from '@modules/recurring-transaction/helpers/salary-occurrence';
 import { salaryPeriodDate } from '@modules/transaction/helpers/period-date';
 import type {

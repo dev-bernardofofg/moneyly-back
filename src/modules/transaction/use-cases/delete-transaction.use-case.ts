@@ -1,5 +1,5 @@
 import { NotFoundError } from '@core/errors';
-import { overtimeRepository } from '@modules/overtime/repositories/overtime.repository';
+import { overtimeRepository } from '@modules/overtime';
 import { transactionRepository } from '../repositories/transaction.repository';
 
 export const deleteTransactionUseCase = async (id: string, userId: string) => {

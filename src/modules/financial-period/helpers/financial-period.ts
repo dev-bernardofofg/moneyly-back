@@ -1,6 +1,7 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { ptBR } from 'date-fns/locale';
 import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
+import { SAO_PAULO_TIMEZONE } from '@core/helpers/dates.constants';
 import { LEGACY_BOUNDARY_SCAN_DAYS } from '../financial-period.constants';
 import type {
   FinancialPeriod,
@@ -9,8 +10,6 @@ import type {
   StatedPeriod,
 } from '../financial-period.types';
 import { isOverdue, lastDayOf } from './timeline';
-
-const SAO_PAULO_TIMEZONE = 'America/Sao_Paulo';
 
 /**
  * Período financeiro que CONTÉM a data de referência, no calendário SP.

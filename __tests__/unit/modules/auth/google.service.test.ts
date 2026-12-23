@@ -7,7 +7,7 @@ import { userRepository } from '@modules/user/repositories/user.repository';
 jest.mock('@modules/user/repositories/user.repository');
 jest.mock('@modules/auth/repositories/refresh-token.repository');
 jest.mock('@modules/auth/validations/google.validation', () => ({ verifyGoogleToken: jest.fn() }));
-jest.mock('@infra/db/seed', () => ({ createDefaultPreferencesForUser: jest.fn() }));
+jest.mock('@modules/category', () => ({ createDefaultPreferencesForUser: jest.fn() }));
 
 const googleUser = {
   sub: 'google-id',

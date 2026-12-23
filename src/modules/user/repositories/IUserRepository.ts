@@ -1,5 +1,5 @@
 import type { NewUser, User } from '@infra/db/schema.types';
-import type { DbTransaction } from '@modules/financial-period/financial-period.types';
+import type { DbTransaction } from '@modules/financial-period';
 import type { GoogleInfo } from '../user.types';
 
 export interface IUserRepository {

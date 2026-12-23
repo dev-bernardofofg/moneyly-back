@@ -67,6 +67,12 @@ export const errorHandler = (
     return;
   }
 
+  if (dbCode === '23P01') {
+    // Exclusion constraint violation (linha do tempo de períodos), checada no commit
+    ResponseHandler.error(res, 'Conflito com dados existentes', undefined, 409);
+    return;
+  }
+
   if (dbCode === '23514') {
     // Check constraint violation
     ResponseHandler.error(res, 'Dados inválidos', undefined, 400);

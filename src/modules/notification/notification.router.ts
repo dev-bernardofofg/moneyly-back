@@ -6,7 +6,7 @@ import {
   registerDevice,
   unregisterDevice,
 } from './notification.controller';
-import { authenticateUser } from '@modules/auth/middlewares/auth';
+import { authenticateUser } from '@modules/auth';
 import { validateBody, validateParams, validateQuery } from '@core/middlewares/validate';
 import { idParamSchema } from '@core/schemas/id-param.schema';
 import { notificationQuerySchema } from './schemas/notification.schema';

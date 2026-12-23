@@ -5,9 +5,10 @@ import type { NewCategoryBudget, CategoryBudget } from '@infra/db/schema.types';
 import type { IBudgetRepository } from './IBudgetRepository';
 
 export const budgetRepository = {
-  async create(data: NewCategoryBudget): Promise<CategoryBudget> {
-    const [budget] = await db.insert(budgets).values(data).returning();
-    if (!budget) throw new Error('Falha ao criar orçamento');
+  // null: a corrida perdeu para outro insert do mesmo (usuário, categoria).
+  async create(data: NewCategoryBudget): Promise<CategoryBudget | null> {
+    const [budget] = await db.insert(budgets).values(data).onConflictDoNothing().returning();
+    if (!budget) return null;
     return budget;
   },
 

@@ -7,8 +7,8 @@ import {
   getOvertimeSummary,
   updateOvertime,
 } from './overtime.controller';
-import { authenticateUser } from '@modules/auth/middlewares/auth';
-import { ensurePeriodExists } from '@modules/financial-period/middlewares/ensure-period-exists';
+import { authenticateUser } from '@modules/auth';
+import { ensurePeriodExists } from '@modules/financial-period';
 import { validateBody, validateParams, validateQuery } from '@core/middlewares/validate';
 import { idParamSchema } from '@core/schemas/id-param.schema';
 import {

@@ -11,12 +11,12 @@ import {
   previewTransactionImport,
   updateTransaction,
 } from './transaction.controller';
-import { authenticateUser } from '@modules/auth/middlewares/auth';
+import { authenticateUser } from '@modules/auth';
 import { ensurePeriodExists } from '@modules/financial-period';
 import { validate } from '@core/middlewares/validate';
 import { idParamSchema } from '@core/schemas/id-param.schema';
 import { transactionListQuerySchema } from '@core/schemas/pagination.schema';
-import { transactionSchema, transactionUpdateSchema } from './schemas/transaction.schema';
+import { createTransactionSchema, transactionUpdateSchema } from './schemas/transaction.schema';
 import { confirmImportSchema, previewImportSchema } from './schemas/transaction-import.schema';
 
 const TransactionsRouter: Router = Router();
@@ -24,7 +24,7 @@ const TransactionsRouter: Router = Router();
 TransactionsRouter.use(authenticateUser);
 TransactionsRouter.use(ensurePeriodExists);
 
-TransactionsRouter.post('/create', validate({ body: transactionSchema }), createTransaction);
+TransactionsRouter.post('/create', validate({ body: createTransactionSchema }), createTransaction);
 
 TransactionsRouter.get('/', validate({ query: transactionListQuerySchema }), getTransactions);
 

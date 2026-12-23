@@ -1,6 +1,6 @@
 import { ResponseHandler } from '@core/helpers/response-handler';
 import { asyncHandler } from '@core/middlewares/async-handler';
-import type { AuthRequest } from '@modules/auth/auth.types';
+import type { AuthRequest } from '@modules/auth';
 import { BadRequestError } from '@core/errors';
 import type { BudgetPeriodQuery } from './budget.types';
 import { createBudgetUseCase } from './use-cases/create-budget.use-case';

@@ -1,5 +1,4 @@
-import { SALARY_MIN_SHARE } from '@modules/recurring-transaction/recurring-transaction.constants';
-import { salaryOccurrenceNear } from '@modules/recurring-transaction/helpers/salary-occurrence';
+import { SALARY_MIN_SHARE, salaryOccurrenceNear } from '@modules/recurring-transaction';
 import type {
   SalaryRecurrenceInput,
   SalaryRowInput,

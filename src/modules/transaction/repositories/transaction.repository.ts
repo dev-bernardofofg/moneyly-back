@@ -19,7 +19,7 @@ import {
 import { db } from '@infra/db';
 import { accounts, categories, transactions } from '@infra/db/schema';
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
-import type { DbExecutor, DbTransaction } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor, DbTransaction } from '@modules/financial-period';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import {
@@ -55,6 +55,28 @@ export const transactionRepository = {
   async create(data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>): Promise<Transaction> {
     const [transaction] = await db.insert(transactions).values(data).returning();
     if (!transaction) throw new Error('Falha ao criar transação');
+    return transaction;
+  },
+
+  // null: outro envio com a mesma chave de idempotência gravou primeiro. Sem chave nunca conflita.
+  async createOnce(
+    data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<Transaction | null> {
+    const [transaction] = await db
+      .insert(transactions)
+      .values(data)
+      .onConflictDoNothing({ target: [transactions.userId, transactions.idempotencyKey] })
+      .returning();
+    if (!transaction) return null;
+    return transaction;
+  },
+
+  async findByIdempotencyKey(userId: string, key: string): Promise<Transaction | null> {
+    const [transaction] = await db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.idempotencyKey, key)));
+    if (!transaction) return null;
     return transaction;
   },
 

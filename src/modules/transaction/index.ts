@@ -1,7 +1,37 @@
 /**
  * Interface pública do módulo transaction.
  */
-export { default as TransactionRouter } from './transaction.router';
 export { createTransactionUseCase } from './use-cases/create-transaction.use-case';
 export { transactionRepository } from './repositories/transaction.repository';
 export type { TransactionWithCategory } from './repositories/transaction.repository';
+export type {
+  CardUnpostedRow,
+  CategorizedFlowItem,
+  CategoryChartData,
+  InstallmentLine,
+  InstallmentSeriesKey,
+  ProjectedInstallment,
+  TransactionStats,
+  UnpostedPeriod,
+} from './transaction.types';
+export type {
+  AccountCategoryTotal,
+  CardDueTotal,
+  PeriodCategoryTotal,
+} from './repositories/ITransactionRepository';
+export {
+  INSTALLMENT_MARK,
+  SAVINGS_DEPOSIT_TITLE,
+  SAVINGS_WITHDRAW_TITLE,
+} from './transaction.constants';
+export { validateCategoryExistsForUser } from './validations/transaction.validation';
+export { flowTotals } from './helpers/flow-totals';
+export { cardUnposted, cardUnpostedByPeriod } from './use-cases/card-unposted.use-case';
+export {
+  groupSeries,
+  projectCardInstallments,
+  toBillLines,
+  toInstallmentLines,
+} from './helpers/project-installments';
+export { billTotal } from './use-cases/bill-total.use-case';
+export { projectedInstallments } from './use-cases/projected-installments.use-case';

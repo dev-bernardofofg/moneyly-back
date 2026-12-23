@@ -14,7 +14,7 @@ import {
 } from '@core/openapi/schemas';
 import { created, nullData, ok, route } from '@core/openapi/route';
 import { idParamSchema } from '@core/schemas/id-param.schema';
-import { transactionSchema, transactionUpdateSchema } from './schemas/transaction.schema';
+import { createTransactionSchema, transactionUpdateSchema } from './schemas/transaction.schema';
 import { confirmImportSchema, previewImportSchema } from './schemas/transaction-import.schema';
 
 const intQuery = z.coerce.number().int().positive().optional();
@@ -44,7 +44,7 @@ route({
   path: '/transactions/create',
   tag: 'Transactions',
   summary: 'Criar transação',
-  body: transactionSchema,
+  body: createTransactionSchema,
   ok: created(wrapSuccess(TransactionSchema)),
 });
 route({

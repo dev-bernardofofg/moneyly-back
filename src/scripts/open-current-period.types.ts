@@ -1,4 +1,4 @@
-import type { PeriodDays, PeriodRange } from '@modules/financial-period/financial-period.types';
+import type { PeriodDays, PeriodRange } from '@modules/financial-period';
 
 export type { DbTransaction } from './convert-savings-moves.types';
 

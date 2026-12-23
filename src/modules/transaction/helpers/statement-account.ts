@@ -1,7 +1,6 @@
 import { BadRequestError } from '@core/errors';
 import type { Account } from '@infra/db/schema.types';
-import { accountRepository } from '@modules/account/repositories/account.repository';
-import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
+import { accountRepository, resolveAccount } from '@modules/account';
 import { WRONG_ACCOUNT_TYPE } from '../transaction.constants';
 import { isWeakStatementKey, requiredAccountType } from './statement-key';
 

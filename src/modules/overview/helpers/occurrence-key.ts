@@ -1,7 +1,6 @@
-import { occurrencesBetween } from '@modules/recurring-transaction/helpers/occurrences';
-import { salaryOccurrenceNear } from '@modules/recurring-transaction/helpers/salary-occurrence';
+import { occurrencesBetween, salaryOccurrenceNear } from '@modules/recurring-transaction';
 import { ISO_DATE_LENGTH } from '../overview.constants';
-import type { RecurrenceSchedule } from '@modules/recurring-transaction/recurring-transaction.types';
+import type { RecurrenceSchedule } from '@modules/recurring-transaction';
 import type { LinkedTransaction, OccurrenceRecurrence } from '../overview.types';
 
 export const getOccurrenceKey = (recurringTransactionId: string, date: Date | string) =>

@@ -1,5 +1,5 @@
 import type { Account } from '@infra/db/schema.types';
-import { billDueDateFor, closingDateOf } from '@modules/account/helpers/billing-date';
+import { billDueDateFor, closingDateOf } from '@modules/account';
 import { salaryOccurrenceNear } from '@modules/recurring-transaction/helpers/salary-occurrence';
 import type { SalaryRecurrenceDay } from '../transaction.types';
 

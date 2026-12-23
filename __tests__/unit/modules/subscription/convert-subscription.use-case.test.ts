@@ -56,6 +56,48 @@ describe('convertSubscriptionToRecurringService', () => {
     expect(mockedCreate).not.toHaveBeenCalled();
   });
 
+  describe('with an idempotency key', () => {
+    const keyed = { ...baseInput, idempotencyKey: 'key-1' };
+
+    it('returns the stored recurrence on a retry instead of failing on its own title', async () => {
+      mockedRepo.findByIdempotencyKey.mockResolvedValue({ id: 'stored' } as never);
+      mockedRepo.findByUserId.mockResolvedValue([{ title: 'Netflix' }] as never);
+
+      const result = await convertSubscriptionToRecurringUseCase(USER, keyed);
+
+      expect(result).toEqual({ id: 'stored' });
+      expect(mockedCreate).not.toHaveBeenCalled();
+    });
+
+    it('returns the winner when a simultaneous conversion saved the title in between', async () => {
+      mockedRepo.findByIdempotencyKey
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'winner' } as never);
+      mockedRepo.findByUserId.mockResolvedValue([{ title: 'Netflix' }] as never);
+
+      const result = await convertSubscriptionToRecurringUseCase(USER, keyed);
+
+      expect(result).toEqual({ id: 'winner' });
+    });
+
+    it('still rejects a duplicate title when the key belongs to no recurrence', async () => {
+      mockedRepo.findByIdempotencyKey.mockResolvedValue(null);
+      mockedRepo.findByUserId.mockResolvedValue([{ title: 'Netflix' }] as never);
+
+      await expect(convertSubscriptionToRecurringUseCase(USER, keyed)).rejects.toMatchObject({
+        status: 409,
+      });
+    });
+
+    it('passes the key to the creation', async () => {
+      mockedRepo.findByIdempotencyKey.mockResolvedValue(null);
+
+      await convertSubscriptionToRecurringUseCase(USER, keyed);
+
+      expect(mockedCreate.mock.calls[0]![1].idempotencyKey).toBe('key-1');
+    });
+  });
+
   it('past nextEstimatedDate is advanced to a strictly future startDate', async () => {
     await convertSubscriptionToRecurringUseCase(USER, {
       ...baseInput,

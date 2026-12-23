@@ -3,11 +3,13 @@ import { spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
 import type { AccountFreshness } from '../account.types';
 
 const FRESH_WINDOW_DAYS = 7;
+const BILL_COVERAGE_LAG_DAYS = 1;
 
 const daysBetween = (from: Date, to: Date) =>
   Math.round((spMidnight(to).getTime() - spMidnight(from).getTime()) / DAY_MS);
 
-// Fatura sai uma vez por mês: o dado vale até a fatura seguinte fechar e chegar (mais a janela).
+// Fatura sai uma vez por mês: o dado vale até a próxima fatura não coberta fechar e chegar (mais a janela).
+// Cobertura no meio do ciclo não cobre a fatura que fecha logo depois.
 export function accountFreshness(
   dataThrough: Date | null,
   today: Date,
@@ -23,7 +25,10 @@ export function accountFreshness(
   if (firstClosing.getTime() < spMidnight(dataThrough).getTime()) {
     firstClosing = spMidnightOf(year, month + 1, closingDay);
   }
-  const { year: closingYear, month: closingMonth } = spParts(firstClosing);
-  const nextClosing = spMidnightOf(closingYear, closingMonth + 1, closingDay);
-  return daysBetween(nextClosing, today) <= FRESH_WINDOW_DAYS ? 'fresh' : 'stale';
+  let expectedClosing = firstClosing;
+  if (daysBetween(dataThrough, firstClosing) <= BILL_COVERAGE_LAG_DAYS) {
+    const { year: closingYear, month: closingMonth } = spParts(firstClosing);
+    expectedClosing = spMidnightOf(closingYear, closingMonth + 1, closingDay);
+  }
+  return daysBetween(expectedClosing, today) <= FRESH_WINDOW_DAYS ? 'fresh' : 'stale';
 }

@@ -6,7 +6,7 @@ import { z } from '@core/openapi/registry';
 import { wrapSuccess } from '@core/openapi/envelopes';
 import { RecurringTransactionSchema, SubscriptionCandidateSchema } from '@core/openapi/schemas';
 import { created, ok, route } from '@core/openapi/route';
-import { fromSubscriptionSchema } from '@modules/recurring-transaction/schemas/recurring-transaction.schema';
+import { fromSubscriptionSchema } from '@modules/recurring-transaction';
 
 route({
   method: 'get',

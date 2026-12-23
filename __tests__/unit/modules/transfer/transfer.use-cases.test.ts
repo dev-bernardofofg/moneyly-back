@@ -33,13 +33,14 @@ const input = (overrides: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockedAccount.mockResolvedValue({ id: FROM, type: 'checking' });
+  repo.createOnce.mockResolvedValue({ id: 'transfer-1' } as never);
 });
 
 describe('createTransferUseCase', () => {
   it('creates the transfer with a null description by default', async () => {
     await createTransferUseCase(USER, input());
 
-    expect(repo.create).toHaveBeenCalledWith(
+    expect(repo.createOnce).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: USER,
         fromAccountId: FROM,
@@ -53,7 +54,37 @@ describe('createTransferUseCase', () => {
   it('keeps the description when given', async () => {
     await createTransferUseCase(USER, input({ description: 'Reserva' }));
 
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ description: 'Reserva' }));
+    expect(repo.createOnce).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'Reserva' })
+    );
+  });
+
+  it('returns the stored transfer, without validating again, when the key was already used', async () => {
+    repo.findByIdempotencyKey.mockResolvedValue({ id: 'stored' } as never);
+
+    const result = await createTransferUseCase(USER, input({ idempotencyKey: 'key-1' }));
+
+    expect(result).toEqual({ id: 'stored' });
+    expect(repo.findByIdempotencyKey).toHaveBeenCalledWith(USER, 'key-1');
+    expect(mockedAccount).not.toHaveBeenCalled();
+    expect(repo.createOnce).not.toHaveBeenCalled();
+  });
+
+  it('does not look the key up when none is sent', async () => {
+    await createTransferUseCase(USER, input());
+
+    expect(repo.findByIdempotencyKey).not.toHaveBeenCalled();
+  });
+
+  it('reads the winner when another request with the same key inserts first', async () => {
+    repo.findByIdempotencyKey
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'winner' } as never);
+    repo.createOnce.mockResolvedValue(null);
+
+    const result = await createTransferUseCase(USER, input({ idempotencyKey: 'key-2' }));
+
+    expect(result).toEqual({ id: 'winner' });
   });
 
   it('refuses a credit card on either side', async () => {
@@ -63,14 +94,14 @@ describe('createTransferUseCase', () => {
     await expect(createTransferUseCase(USER, input())).rejects.toThrow(
       'Transferência é só entre contas correntes e caixinhas'
     );
-    expect(repo.create).not.toHaveBeenCalled();
+    expect(repo.createOnce).not.toHaveBeenCalled();
   });
 
   it('refuses a date in the future', async () => {
     await expect(createTransferUseCase(USER, input({ date: '2999-01-01' }))).rejects.toThrow(
       'A data não pode ser no futuro.'
     );
-    expect(repo.create).not.toHaveBeenCalled();
+    expect(repo.createOnce).not.toHaveBeenCalled();
   });
 
   it('propagates a missing account', async () => {

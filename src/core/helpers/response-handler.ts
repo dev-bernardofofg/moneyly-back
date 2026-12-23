@@ -1,4 +1,6 @@
 import { Response } from 'express';
+import { CSV_BOM } from './csv.constants';
+import { formatIsoDateSaoPaulo } from './dates';
 import {
   ErrorResponse,
   PaginatedInput,
@@ -29,6 +31,13 @@ export class ResponseHandler {
     if (details) response.details = details;
 
     return res.status(statusCode).json(response);
+  }
+
+  static csv(res: Response, baseName: string, csv: string): Response {
+    const filename = `${baseName}-${formatIsoDateSaoPaulo(new Date())}.csv`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.send(CSV_BOM + csv);
   }
 
   static created<T>(res: Response, data: T, message?: string): Response {

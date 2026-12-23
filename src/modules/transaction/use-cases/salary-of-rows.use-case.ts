@@ -1,12 +1,12 @@
 import { spDayString } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
 import { financialPeriodService } from '@modules/financial-period';
-import type { PeriodRange } from '@modules/financial-period/financial-period.types';
+import type { PeriodRange } from '@modules/financial-period';
 import {
   pickSalaryRecurrence,
+  recurringTransactionRepository,
   salaryOccurrenceNear,
-} from '@modules/recurring-transaction/helpers/salary-occurrence';
-import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+} from '@modules/recurring-transaction';
 import { salaryPeriodDate } from '../helpers/period-date';
 import { suggestSalaryRows } from '../helpers/salary-suggestion';
 import { transactionRepository } from '../repositories/transaction.repository';

@@ -5,7 +5,7 @@ import {
   getCategories,
   updateCategory,
 } from './category.controller';
-import { authenticateUser } from '@modules/auth/middlewares/auth';
+import { authenticateUser } from '@modules/auth';
 import { validate } from '@core/middlewares/validate';
 import { idParamSchema } from '@core/schemas/id-param.schema';
 import { createCategorySchema, updateCategorySchema } from './schemas/category.schema';

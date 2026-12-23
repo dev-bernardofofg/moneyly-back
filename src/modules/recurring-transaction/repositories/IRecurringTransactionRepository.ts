@@ -5,6 +5,10 @@ export interface IRecurringTransactionRepository {
   create(
     data: Omit<NewRecurringTransaction, 'id' | 'createdAt' | 'updatedAt'>
   ): Promise<RecurringTransaction>;
+  createOnce(
+    data: Omit<NewRecurringTransaction, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<RecurringTransaction | null>;
+  findByIdempotencyKey(userId: string, key: string): Promise<RecurringTransaction | null>;
   findByUserId(userId: string, includeInactive?: boolean): Promise<RecurringTransaction[]>;
   findByUserIdPaginated(
     userId: string,

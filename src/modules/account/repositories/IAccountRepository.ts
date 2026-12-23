@@ -1,5 +1,5 @@
 import type { Account, NewAccount } from '@infra/db/schema.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor } from '@modules/financial-period';
 
 export type AccountUpdate = Partial<
   Pick<
@@ -25,7 +25,7 @@ export interface AccountImportRecord {
 }
 
 export interface IAccountRepository {
-  create(data: AccountCreate): Promise<Account>;
+  create(data: AccountCreate): Promise<Account | null>;
   findActiveByUserId(userId: string): Promise<Account[]>;
   findActiveCards(): Promise<Account[]>;
   findAllActive(): Promise<Account[]>;

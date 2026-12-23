@@ -30,7 +30,7 @@ Base: `.cursor/rules/pern-back.mdc`. SOLID + Clean Code + WCAG.
 - **SRP:** controller delega tudo ao service/use-case. Zero regra de negócio em controller. Na estrutura modular: 1 use-case = 1 operação de negócio (`use-cases/<verbo>-<recurso>.use-case.ts`).
 - **OCP:** feature nova = use-case novo (ou service novo no legado), não modificar existente.
 - **LSP/DIP:** use-case/service depende de interface de repositório (`I*Repository`), não da implementação concreta.
-- **ISP:** interfaces granulares por entidade (`IUserRepository`, `ITransactionRepository`...); na estrutura modular, a interface vive no módulo dono (`modules/<x>/repositories/interfaces.ts`).
+- **ISP:** interfaces granulares por entidade (`IUserRepository`, `ITransactionRepository`...); na estrutura modular, a interface vive no módulo dono (`modules/<x>/repositories/I<X>Repository.ts`, um arquivo por interface).
 
 ## Resposta HTTP — sempre `ResponseHandler`
 

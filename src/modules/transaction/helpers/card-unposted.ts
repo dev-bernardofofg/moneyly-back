@@ -1,7 +1,6 @@
 import { sumAmounts } from '@core/helpers/amount';
 import type { Account } from '@infra/db/schema.types';
-import { resolveBillAmount } from '@modules/account/helpers/bill-amount';
-import { closingDateOf, duesClosingIn } from '@modules/account/helpers/billing-date';
+import { closingDateOf, duesClosingIn, resolveBillAmount } from '@modules/account';
 import { pickContaining } from '@modules/financial-period/helpers/timeline';
 import { CARD_UNPOSTED_CATEGORY } from '../transaction.constants';
 import type {

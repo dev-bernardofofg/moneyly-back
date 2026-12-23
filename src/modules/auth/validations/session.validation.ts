@@ -1,7 +1,6 @@
 import { compare } from '@core/helpers/bcrypt';
 import { legacySanitizeString } from '@core/middlewares/sanitize.util';
-import { HttpError } from '@core/errors/http-error';
-import { UnauthorizedError } from '@core/errors';
+import { ConflictError, UnauthorizedError } from '@core/errors';
 import { userRepository } from '@modules/user';
 import { authenticateWithGoogle } from '../services/google.service';
 import { DUMMY_PASSWORD_HASH, INVALID_CREDENTIALS_MESSAGE } from '../auth.constants';
@@ -10,7 +9,7 @@ export const ensureEmailNotExists = async (email: string) => {
   const existingUser = await userRepository.findByEmail(email);
 
   if (existingUser) {
-    throw new HttpError(409, 'Email já cadastrado');
+    throw new ConflictError('Email já cadastrado');
   }
 };
 
@@ -44,7 +43,7 @@ export const validateCreateSession = async (email: string, password: string) => 
 export const validateGoogleSession = async (idToken: string) => {
   const user = await authenticateWithGoogle(idToken);
   if (!user) {
-    throw new HttpError(401, 'Falha na autenticação com Google');
+    throw new UnauthorizedError('Falha na autenticação com Google');
   }
   return user;
 };

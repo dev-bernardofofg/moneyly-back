@@ -1,4 +1,4 @@
-import { categoryRepository } from '@modules/category/repositories/category.repository';
+import { categoryRepository } from '@modules/category';
 import { BadRequestError, NotFoundError } from '@core/errors';
 import { isMonthlyIncome } from '@modules/recurring-transaction/helpers/salary-occurrence';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';

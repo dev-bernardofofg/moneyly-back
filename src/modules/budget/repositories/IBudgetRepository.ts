@@ -7,7 +7,7 @@ export type BudgetWithCategory = {
 };
 
 export interface IBudgetRepository {
-  create(data: NewCategoryBudget): Promise<CategoryBudget>;
+  create(data: NewCategoryBudget): Promise<CategoryBudget | null>;
   findByUserId(userId: string): Promise<CategoryBudget[]>;
   findByUserIdAndCategoryId(userId: string, categoryId: string): Promise<CategoryBudget | null>;
   findByIdAndUserId(id: string, userId: string): Promise<CategoryBudget | null>;

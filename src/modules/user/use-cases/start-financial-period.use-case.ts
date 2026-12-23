@@ -1,11 +1,7 @@
 import { BadRequestError, ConflictError } from '@core/errors';
 import { parseTransactionDate } from '@core/helpers/dates';
-import type {
-  PeriodState,
-  StartPeriodInput,
-} from '@modules/financial-period/financial-period.types';
-import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
-import { startPeriod } from '@modules/financial-period/use-cases/start-period.use-case';
+import type { PeriodState, StartPeriodInput } from '@modules/financial-period';
+import { financialPeriodRepository, startPeriod } from '@modules/financial-period';
 import { userRepository } from '../repositories/user.repository';
 
 /** Primeiro acesso: início do período atual e data prevista (exclusiva). Só uma vez por usuário. */

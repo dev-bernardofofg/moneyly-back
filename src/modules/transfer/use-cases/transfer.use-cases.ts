@@ -1,7 +1,7 @@
 import { BadRequestError, NotFoundError } from '@core/errors';
 import { parseTransactionDate } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import { validateActiveAccount } from '@modules/account/validations/account.validation';
+import { validateActiveAccount } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '../repositories/transfer.repository';
 import type { CreateTransferInput } from '../transfer.types';
@@ -16,6 +16,12 @@ export const validateTransferAccount = async (accountId: string, userId: string)
 };
 
 export const createTransferUseCase = async (userId: string, data: CreateTransferInput) => {
+  // Reenvio do mesmo envio: devolve a transferência criada, sem validar de novo.
+  if (data.idempotencyKey) {
+    const replay = await transferRepository.findByIdempotencyKey(userId, data.idempotencyKey);
+    if (replay) return replay;
+  }
+
   await Promise.all([
     validateTransferAccount(data.fromAccountId, userId),
     validateTransferAccount(data.toAccountId, userId),
@@ -24,14 +30,21 @@ export const createTransferUseCase = async (userId: string, data: CreateTransfer
   if (date.getTime() > Date.now()) throw new BadRequestError('A data não pode ser no futuro.');
   let description: string | null = null;
   if (data.description != null) description = data.description;
-  return transferRepository.create({
+  const created = await transferRepository.createOnce({
     userId,
     fromAccountId: data.fromAccountId,
     toAccountId: data.toAccountId,
     amount: data.amount,
     date,
     description,
+    idempotencyKey: data.idempotencyKey,
   });
+  if (created) return created;
+
+  // Dois envios com a mesma chave chegaram juntos e o outro gravou primeiro.
+  const winner = await transferRepository.findByIdempotencyKey(userId, data.idempotencyKey!);
+  if (!winner) throw new Error('Falha ao criar transferência');
+  return winner;
 };
 
 export const listTransfersUseCase = async (userId: string, periodId?: string) => {

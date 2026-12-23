@@ -1,5 +1,4 @@
-import { accountRepository } from '@modules/account/repositories/account.repository';
-import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import { accountRepository, cardOpenBillRepository } from '@modules/account';
 import { billsClosingIn, unpostedRowsOf } from '../helpers/card-unposted';
 import { transactionRepository } from '../repositories/transaction.repository';
 import type { CardUnpostedRow, UnpostedPeriod } from '../transaction.types';
