@@ -15,6 +15,26 @@ export const transferRepository = {
     return transfer;
   },
 
+  // null: outro envio com a mesma chave de idempotência gravou primeiro. Sem chave nunca conflita.
+  async createOnce(data: Omit<NewTransfer, 'id' | 'createdAt'>): Promise<Transfer | null> {
+    const [transfer] = await db
+      .insert(transfers)
+      .values(data)
+      .onConflictDoNothing({ target: [transfers.userId, transfers.idempotencyKey] })
+      .returning();
+    if (!transfer) return null;
+    return transfer;
+  },
+
+  async findByIdempotencyKey(userId: string, key: string): Promise<Transfer | null> {
+    const [transfer] = await db
+      .select()
+      .from(transfers)
+      .where(and(eq(transfers.userId, userId), eq(transfers.idempotencyKey, key)));
+    if (!transfer) return null;
+    return transfer;
+  },
+
   async findByIdAndUserId(id: string, userId: string): Promise<Transfer | null> {
     const [transfer] = await db
       .select()

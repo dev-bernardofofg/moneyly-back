@@ -509,6 +509,7 @@ export const TransferSchema = registry.register(
     description: z.string().nullable(),
     fromExternalId: z.string().nullable(),
     toExternalId: z.string().nullable(),
+    idempotencyKey: z.string().nullable(),
     createdAt: isoDate,
   })
 );

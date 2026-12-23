@@ -28,6 +28,10 @@ export type ReconcileScope = { billDueDate: Date } | { start: Date; end: Date };
 
 export interface ITransactionRepository {
   create(data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>): Promise<Transaction>;
+  createOnce(
+    data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<Transaction | null>;
+  findByIdempotencyKey(userId: string, key: string): Promise<Transaction | null>;
   findByUserIdPaginated(
     userId: string,
     pagination: PaginationQuery,

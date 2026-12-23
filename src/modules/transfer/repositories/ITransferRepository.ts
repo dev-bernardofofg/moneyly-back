@@ -3,6 +3,8 @@ import type { DbExecutor } from '@modules/financial-period/financial-period.type
 
 export interface ITransferRepository {
   create(data: Omit<NewTransfer, 'id' | 'createdAt'>, executor?: DbExecutor): Promise<Transfer>;
+  createOnce(data: Omit<NewTransfer, 'id' | 'createdAt'>): Promise<Transfer | null>;
+  findByIdempotencyKey(userId: string, key: string): Promise<Transfer | null>;
   findByIdAndUserId(id: string, userId: string): Promise<Transfer | null>;
   findInRange(userId: string, start: Date, end: Date): Promise<Transfer[]>;
   findSince(userId: string, since: Date, before?: Date): Promise<Transfer[]>;

@@ -82,6 +82,8 @@ export const transactions = pgTable(
       .references(() => accounts.id),
     // Identificador do extrato importado (banco:conta:FITID); nulo em lançamento manual.
     externalId: text('external_id'),
+    // Chave que o cliente gera por envio: o reenvio devolve a linha em vez de duplicar. Nulo sem chave.
+    idempotencyKey: text('idempotency_key'),
     description: text('description'),
     date: timestamp('date').defaultNow().notNull(),
     // Vencimento da fatura que recebeu a compra; nulo fora de cartão com fechamento e vencimento.
@@ -91,6 +93,7 @@ export const transactions = pgTable(
   },
   (table) => [
     unique('transactions_user_external_id_unique').on(table.userId, table.externalId),
+    unique('transactions_user_idempotency_key_unique').on(table.userId, table.idempotencyKey),
     index('transactions_account_id_idx').on(table.accountId),
     index('transactions_user_date_idx').on(table.userId, table.date),
     index('transactions_period_id_idx').on(table.periodId),
@@ -192,12 +195,15 @@ export const transfers = pgTable(
     description: text('description'),
     fromExternalId: text('from_external_id'),
     toExternalId: text('to_external_id'),
+    // Chave que o cliente gera por envio: o reenvio devolve a linha em vez de duplicar. Nulo sem chave.
+    idempotencyKey: text('idempotency_key'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [
     index('transfers_user_date_idx').on(table.userId, table.date),
     uniqueIndex('transfers_user_from_external_unique').on(table.userId, table.fromExternalId),
     uniqueIndex('transfers_user_to_external_unique').on(table.userId, table.toExternalId),
+    unique('transfers_user_idempotency_key_unique').on(table.userId, table.idempotencyKey),
     check('transfers_amount_check', sql`${table.amount} > 0`),
     check('transfers_distinct_accounts_check', sql`${table.fromAccountId} <> ${table.toAccountId}`),
   ]

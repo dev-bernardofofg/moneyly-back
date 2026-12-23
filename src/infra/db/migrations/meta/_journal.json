@@ -225,6 +225,13 @@
       "when": 1798017095520,
       "tag": "0032_query_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798017229833,
+      "tag": "0033_idempotency_keys_transactions_transfers",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
+import { idempotencyKeyField } from '@core/schemas/idempotency-key.schema';
 import { z } from 'zod';
 
 export const createTransferSchema = z
@@ -14,6 +15,7 @@ export const createTransferSchema = z
       .string({ required_error: 'A data é obrigatória.' })
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'A data deve estar no formato AAAA-MM-DD.'),
     description: z.string().max(500, 'A descrição pode ter no máximo 500 caracteres.').optional(),
+    idempotencyKey: idempotencyKeyField,
   })
   .refine((data) => data.fromAccountId !== data.toAccountId, {
     message: 'Origem e destino precisam ser contas diferentes.',

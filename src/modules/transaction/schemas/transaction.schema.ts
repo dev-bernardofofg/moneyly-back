@@ -5,6 +5,7 @@ import {
   BUSINESS_DATE_MAX_PAST_YEARS,
 } from '@core/helpers/dates.constants';
 import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
+import { idempotencyKeyField } from '@core/schemas/idempotency-key.schema';
 import { z } from 'zod';
 
 export const transactionSchema = z.object({
@@ -53,6 +54,10 @@ export const transactionSchema = z.object({
         isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS),
       { message: `A data deve estar nos últimos ${BUSINESS_DATE_MAX_PAST_YEARS} anos.` }
     ),
+});
+
+export const createTransactionSchema = transactionSchema.extend({
+  idempotencyKey: idempotencyKeyField,
 });
 
 export const transactionUpdateSchema = transactionSchema.partial().extend({

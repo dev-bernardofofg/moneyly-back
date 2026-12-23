@@ -10,6 +10,15 @@ import type { ITransaction } from '../transaction.types';
 import { validateCategoryExistsForUser } from '../validations/transaction.validation';
 
 export const createTransactionUseCase = async (userId: string, transaction: ITransaction) => {
+  // Reenvio do mesmo envio: devolve a linha criada, sem validar, notificar nem assentar de novo.
+  if (transaction.idempotencyKey) {
+    const replay = await transactionRepository.findByIdempotencyKey(
+      userId,
+      transaction.idempotencyKey
+    );
+    if (replay) return replay;
+  }
+
   await validateCategoryExistsForUser(transaction.category, userId);
 
   // Contrato: dia-semântica → instante canônico (meia-noite SP).
@@ -29,7 +38,7 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
 
   const billDueDate = billDueDateFor(account, transactionDate);
 
-  const newTransaction = await transactionRepository.create({
+  const created = await transactionRepository.createOnce({
     userId,
     type: transaction.type,
     title: transaction.title,
@@ -41,7 +50,18 @@ export const createTransactionUseCase = async (userId: string, transaction: ITra
     billDueDate,
     recurringTransactionId,
     accountId: account.id,
+    idempotencyKey: transaction.idempotencyKey,
   });
+  if (!created) {
+    // Dois envios com a mesma chave chegaram juntos e o outro gravou primeiro.
+    const winner = await transactionRepository.findByIdempotencyKey(
+      userId,
+      transaction.idempotencyKey!
+    );
+    if (!winner) throw new Error('Falha ao criar transação');
+    return winner;
+  }
+  const newTransaction = created;
   await financialPeriodService.settleRows(userId, [newTransaction.id]);
 
   try {

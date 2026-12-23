@@ -58,6 +58,28 @@ export const transactionRepository = {
     return transaction;
   },
 
+  // null: outro envio com a mesma chave de idempotência gravou primeiro. Sem chave nunca conflita.
+  async createOnce(
+    data: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<Transaction | null> {
+    const [transaction] = await db
+      .insert(transactions)
+      .values(data)
+      .onConflictDoNothing({ target: [transactions.userId, transactions.idempotencyKey] })
+      .returning();
+    if (!transaction) return null;
+    return transaction;
+  },
+
+  async findByIdempotencyKey(userId: string, key: string): Promise<Transaction | null> {
+    const [transaction] = await db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.idempotencyKey, key)));
+    if (!transaction) return null;
+    return transaction;
+  },
+
   async findByUserIdPaginated(
     userId: string,
     pagination: PaginationQuery,

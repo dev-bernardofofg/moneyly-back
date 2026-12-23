@@ -48,7 +48,7 @@ export type UnpostedFilters = Pick<TransactionFilters, 'accountId' | 'category'>
 
 export type TransactionWithCategory = Omit<
   Transaction,
-  'categoryId' | 'userId' | 'externalId' | 'billDueDate'
+  'categoryId' | 'userId' | 'externalId' | 'billDueDate' | 'idempotencyKey'
 > & {
   category: CategoryRef;
 };
@@ -317,6 +317,7 @@ export interface ITransaction {
   date: Date;
   recurringTransactionId?: string;
   accountId?: string;
+  idempotencyKey?: string;
 }
 
 export interface TransactionFilters {

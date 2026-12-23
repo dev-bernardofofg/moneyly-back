@@ -28,7 +28,7 @@ import {
 } from './use-cases/import-transactions.use-case';
 
 export const createTransaction = asyncHandler<AuthRequest>(async (req, res) => {
-  const { type, title, amount, category, description, date, accountId } = req.body;
+  const { type, title, amount, category, description, date, accountId, idempotencyKey } = req.body;
 
   const newTransaction = await createTransactionUseCase(req.user.id, {
     type,
@@ -38,6 +38,7 @@ export const createTransaction = asyncHandler<AuthRequest>(async (req, res) => {
     description,
     date,
     accountId,
+    idempotencyKey,
   });
   return ResponseHandler.created(res, newTransaction, 'Transação criada com sucesso');
 });
