@@ -1,4 +1,5 @@
 import { sumAmounts } from '@core/helpers/amount';
+import { spMidnight } from '@core/helpers/dates';
 import { NotFoundError } from '@core/errors';
 import { cardIdsOf } from '@modules/account/helpers/card-ids';
 import { accountRepository } from '@modules/account/repositories/account.repository';
@@ -62,12 +63,13 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
 
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const defaultAccount = accounts.find((account) => account.isDefault);
-  const now = new Date();
+  // O limite inferior é exclusivo: a ocorrência de hoje à meia-noite segue prevista até haver lançamento ligado.
+  const afterToday = new Date(spMidnight(new Date()).getTime() - 1);
 
   const occurrences: PeriodOccurrence[] = recurrences.flatMap((rec) => {
     const account = (rec.accountId && accountById.get(rec.accountId)) || defaultAccount;
 
-    return occurrencesBetween(rec, now, endDate)
+    return occurrencesBetween(rec, afterToday, endDate)
       .filter((date) => {
         if (materializedRecurrences.has(getOccurrenceKey(rec.id, date))) return false;
         // Cobrança no cartão conta no período em que a fatura dela fecha, como a compra lançada.
