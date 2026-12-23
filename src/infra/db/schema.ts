@@ -211,14 +211,21 @@ export const cardOpenBills = pgTable(
   ]
 );
 
-export const categories = pgTable('categories', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // Tornando opcional para categorias globais
-  name: text('name').notNull(),
-  isGlobal: boolean('is_global').default(false).notNull(), // Nova coluna para categorias globais
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const categories = pgTable(
+  'categories',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // Tornando opcional para categorias globais
+    name: text('name').notNull(),
+    isGlobal: boolean('is_global').default(false).notNull(), // Nova coluna para categorias globais
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    // Globais têm user_id nulo, e nulos são distintos no unique: o índice só vale para categorias próprias.
+    uniqueIndex('categories_user_name_unique').on(table.userId, sql`lower(${table.name})`),
+  ]
+);
 
 // Nova tabela para controlar preferências de categorias globais por usuário
 export const userCategoryPreferences = pgTable('user_category_preferences', {
