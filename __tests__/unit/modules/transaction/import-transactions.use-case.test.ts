@@ -275,3 +275,53 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     expect(item).toMatchObject({ status: 'possible_duplicate', duplicateOf: 'manual' });
   });
 });
+
+describe('previewTransactionImportUseCase invalid rows', () => {
+  const good = {
+    externalId: 'good',
+    type: 'expense' as const,
+    title: 'Padaria',
+    amount: 2000,
+    date: spMidnight('2026-12-08'),
+  };
+
+  const preview = async (transactions: object[], discarded = 0) => {
+    jest.mocked(isPdf).mockReturnValue(false);
+    jest.mocked(parseOfx).mockReturnValue({
+      accountKey: 'bank:1',
+      through: good.date,
+      transactions,
+      discarded,
+    } as never);
+    mockedResolveAccount.mockResolvedValue({ id: 'checking', type: 'checking' } as never);
+    jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
+    mockedTransactions.findImportedExternalIds.mockResolvedValue([]);
+    mockedTransactions.findReconcileCandidates.mockResolvedValue([]);
+    mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
+    jest.mocked(categoryRepository.findByUserId).mockResolvedValue([]);
+    jest.mocked(transferRepository.findExternalIds).mockResolvedValue([]);
+    jest.mocked(billPaymentOutflowRepository.findExternalIds).mockResolvedValue([]);
+    jest.mocked(findTransferMatches).mockResolvedValue(new Map());
+    jest.mocked(salaryOfPendingRows).mockResolvedValue(new Map());
+
+    return previewTransactionImportUseCase(USER_ID, 'JVBERi0x', 'account');
+  };
+
+  it('drops a row the confirmation would refuse and reports how many were dropped', async () => {
+    const tooBig = { ...good, externalId: 'big', amount: 99999999999 };
+
+    const result = await preview([tooBig, good], 2);
+
+    expect(result.items.map((item) => item.externalId)).toEqual(['good']);
+    expect(result.discardedRows).toBe(3);
+  });
+
+  it('refuses a file with more rows than the confirmation takes in one request', async () => {
+    const rows = Array.from({ length: 2001 }, (_, index) => ({
+      ...good,
+      externalId: `row-${index}`,
+    }));
+
+    await expect(preview(rows)).rejects.toThrow('2000');
+  });
+});

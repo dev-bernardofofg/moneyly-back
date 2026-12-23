@@ -153,3 +153,40 @@ describe('parseOfx', () => {
     expect(() => parseOfx('data;valor\n2026-10-01;10')).toThrow();
   });
 });
+
+describe('parseOfx unsafe rows', () => {
+  const withRow = (amount: string, fitId = 'x-1') =>
+    `<OFX><BANKID>1<ACCTID>2<STMTTRN><DTPOSTED>20261005<TRNAMT>${amount}<FITID>${fitId}<MEMO>Loja
+<STMTTRN><DTPOSTED>20261006<TRNAMT>-5.00<FITID>ok<MEMO>Boa
+</BANKTRANLIST></OFX>`;
+
+  it.each(['1e30', '-0x1F', '99999999999', 'NaN', '--5', '1.2.3', '12abc'])(
+    'skips only the row with amount %s and counts it',
+    (amount) => {
+      const { transactions, discarded } = parseOfx(withRow(amount));
+
+      expect(transactions.map((row) => row.externalId)).toEqual(['1:2:ok']);
+      expect(discarded).toBe(1);
+    }
+  );
+
+  it.each([
+    ['+10.50', 1050],
+    ['-1.234,56', 123456],
+    ['1234.5', 123450],
+  ])('still reads amount %s', (amount, cents) => {
+    expect(parseOfx(withRow(amount)).transactions[0]!.amount).toBe(cents);
+  });
+
+  it('removes control characters from the title', () => {
+    const { transactions } = parseOfx(withRow('-1.00').replace('Loja', 'Lo\u0000ja\u0007'));
+
+    expect(transactions[0]!.title).toBe('Loja');
+  });
+
+  it('shortens an id above 200 characters', () => {
+    const { transactions } = parseOfx(withRow('-1.00', 'f'.repeat(300)));
+
+    expect(transactions[0]!.externalId).toHaveLength(200);
+  });
+});
