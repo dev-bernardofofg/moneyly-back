@@ -33,6 +33,9 @@ export const env = {
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || '',
 
+  // Criação de conta (e-mail ou Google). Fechada se a variável não for exatamente 'true'.
+  SIGN_UP_ENABLED: process.env.SIGN_UP_ENABLED === 'true',
+
   // Firebase Admin (push notifications) — opcional: sem isso o app roda
   // normalmente, só não envia push. A chave privada vem do JSON da service
   // account, com as quebras de linha escapadas como \n no .env.
