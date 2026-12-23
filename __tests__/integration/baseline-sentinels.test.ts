@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import postgres from 'postgres';
-import { MIGRATIONS_DIR, readMigrationJournal } from '../../src/infra/db/migration-journal.util';
+import { readMigrationJournal } from '../../src/infra/db/migration-journal.util';
+import { MIGRATIONS_DIR } from '../../src/infra/db/migration-journal.constant';
 import { findSentinelFailures } from '../../src/scripts/baseline-migrations';
 import { deriveSentinels } from '../../src/scripts/baseline-migrations.util';
 

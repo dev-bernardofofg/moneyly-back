@@ -1,24 +1,14 @@
-/**
- * Somente leitura: mostra o banco alvo, a última migration registrada e o que o `db:migrate`
- * aplicaria. Rode antes de publicar uma release com migration.
- * Uso: pnpm db:status [--check]   (--check sai com código 1 se houver migration pendente)
- */
+// Somente leitura: mostra o banco alvo, a última migration registrada e o que o `db:migrate`
+// aplicaria. Rode antes de publicar uma release com migration.
+// Uso: pnpm db:status [--check]   (--check sai com código 1 se houver migration pendente)
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import postgres from 'postgres';
 import 'dotenv/config';
-import {
-  MIGRATIONS_DIR,
-  describeMigrationStatus,
-  readMigrationJournal,
-} from '../infra/db/migration-journal.util';
-import type { IMigrationRecord } from '../infra/db/migration-journal.types';
-
-interface IRecordRow {
-  hash: string;
-  created_at: string | null;
-}
+import { describeMigrationStatus, readMigrationJournal } from '../infra/db/migration-journal.util';
+import { MIGRATIONS_DIR } from '../infra/db/migration-journal.constant';
+import type { IMigrationRecord, IMigrationRecordRow } from '../infra/db/migration-journal.types';
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -36,9 +26,11 @@ async function main() {
   const sql = postgres(url, { max: 1 });
   try {
     const [control] = await sql`SELECT to_regclass('drizzle.__drizzle_migrations') AS name`;
-    let rows: IRecordRow[] = [];
+    let rows: IMigrationRecordRow[] = [];
     if (control!.name !== null) {
-      rows = await sql<IRecordRow[]>`SELECT hash, created_at FROM drizzle.__drizzle_migrations`;
+      rows = await sql<
+        IMigrationRecordRow[]
+      >`SELECT hash, created_at FROM drizzle.__drizzle_migrations`;
     }
     const records: IMigrationRecord[] = rows.map((row) => ({
       hash: row.hash,

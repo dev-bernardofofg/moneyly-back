@@ -18,3 +18,8 @@ export interface IMigrationStatus {
   unrecorded: IMigrationJournalEntry[];
   skipped: IMigrationJournalEntry[];
 }
+
+export interface IMigrationRecordRow {
+  hash: string;
+  created_at: string | null;
+}

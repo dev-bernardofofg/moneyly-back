@@ -1,30 +1,20 @@
+import {
+  ALTER_TABLE,
+  BASELINE_FLAGS,
+  BASELINE_USAGE,
+  CLAUSE_PATTERNS,
+  CREATE_INDEX,
+  CREATE_TABLE,
+  DROP_INDEX,
+  DROP_TABLE,
+} from './baseline-migrations.constant';
 import type {
   IBaselineArgs,
   IMigrationSentinels,
   IMigrationSource,
+  IPositionedEffect,
   ISchemaEffect,
 } from './baseline-migrations.types';
-
-export const BASELINE_USAGE =
-  'Uso: pnpm db:baseline [--confirm] [--allow-unverified]\n  Sem --confirm só mostra o que seria registrado.';
-
-const ALTER_TABLE = /ALTER TABLE\s+(?:ONLY\s+)?(?:"public"\.)?"(\w+)"\s+([^;]*);/gi;
-const CLAUSE_PATTERNS: { pattern: RegExp; kind: ISchemaEffect['kind']; exists: boolean }[] = [
-  { pattern: /ADD COLUMN\s+(?:IF NOT EXISTS\s+)?"(\w+)"/gi, kind: 'column', exists: true },
-  { pattern: /DROP COLUMN\s+(?:IF EXISTS\s+)?"(\w+)"/gi, kind: 'column', exists: false },
-  { pattern: /ADD CONSTRAINT\s+"(\w+)"/gi, kind: 'constraint', exists: true },
-  { pattern: /DROP CONSTRAINT\s+(?:IF EXISTS\s+)?"(\w+)"/gi, kind: 'constraint', exists: false },
-];
-const CREATE_TABLE = /CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(?:"public"\.)?"(\w+)"/gi;
-const DROP_TABLE = /DROP TABLE\s+(?:IF EXISTS\s+)?(?:"public"\.)?"(\w+)"/gi;
-const CREATE_INDEX =
-  /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF NOT EXISTS\s+)?"(\w+)"\s+ON\s+(?:"public"\.)?"(\w+)"/gi;
-const DROP_INDEX = /DROP INDEX\s+(?:IF EXISTS\s+)?(?:"public"\.)?"(\w+)"/gi;
-
-interface IPositionedEffect {
-  position: number;
-  effect: ISchemaEffect;
-}
 
 // Só lê o que o SQL declara literalmente (drizzle-kit e migrations escritas à mão); DO com EXECUTE dinâmico fica de fora.
 export function parseSchemaEffects(sql: string): ISchemaEffect[] {
@@ -71,7 +61,9 @@ export function parseSchemaEffects(sql: string): ISchemaEffect[] {
   return found.sort((a, b) => a.position - b.position).map((item) => item.effect);
 }
 
-const keyOf = (effect: ISchemaEffect) => `${effect.kind}:${effect.name}`;
+function keyOf(effect: ISchemaEffect) {
+  return `${effect.kind}:${effect.name}`;
+}
 
 // Um objeto que uma migration posterior removeu (ou recriou) não pode ser sentinela da anterior.
 export function deriveSentinels(sources: IMigrationSource[]): IMigrationSentinels[] {
@@ -99,8 +91,7 @@ export function deriveSentinels(sources: IMigrationSource[]): IMigrationSentinel
 }
 
 export function parseBaselineArgs(args: string[]): IBaselineArgs {
-  const known = ['--confirm', '--allow-unverified'];
-  if (args.some((arg) => !known.includes(arg))) throw new Error(BASELINE_USAGE);
+  if (args.some((arg) => !BASELINE_FLAGS.includes(arg))) throw new Error(BASELINE_USAGE);
   return {
     confirm: args.includes('--confirm'),
     allowUnverified: args.includes('--allow-unverified'),

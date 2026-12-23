@@ -1,13 +1,4 @@
-export interface JournalEntry {
-  tag: string;
-  when: number;
-}
-
-export interface MigrationJournal {
-  entries: JournalEntry[];
-}
-
-export interface MigrationHashRow {
+export interface IMigrationHashRow {
   hash: string;
 }
 
@@ -45,4 +36,15 @@ export interface IBaselinePlanItem {
   hash: string;
   when: number;
   registered: boolean;
+}
+
+export interface IClausePattern {
+  pattern: RegExp;
+  kind: SchemaObjectKind;
+  exists: boolean;
+}
+
+export interface IPositionedEffect {
+  position: number;
+  effect: ISchemaEffect;
 }

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { MIGRATIONS_DIR } from '@infra/db/migration-journal.constant';
 import {
-  MIGRATIONS_DIR,
   describeMigrationStatus,
   findOutOfOrderEntries,
   findPendingMigrations,

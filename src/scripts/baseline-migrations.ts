@@ -1,26 +1,25 @@
-/**
- * Registra em drizzle.__drizzle_migrations migrations que o banco JÁ tem, sem rodar o SQL.
- * Só serve para banco cujo schema foi criado fora do migrator (drizzle-kit push, SQL à mão).
- *
- * Ensaio por padrão: mostra o banco, o que seria registrado e se o schema de cada migration
- * existe de fato. Só grava com --confirm, numa transação, e só se toda checagem passar:
- * registrar uma migration que o banco não tem faz o próximo db:migrate dizer "nada a fazer"
- * com o schema incompleto.
- *
- * Uso: pnpm db:baseline [--confirm] [--allow-unverified]
- */
+// Registra em drizzle.__drizzle_migrations migrations que o banco JÁ tem, sem rodar o SQL.
+// Só serve para banco cujo schema foi criado fora do migrator (drizzle-kit push, SQL à mão).
+//
+// Ensaio por padrão: mostra o banco, o que seria registrado e se o schema de cada migration
+// existe de fato. Só grava com --confirm, numa transação, e só se toda checagem passar:
+// registrar uma migration que o banco não tem faz o próximo db:migrate dizer "nada a fazer"
+// com o schema incompleto.
+//
+// Uso: pnpm db:baseline [--confirm] [--allow-unverified]
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import postgres from 'postgres';
 import 'dotenv/config';
-import { MIGRATIONS_DIR, readMigrationJournal } from '../infra/db/migration-journal.util';
+import { readMigrationJournal } from '../infra/db/migration-journal.util';
+import { MIGRATIONS_DIR } from '../infra/db/migration-journal.constant';
 import type {
   IBaselinePlanItem,
   IMigrationSentinels,
   ISchemaEffect,
   ISentinelFailure,
-  MigrationHashRow,
+  IMigrationHashRow,
 } from './baseline-migrations.types';
 import { deriveSentinels, parseBaselineArgs } from './baseline-migrations.util';
 
@@ -89,9 +88,9 @@ async function main() {
   try {
     // Ensaio não cria nada: sem a tabela de controle, nenhuma migration está registrada.
     const [control] = await sql`SELECT to_regclass('drizzle.__drizzle_migrations') AS name`;
-    let existing: MigrationHashRow[] = [];
+    let existing: IMigrationHashRow[] = [];
     if (control!.name !== null) {
-      existing = await sql<MigrationHashRow[]>`SELECT hash FROM drizzle.__drizzle_migrations`;
+      existing = await sql<IMigrationHashRow[]>`SELECT hash FROM drizzle.__drizzle_migrations`;
     }
     const known = new Set(existing.map((row) => row.hash));
 

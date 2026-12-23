@@ -7,7 +7,7 @@ import { DEVICE_STALE_DAYS, NOTIFICATION_RETENTION_DAYS } from './cleanup-stale-
 import type { ICleanupResult } from './cleanup-stale-data.types';
 
 export const cleanupStaleData = async (): Promise<ICleanupResult> => {
-  const now = new Date();
+  const now = Date.now();
   const refreshTokens = await refreshTokenRepository.deleteExpired();
   const notifications = await notificationRepository.deleteCreatedBefore(
     subDays(now, NOTIFICATION_RETENTION_DAYS)

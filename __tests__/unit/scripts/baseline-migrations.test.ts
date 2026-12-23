@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MIGRATIONS_DIR, readMigrationJournal } from '../../../src/infra/db/migration-journal.util';
+import { readMigrationJournal } from '../../../src/infra/db/migration-journal.util';
+import { MIGRATIONS_DIR } from '../../../src/infra/db/migration-journal.constant';
 import {
   deriveSentinels,
   parseBaselineArgs,

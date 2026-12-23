@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { MIGRATIONS_DIR } from './migration-journal.constant';
 import type {
   IMigrationJournal,
   IMigrationJournalEntry,
   IMigrationRecord,
   IMigrationStatus,
 } from './migration-journal.types';
-
-export const MIGRATIONS_DIR = join(__dirname, 'migrations');
 
 export function readMigrationJournal(): IMigrationJournal {
   return JSON.parse(readFileSync(join(MIGRATIONS_DIR, 'meta/_journal.json'), 'utf-8'));
