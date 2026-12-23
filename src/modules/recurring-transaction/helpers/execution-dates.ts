@@ -72,7 +72,10 @@ export function calculateFirstExecution(
       return calculateNextExecution('monthly', null, null, now);
     }
 
-    case 'yearly':
-      return spMidnightOf(year + 1, month, day);
+    case 'yearly': {
+      let anchor = day;
+      if (dayOfMonth != null) anchor = dayOfMonth;
+      return spMidnightOf(year + 1, month, anchor);
+    }
   }
 }
