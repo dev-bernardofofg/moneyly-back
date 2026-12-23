@@ -23,6 +23,12 @@ describe('routes reachable without an Origin header in production', () => {
     expect(res.body.status).toBe('OK');
   });
 
+  it('does not report the environment on the health check', async () => {
+    const res = await request(app).get('/health').expect(200);
+
+    expect(res.body).not.toHaveProperty('environment');
+  });
+
   it('keeps the security headers and the rate limit on the health check', async () => {
     const res = await request(app).get('/health').expect(200);
 
