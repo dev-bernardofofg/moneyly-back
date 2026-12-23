@@ -23,6 +23,13 @@ export interface OvertimeSummary {
 export interface IOvertimeRepository {
   create(data: Omit<NewOvertimeRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<OvertimeRecord>;
   findByIdAndUserId(id: string, userId: string): Promise<OvertimeWithCompany | null>;
+  findOverlapping(
+    userId: string,
+    companyId: string,
+    startTime: Date,
+    endTime: Date,
+    ignoreId?: string
+  ): Promise<OvertimeRecord | null>;
   findByUserId(
     userId: string,
     filters?: { month?: number; year?: number; companyId?: string }
