@@ -11,8 +11,11 @@ import { processRecurringTransactions } from '@modules/recurring-transaction/use
 import { updateRecurringTransactionUseCase } from '@modules/recurring-transaction/use-cases/update-recurring-transaction.use-case';
 import { createTransactionUseCase } from '@modules/transaction';
 import { financialPeriodService } from '@modules/financial-period';
+import { validateCategoryExistsForUser } from '@modules/transaction/validations/transaction.validation';
+import { HttpError } from '@core/errors/http-error';
 
 jest.mock('@modules/recurring-transaction/repositories/recurring-transaction.repository');
+jest.mock('@modules/transaction/validations/transaction.validation');
 jest.mock('@modules/transaction', () => ({
   createTransactionUseCase: jest.fn(),
 }));
@@ -93,6 +96,27 @@ afterEach(() => {
 
 describe('recurring transaction use-cases', () => {
   describe('createRecurringTransactionUseCase', () => {
+    it('checks that the category belongs to the user', async () => {
+      mockedRepo.create.mockResolvedValue(baseRecurring as never);
+
+      await createRecurringTransactionUseCase('user-1', input);
+
+      expect(validateCategoryExistsForUser).toHaveBeenCalledWith(input.categoryId, 'user-1');
+    });
+
+    it('does not create a recurrence for a category the user cannot use', async () => {
+      jest
+        .mocked(validateCategoryExistsForUser)
+        .mockRejectedValueOnce(new HttpError(404, 'Categoria não encontrada'));
+
+      await expect(createRecurringTransactionUseCase('user-1', input)).rejects.toMatchObject({
+        status: 404,
+      });
+
+      expect(mockedRepo.create).not.toHaveBeenCalled();
+      expect(mockedPeriodService.createNextPeriods).not.toHaveBeenCalled();
+    });
+
     it('never creates transactions for an installment recurrence and keeps it active', async () => {
       freezeAt('2026-11-05T15:00:00Z');
 
@@ -197,6 +221,37 @@ describe('recurring transaction use-cases', () => {
   });
 
   describe('updateRecurringTransactionUseCase', () => {
+    it('checks the new category when the update changes it', async () => {
+      mockedRepo.findById.mockResolvedValue({ ...baseRecurring } as never);
+      mockedRepo.update.mockResolvedValue(baseRecurring as never);
+
+      await updateRecurringTransactionUseCase('rec-1', 'user-1', { categoryId: 'cat-2' });
+
+      expect(validateCategoryExistsForUser).toHaveBeenCalledWith('cat-2', 'user-1');
+    });
+
+    it('does not update a recurrence to a category the user cannot use', async () => {
+      mockedRepo.findById.mockResolvedValue({ ...baseRecurring } as never);
+      jest
+        .mocked(validateCategoryExistsForUser)
+        .mockRejectedValueOnce(new HttpError(404, 'Categoria não encontrada'));
+
+      await expect(
+        updateRecurringTransactionUseCase('rec-1', 'user-1', { categoryId: 'foreign-cat' })
+      ).rejects.toMatchObject({ status: 404 });
+
+      expect(mockedRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('skips the category check when the update does not touch it', async () => {
+      mockedRepo.findById.mockResolvedValue({ ...baseRecurring } as never);
+      mockedRepo.update.mockResolvedValue(baseRecurring as never);
+
+      await updateRecurringTransactionUseCase('rec-1', 'user-1', { title: 'Novo título' });
+
+      expect(validateCategoryExistsForUser).not.toHaveBeenCalled();
+    });
+
     it('returns null when the recurring transaction is not found', async () => {
       mockedRepo.findById.mockResolvedValue(null);
 
