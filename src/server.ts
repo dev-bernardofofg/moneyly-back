@@ -4,6 +4,7 @@ import { connectDB } from '@infra/db';
 import { env } from '@core/config/env';
 import { logger } from '@core/lib/logger';
 import { errorHandler } from '@core/middlewares/error-handler';
+import { noStore } from '@core/middlewares/no-store';
 import { sanitizeData } from '@core/middlewares/sanitize';
 import { securityMiddleware } from '@core/middlewares/security';
 import router from './routes';
@@ -17,6 +18,8 @@ export const app: Application = express();
 app.use('/internal/cron', CronRouter);
 
 securityMiddleware(app);
+
+app.use(noStore);
 
 app.use(express.json({ limit: '10mb' })); // Limitar tamanho do payload
 
