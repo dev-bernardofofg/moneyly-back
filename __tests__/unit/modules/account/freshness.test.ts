@@ -27,15 +27,15 @@ describe('accountFreshness', () => {
     expect(accountFreshness(spMidnight('2026-10-29'), lateEvening)).toBe('fresh');
   });
   describe('credit card with closing day', () => {
-    const through = spMidnight('2026-10-20');
+    const eve = spMidnight('2026-10-24');
 
-    it('is fresh until 7 days after the closing of the next month', () => {
-      expect(accountFreshness(through, spMidnight('2026-11-05'), 25)).toBe('fresh');
-      expect(accountFreshness(through, spMidnight('2026-12-02'), 25)).toBe('fresh');
+    it('is fresh until 7 days after the closing of the next bill', () => {
+      expect(accountFreshness(eve, spMidnight('2026-11-05'), 25)).toBe('fresh');
+      expect(accountFreshness(eve, spMidnight('2026-12-02'), 25)).toBe('fresh');
     });
 
     it('turns stale the day after that', () => {
-      expect(accountFreshness(through, spMidnight('2026-12-03'), 25)).toBe('stale');
+      expect(accountFreshness(eve, spMidnight('2026-12-03'), 25)).toBe('stale');
     });
 
     it('counts a dataThrough on the closing day as already closed', () => {
@@ -47,8 +47,20 @@ describe('accountFreshness', () => {
       );
     });
 
+    it('does not cover the bill closing after a mid-cycle dataThrough', () => {
+      const through = spMidnight('2026-10-20');
+      expect(accountFreshness(through, spMidnight('2026-11-01'), 25)).toBe('fresh');
+      expect(accountFreshness(through, spMidnight('2026-11-02'), 25)).toBe('stale');
+    });
+
+    it('does not cover the bill closing after a dataThrough past the closing day', () => {
+      const through = spMidnight('2027-01-02');
+      expect(accountFreshness(through, spMidnight('2027-02-06'), 30)).toBe('fresh');
+      expect(accountFreshness(through, spMidnight('2027-02-07'), 30)).toBe('stale');
+    });
+
     it('clamps closing day 31 to the last day of February', () => {
-      const jan = spMidnight('2027-01-10');
+      const jan = spMidnight('2027-01-30');
       expect(accountFreshness(jan, spMidnight('2027-03-07'), 31)).toBe('fresh');
       expect(accountFreshness(jan, spMidnight('2027-03-08'), 31)).toBe('stale');
     });
