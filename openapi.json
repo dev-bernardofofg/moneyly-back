@@ -1228,6 +1228,9 @@
               "total"
             ]
           },
+          "discardedRows": {
+            "type": "integer"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -1363,6 +1366,7 @@
           "from",
           "through",
           "bill",
+          "discardedRows",
           "items"
         ]
       },
@@ -10214,7 +10218,7 @@
                         "date"
                       ]
                     },
-                    "maxItems": 500
+                    "maxItems": 2000
                   },
                   "accountKey": {
                     "type": "string",
@@ -10269,7 +10273,7 @@
                         "date"
                       ]
                     },
-                    "maxItems": 500,
+                    "maxItems": 2000,
                     "default": []
                   }
                 },

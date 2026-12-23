@@ -11,6 +11,7 @@ import {
   NUBANK_COMPANY_BILL_KEY,
   NUBANK_PDF_PREFIX,
 } from '../transaction.constants';
+import { isCarriedBalance } from './import-category-suggester';
 import { nextOccurrenceOrder } from './occurrence-order';
 
 const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
@@ -99,12 +100,16 @@ export function parseNubankBill(text: string): BillStatement | null {
   if (COMPANY_GREETING.test(text)) accountKey = NUBANK_COMPANY_BILL_KEY;
   const transactions: OfxTransaction[] = [];
   let purchases = 0;
+  let carried = 0;
   for (const entry of entries) {
     if (entry.amount === 0 || !entry.title) continue;
     const isRefund = entry.negative && REFUND.test(entry.title);
     const isPurchase = entry.card || INSTALLMENT_MARK.test(entry.title) || isRefund;
     const isPayment = !isPurchase && entry.negative && PAYMENT.test(entry.title);
-    if (!isPurchase && !isPayment) continue;
+    const isCarried = !entry.negative && isCarriedBalance(entry.title, 'expense', 'credit_card');
+    if (!isPurchase && !isPayment && !isCarried) continue;
+    // Vai como linha, que a prévia trata como movimento da fatura e não importa (igual ao Inter).
+    if (isCarried) carried += entry.amount;
     if (isPurchase) purchases += entry.negative ? -entry.amount : entry.amount;
 
     // Sem id no PDF: dia + valor + título + ordem, estável ao reimportar a mesma fatura.
@@ -124,8 +129,9 @@ export function parseNubankBill(text: string): BillStatement | null {
   const totalMatch = lines.map((line) => line.match(TOTAL)).find(Boolean);
   const total = totalMatch ? toCents(totalMatch[1]!) : null;
 
-  // O total já desconta o pagamento, por isso ele fica fora desta soma.
-  const adjustment = total === null ? 0 : total - purchases;
+  // O total já desconta o pagamento, por isso ele fica fora desta soma. O saldo rolado da fatura
+  // anterior também: as compras dele já foram gasto lá, e como despesa contariam duas vezes.
+  const adjustment = total === null ? 0 : total - purchases - carried;
   if (adjustment !== 0) {
     transactions.push({
       externalId: `${accountKey}:${spDayString(dueDate)}:ajuste`,

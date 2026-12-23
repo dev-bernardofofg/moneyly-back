@@ -125,11 +125,56 @@ describe('parseNubankBill', () => {
       ].join('\n')
     )!;
 
-    it('reads the refund as a credit and leaves only bank rows in the adjustment', () => {
+    it('reads the refund as a credit and keeps the carried balance as its own row', () => {
       expect(refunded.transactions.map((t) => [t.title, t.type, t.amount])).toEqual([
         ['Loja Exemplo', 'expense', 50000],
         ['Estorno de "Loja Exemplo"', 'income', 50000],
-        [ADJUSTMENT_TITLE, 'expense', 1234],
+        ['Saldo restante da fatura anterior', 'expense', 1234],
+      ]);
+    });
+  });
+
+  describe('carried balance', () => {
+    // Fatura anterior de 1.000,00 paga em parte: 400,00 rolam, e o saldo não é gasto novo.
+    const rolled = parseNubankBill(
+      [
+        'Nubank',
+        'Data de vencimento: 7 FEV 2027',
+        'Total a pagar R$ 950,00',
+        'TRANSAÇÕES DE 8 JAN A 7 FEV',
+        '10 JAN •••• 1234 Loja Exemplo R$ 500,00',
+        '03 FEV Saldo restante da fatura anterior R$ 400,00',
+        '03 FEV Juros de rotativo R$ 40,00',
+        '03 FEV IOF R$ 10,00',
+      ].join('\n')
+    )!;
+
+    it('keeps only interest and fees in the adjustment', () => {
+      const adjustment = rolled.transactions.at(-1)!;
+
+      expect(adjustment).toMatchObject({ title: ADJUSTMENT_TITLE, type: 'expense', amount: 5000 });
+    });
+
+    it('keeps the adjustment id so an imported bill is still recognized', () => {
+      expect(rolled.transactions.at(-1)!.externalId).toBe('nubank:fatura:2027-02-07:ajuste');
+    });
+
+    it('adds no adjustment when the carried balance is the only difference', () => {
+      const onlyCarried = parseNubankBill(
+        [
+          'Nubank',
+          'Data de vencimento: 7 FEV 2027',
+          'Total a pagar R$ 900,00',
+          'TRANSAÇÕES DE 8 JAN A 7 FEV',
+          '10 JAN •••• 1234 Loja Exemplo R$ 500,00',
+          '03 FEV Saldo restante da fatura anterior R$ 400,00',
+        ].join('\n')
+      )!;
+
+      // A linha segue na prévia, como movimento da fatura, para a soma bater com o total.
+      expect(onlyCarried.transactions.map((t) => [t.title, t.type, t.amount])).toEqual([
+        ['Loja Exemplo', 'expense', 50000],
+        ['Saldo restante da fatura anterior', 'expense', 40000],
       ]);
     });
   });

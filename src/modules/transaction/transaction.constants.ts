@@ -7,6 +7,13 @@ export const RECONCILE_MARGIN_MS = 3 * DAY_MS;
 export const TRANSFER_MATCH_WINDOW_MS = DAY_MS;
 export const BILL_PAYMENT_MAX_GAP_DAYS = 20;
 
+// Limites da confirmação: a prévia aplica os mesmos, senão mostra linha que o confirm recusa.
+export const IMPORT_MAX_ITEMS = 2000;
+export const IMPORT_MAX_AMOUNT = 999999999;
+export const IMPORT_MAX_TITLE = 100;
+export const IMPORT_MAX_EXTERNAL_ID = 200;
+export const IMPORT_HASH_LENGTH = 32;
+
 // Começo do externalId das linhas lidas de PDF. Extrato usa o mesmo: filtrar também pela conta.
 export const NUBANK_PDF_PREFIX = 'nubank-pdf:';
 export const INTER_PDF_PREFIX = 'inter-pdf:';

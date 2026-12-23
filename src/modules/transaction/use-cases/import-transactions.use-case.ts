@@ -1,10 +1,16 @@
-import { spDayString, spEndOfDay, spMidnight } from '@core/helpers/dates';
+import { isWithinYearsOfToday, spDayString, spEndOfDay, spMidnight } from '@core/helpers/dates';
+import {
+  BUSINESS_DATE_MAX_FUTURE_YEARS,
+  BUSINESS_DATE_MAX_PAST_YEARS,
+  BUSINESS_DATE_WINDOW_MESSAGE,
+} from '@core/helpers/dates.constants';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { isBill, isWeakStatementKey, requiredAccountType } from '../helpers/statement-key';
 import { assertAccountType, findStatementAccount } from '../helpers/statement-account';
 import { BadRequestError } from '@core/errors';
+import type { NewTransaction } from '@infra/db/schema.types';
 import { logger } from '@core/lib/logger';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
 import {
@@ -18,25 +24,35 @@ import { financialPeriodService } from '@modules/financial-period';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
 import { salaryOfPendingRows } from './salary-of-rows.use-case';
-import { convertToTransfer, findTransferMatches, moveToSavings } from './import-transfers.use-case';
+import {
+  assertSavingsMove,
+  assertTransferTarget,
+  convertToTransfer,
+  findTransferMatches,
+  moveToSavings,
+} from './import-transfers.use-case';
 import {
   buildImportCategorySuggester,
   isBillPayment,
   isCarriedBalance,
 } from '../helpers/import-category-suggester';
+import { limitImportRows } from '../helpers/import-row-limits';
 import { parseInterBill } from '../helpers/inter-bill-parser';
 import { parseInterStatement } from '../helpers/inter-statement-parser';
 import { parseNubankBill } from '../helpers/nubank-bill-parser';
 import { parseNubankStatement } from '../helpers/nubank-statement-parser';
-import { decodeOfxFile, parseOfx } from '../helpers/ofx-parser';
+import { decodeOfxFile, OfxParseError, parseOfx } from '../helpers/ofx-parser';
 import { periodDateFor } from '../helpers/period-date';
 import { reconcile } from '../helpers/reconcile';
+import { qualifiedExternalId, scopeExternalIds } from '../helpers/statement-external-id';
+import { remainingYield } from '../helpers/yield-overlap';
 import { savingsDirectionOf } from '../helpers/savings-move';
 import { isPdfExternalId, isYieldExternalId } from '../helpers/statement-source';
 import { extractPdfText, isPdf } from '../helpers/pdf-text';
 import type { ReconcileScope } from '../repositories/ITransactionRepository';
 import { transactionRepository } from '../repositories/transaction.repository';
 import {
+  IMPORT_MAX_ITEMS,
   RECONCILE_MARGIN_MS,
   SALARY_CHECKING_ONLY_MESSAGE,
   TITLE_HISTORY_LIMIT,
@@ -55,6 +71,9 @@ import {
   validateCategoryExistsForUser,
   validateIncomeRecurrence,
 } from '../validations/transaction.validation';
+
+const isInBusinessWindow = (date: Date) =>
+  isWithinYearsOfToday(date, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS);
 
 export const previewTransactionImportUseCase = async (
   userId: string,
@@ -84,14 +103,29 @@ export const previewTransactionImportUseCase = async (
   } else {
     try {
       statement = parseOfx(decodeOfxFile(bytes));
-    } catch {
+    } catch (error) {
+      if (error instanceof OfxParseError) throw new BadRequestError(error.message);
       throw new BadRequestError('Arquivo não é um extrato OFX válido');
     }
   }
+  // Mesmos limites da confirmação: linha fora deles sai da prévia em vez de derrubar o lote.
+  const limited = limitImportRows(statement.transactions);
+  let discardedRows = limited.discarded;
+  if (statement.discarded) discardedRows += statement.discarded;
+  if (limited.rows.length > IMPORT_MAX_ITEMS) {
+    throw new BadRequestError(
+      `O arquivo tem ${limited.rows.length} lançamentos e o limite é ${IMPORT_MAX_ITEMS} por importação. Exporte um período menor.`
+    );
+  }
+  statement = { ...statement, transactions: limited.rows };
+
   // Semana sem movimento gera OFX válido sem lançamentos: o DTEND ainda atualiza a cobertura.
   const { through } = statement;
   let from: Date | null = null;
-  if (statement.from != null) from = statement.from;
+  if (statement.from != null && isInBusinessWindow(statement.from)) from = statement.from;
+  if (through && !isInBusinessWindow(through)) {
+    throw new BadRequestError(BUSINESS_DATE_WINDOW_MESSAGE);
+  }
   if (statement.transactions.length === 0 && !through) {
     throw new BadRequestError('Nenhuma transação encontrada no extrato');
   }
@@ -110,6 +144,7 @@ export const previewTransactionImportUseCase = async (
       from,
       through,
       bill,
+      discardedRows,
       items: [],
     };
   }
@@ -124,12 +159,43 @@ export const previewTransactionImportUseCase = async (
       from,
       through,
       bill,
+      discardedRows,
       items: [],
     };
   }
 
+  // Extrato sobreposto: o rendimento cobre o período todo, então só entra o que o anterior não somou.
+  const countedYields = new Set<string>();
+  if (statement.from && statement.transactions.some((row) => isYieldExternalId(row.externalId))) {
+    const previousYields = await transactionRepository.findImportedYields(
+      userId,
+      account.id,
+      statement.accountKey
+    );
+    const { from: periodStart } = statement;
+    statement = {
+      ...statement,
+      transactions: statement.transactions.map((row) => {
+        if (!isYieldExternalId(row.externalId)) return row;
+        const remaining = remainingYield(row, periodStart, previousYields);
+        if (remaining <= 0) countedYields.add(row.externalId);
+        else if (remaining < row.amount) return { ...row, amount: remaining };
+        return row;
+      }),
+    };
+  }
+
   const times = statement.transactions.map((transaction) => transaction.date.getTime());
-  const externalIds = statement.transactions.map((transaction) => transaction.externalId);
+  // Id sem a conta (fatura, OFX sem ACCTID): consulta também o id com a conta, que a linha de um
+  // segundo cartão passa a usar quando o de sempre já é de outro.
+  const idsLackAccount = isBill(statement) || isWeakStatementKey(statement.accountKey);
+  let externalIds = statement.transactions.map((transaction) => transaction.externalId);
+  if (idsLackAccount) {
+    externalIds = [
+      ...externalIds,
+      ...externalIds.map((externalId) => qualifiedExternalId(externalId, account.id)),
+    ];
+  }
   let statementDue: Date | null = null;
   if (isBill(statement)) statementDue = statementDueOf(account, statement.dueDate);
   // Fatura no cartão: o que já está nela é candidato, venha de onde vier a data.
@@ -142,9 +208,9 @@ export const previewTransactionImportUseCase = async (
       end: spEndOfDay(new Date(Math.max(...times) + RECONCILE_MARGIN_MS)),
     };
   }
-  const [imported, importedAsTransfer, importedAsOutflow, candidates, history, categories] =
+  const [owners, importedAsTransfer, importedAsOutflow, candidates, history, categories] =
     await Promise.all([
-      transactionRepository.findImportedExternalIds(userId, externalIds),
+      transactionRepository.findImportedOwners(userId, externalIds),
       transferRepository.findExternalIds(userId, externalIds),
       billPaymentOutflowRepository.findExternalIds(userId, externalIds),
       transactionRepository.findReconcileCandidates(userId, account.id, scope),
@@ -167,18 +233,32 @@ export const previewTransactionImportUseCase = async (
   const isBillMovement = ({ title, type }: Pick<OfxTransaction, 'title' | 'type'>) =>
     isBillPayment(title, type, account.type) || isCarriedBalance(title, type, account.type);
 
-  const importedIds = new Set([...imported, ...importedAsTransfer, ...importedAsOutflow]);
+  if (idsLackAccount) {
+    statement = {
+      ...statement,
+      transactions: scopeExternalIds(
+        statement.transactions,
+        account.id,
+        new Map(owners.map((owner) => [owner.externalId, owner.accountId])),
+        new Set([...importedAsTransfer, ...importedAsOutflow])
+      ),
+    };
+  }
+
+  const importedIds = new Set([
+    ...owners.map((owner) => owner.externalId),
+    ...importedAsTransfer,
+    ...importedAsOutflow,
+    ...countedYields,
+  ]);
   const pendingRows = statement.transactions.filter(
     (transaction) => !importedIds.has(transaction.externalId) && !isBillMovement(transaction)
   );
   // No mesmo formato quem reconhece a linha é o externalId: valor e data iguais são outra linha.
-  // Exceção: o id do rendimento leva o fim do período, então extratos sobrepostos só casam por valor.
   const matches = reconcile(pendingRows, candidates, {
     samePeriod: 'billDueDate' in scope,
-    canMatch: (row, { externalId }) =>
-      externalId === null ||
-      isPdfExternalId(externalId) !== fromPdf ||
-      (isYieldExternalId(row.externalId) && isYieldExternalId(externalId)),
+    canMatch: (_row, { externalId }) =>
+      externalId === null || isPdfExternalId(externalId) !== fromPdf,
   });
   const transferMatches = await findTransferMatches(
     userId,
@@ -213,6 +293,7 @@ export const previewTransactionImportUseCase = async (
     from,
     through,
     bill,
+    discardedRows,
     items: statement.transactions.map((transaction) => {
       const match = matches.get(transaction.externalId);
       const duplicateOf = match?.kind === 'existing' ? match.transactionId : null;
@@ -291,7 +372,7 @@ export const confirmTransactionImportUseCase = async (
   // Um período por dia que o decide, não por linha: extratos têm dezenas de lançamentos no
   // mesmo dia (e numa fatura todas as compras fecham no mesmo dia).
   const periodByDay = new Map<string, string>();
-  const rows = [];
+  const rows: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>[] = [];
   for (const item of transactionItems) {
     let salary: SalaryRecurrenceDay | null = null;
     let recurringTransactionId: string | null = null;
@@ -328,60 +409,26 @@ export const confirmTransactionImportUseCase = async (
     });
   }
 
-  // Sem notificação por linha: importar 80 lançamentos não pode virar 80 pushes.
-  const created = await transactionRepository.createManyImported(rows);
-  await financialPeriodService.settleRows(
-    userId,
-    created.map(({ id }) => id)
-  );
-
-  // A fatura em PDF substitui o valor informado. O arquivo pode trazer o vencimento empurrado
-  // (fim de semana), e o informado está no dia do cadastro do cartão.
-  if (billDueDate && account.type === 'credit_card') {
-    await cardOpenBillRepository.remove({
-      userId,
-      accountId: account.id,
-      dueDate: nearestDueDate(account.dueDay!, billDueDate),
-    });
-  }
-
-  const billsPaid = await registerImportedBillPayments(userId, account, billPayments);
-
-  // Na fatura a linha é só o crédito do pagamento: o dinheiro sai quando vem o extrato da conta.
-  if (account.type === 'checking') {
-    await billPaymentOutflowRepository.createMany(
-      billPayments
-        .filter((payment) => payment.type === 'expense')
-        .map(({ externalId, amount, date }) => ({
-          userId,
-          accountId: account.id,
-          amount,
-          date,
-          externalId,
-        }))
-    );
-  }
-
+  // Tudo que depende de outra linha é conferido antes de abrir a transação: erro de validação
+  // não pode deixar metade do arquivo gravada.
+  const transferIds = new Set<string>();
   for (const item of transferItems) {
-    await convertToTransfer(userId, account, { ...item, transferOf: item.transferOf! });
+    if (transferIds.has(item.transferOf!)) {
+      throw new BadRequestError(
+        'Mais de uma linha aponta para a mesma outra ponta da transferência'
+      );
+    }
+    transferIds.add(item.transferOf!);
+    await assertTransferTarget(userId, account, { ...item, transferOf: item.transferOf! });
   }
-
   for (const item of savingsItems) {
-    await moveToSavings(userId, account, { ...item, savingsAccountId: item.savingsAccountId! });
+    await assertSavingsMove(userId, account, { ...item, savingsAccountId: item.savingsAccountId! });
   }
-
-  // Já lançada no app: a linha confirma o lançamento (id do arquivo + valor real), sem duplicar.
-  let linked = 0;
   for (const item of linkItems) {
     const existing = await transactionRepository.findByIdAndUserId(item.duplicateOf!, userId);
     if (!existing || existing.accountId !== account.id || existing.type !== item.type) {
       throw new BadRequestError('O lançamento indicado não pertence a esta conta');
     }
-    const wasLinked = await transactionRepository.linkImported(existing.id, userId, {
-      externalId: item.externalId,
-      amount: item.amount,
-    });
-    if (wasLinked) linked++;
   }
 
   // DTEND futuro não pode marcar a conta como em dia além de hoje (nem vazar a ocorrência de
@@ -390,12 +437,90 @@ export const confirmTransactionImportUseCase = async (
   const capped = (date: Date) => (date > today ? today : date);
   let dueDate: Date | null = null;
   if (billDueDate != null) dueDate = billDueDate;
-  await accountRepository.recordImport(account.id, userId, {
-    statementKey: isWeakStatementKey(accountKey) ? undefined : accountKey,
-    from: from ? capped(from) : null,
-    through: capped(through),
-    dueDate,
+
+  // Sem notificação por linha: importar 80 lançamentos não pode virar 80 pushes.
+  const { created, linked } = await transactionRepository.runInTransaction(async (tx) => {
+    const inserted = await transactionRepository.createManyImported(rows, tx);
+
+    // A fatura em PDF substitui o valor informado. O arquivo pode trazer o vencimento empurrado
+    // (fim de semana), e o informado está no dia do cadastro do cartão.
+    if (billDueDate && account.type === 'credit_card') {
+      await cardOpenBillRepository.remove(
+        {
+          userId,
+          accountId: account.id,
+          dueDate: nearestDueDate(account.dueDay!, billDueDate),
+        },
+        tx
+      );
+    }
+
+    // Na fatura a linha é só o crédito do pagamento: o dinheiro sai quando vem o extrato da conta.
+    if (account.type === 'checking') {
+      await billPaymentOutflowRepository.createMany(
+        billPayments
+          .filter((payment) => payment.type === 'expense')
+          .map(({ externalId, amount, date }) => ({
+            userId,
+            accountId: account.id,
+            amount,
+            date,
+            externalId,
+          })),
+        tx
+      );
+    }
+
+    for (const item of transferItems) {
+      await convertToTransfer(userId, account, { ...item, transferOf: item.transferOf! }, tx);
+    }
+
+    for (const item of savingsItems) {
+      await moveToSavings(
+        userId,
+        account,
+        { ...item, savingsAccountId: item.savingsAccountId! },
+        tx
+      );
+    }
+
+    // Já lançada no app: a linha confirma o lançamento (id do arquivo + valor real), sem duplicar.
+    let linkedCount = 0;
+    for (const item of linkItems) {
+      const wasLinked = await transactionRepository.linkImported(
+        item.duplicateOf!,
+        userId,
+        { externalId: item.externalId, amount: item.amount },
+        tx
+      );
+      if (wasLinked) linkedCount++;
+    }
+
+    await accountRepository.recordImport(
+      account.id,
+      userId,
+      {
+        statementKey: isWeakStatementKey(accountKey) ? undefined : accountKey,
+        from: from ? capped(from) : null,
+        through: capped(through),
+        dueDate,
+      },
+      tx
+    );
+    return { created: inserted, linked: linkedCount };
   });
+
+  // Depois do commit: leem as linhas recém-gravadas. Falha aqui não desfaz a importação.
+  await financialPeriodService.settleRows(
+    userId,
+    created.map(({ id }) => id)
+  );
+  let billsPaid = 0;
+  try {
+    billsPaid = await registerImportedBillPayments(userId, account, billPayments);
+  } catch (error) {
+    logger.error('[transactions] marking imported bill payments failed', error as Error);
+  }
 
   return {
     created: created.length,

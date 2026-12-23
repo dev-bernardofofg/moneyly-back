@@ -5,8 +5,12 @@ import {
   BUSINESS_DATE_WINDOW_MESSAGE,
 } from '@core/helpers/dates.constants';
 import { z } from 'zod';
-
-const MAX_IMPORT_ITEMS = 500;
+import {
+  IMPORT_MAX_AMOUNT,
+  IMPORT_MAX_EXTERNAL_ID,
+  IMPORT_MAX_ITEMS,
+  IMPORT_MAX_TITLE,
+} from '../transaction.constants';
 
 // base64url sem padding: o sanitizeData global remove "<", ">" e "on\w+=" de strings
 // do body, o que corromperia o OFX em texto puro ou um base64 com "=".
@@ -39,10 +43,10 @@ export const confirmImportSchema = z
       .array(
         z
           .object({
-            externalId: z.string().min(1).max(200),
+            externalId: z.string().min(1).max(IMPORT_MAX_EXTERNAL_ID),
             type: z.enum(['income', 'expense']),
-            title: z.string().min(1).max(100),
-            amount: z.number().int().positive().max(999999999),
+            title: z.string().min(1).max(IMPORT_MAX_TITLE),
+            amount: z.number().int().positive().max(IMPORT_MAX_AMOUNT),
             // Contrato: dia-semântica → meia-noite SP.
             date: isoDay,
             categoryId: z.string().uuid('O ID da categoria deve ser um UUID válido.').optional(),
@@ -70,9 +74,9 @@ export const confirmImportSchema = z
             }
           )
       )
-      .max(MAX_IMPORT_ITEMS, `Importe no máximo ${MAX_IMPORT_ITEMS} transações por vez.`),
+      .max(IMPORT_MAX_ITEMS, `Importe no máximo ${IMPORT_MAX_ITEMS} transações por vez.`),
     // Devolvidos pela prévia: a chave liga o arquivo à conta e through marca até onde ele cobre.
-    accountKey: z.string().min(1).max(200),
+    accountKey: z.string().min(1).max(IMPORT_MAX_EXTERNAL_ID),
     // Ausente em fatura e em cliente antigo em cache: o início do último arquivo fica desconhecido.
     from: isoDay.nullable().optional(),
     through: isoDay,
@@ -82,13 +86,13 @@ export const confirmImportSchema = z
     billPayments: z
       .array(
         z.object({
-          externalId: z.string().min(1).max(200),
+          externalId: z.string().min(1).max(IMPORT_MAX_EXTERNAL_ID),
           type: z.enum(['income', 'expense']),
-          amount: z.number().int().positive().max(999999999),
+          amount: z.number().int().positive().max(IMPORT_MAX_AMOUNT),
           date: isoDay,
         })
       )
-      .max(MAX_IMPORT_ITEMS)
+      .max(IMPORT_MAX_ITEMS)
       .default([]),
   })
   .refine(({ from, through }) => !from || from.getTime() <= through.getTime(), {

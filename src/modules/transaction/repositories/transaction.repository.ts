@@ -19,7 +19,7 @@ import {
 import { db } from '@infra/db';
 import { accounts, categories, transactions } from '@infra/db/schema';
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
-import type { DbExecutor } from '@modules/financial-period/financial-period.types';
+import type { DbExecutor, DbTransaction } from '@modules/financial-period/financial-period.types';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import {
@@ -27,7 +27,13 @@ import {
   INSTALLMENT_TITLE_LIKE,
   TRANSACTION_BASE_SELECT,
 } from '../transaction.constants';
-import type { BillingData, LinkImportedData, TransactionWithCategory } from '../transaction.types';
+import type {
+  BillingData,
+  LinkImportedData,
+  ImportedOwner,
+  PreviousYield,
+  TransactionWithCategory,
+} from '../transaction.types';
 import { buildTransactionConditions } from '../helpers/transaction-conditions';
 import type {
   AccountCategoryTotal,
@@ -116,8 +122,8 @@ export const transactionRepository = {
     return transaction;
   },
 
-  async delete(id: string, userId: string): Promise<Transaction | null> {
-    const [transaction] = await db
+  async delete(id: string, userId: string, executor: DbExecutor = db): Promise<Transaction | null> {
+    const [transaction] = await executor
       .delete(transactions)
       .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
       .returning();
@@ -170,13 +176,31 @@ export const transactionRepository = {
     return transactionRepository.findAllByUserId(userId);
   },
 
-  async findImportedExternalIds(userId: string, externalIds: string[]): Promise<string[]> {
+  async findImportedOwners(userId: string, externalIds: string[]): Promise<ImportedOwner[]> {
     if (externalIds.length === 0) return [];
     const rows = await db
-      .select({ externalId: transactions.externalId })
+      .select({ externalId: transactions.externalId, accountId: transactions.accountId })
       .from(transactions)
       .where(and(eq(transactions.userId, userId), inArray(transactions.externalId, externalIds)));
-    return rows.map((row) => row.externalId!);
+    return rows.map((row) => ({ externalId: row.externalId!, accountId: row.accountId }));
+  },
+
+  async findImportedYields(
+    userId: string,
+    accountId: string,
+    accountKey: string
+  ): Promise<PreviousYield[]> {
+    const rows = await db
+      .select({ externalId: transactions.externalId, amount: transactions.amount })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.accountId, accountId),
+          like(transactions.externalId, `${accountKey}:rendimento:%`)
+        )
+      );
+    return rows.map((row) => ({ externalId: row.externalId!, amount: row.amount }));
   },
 
   async findReconcileCandidates(
@@ -204,8 +228,13 @@ export const transactionRepository = {
       .where(and(...conditions));
   },
 
-  async linkImported(id: string, userId: string, data: LinkImportedData): Promise<boolean> {
-    const rows = await db
+  async linkImported(
+    id: string,
+    userId: string,
+    data: LinkImportedData,
+    executor: DbExecutor = db
+  ): Promise<boolean> {
+    const rows = await executor
       .update(transactions)
       .set({ ...data, updatedAt: new Date() })
       .where(
@@ -301,9 +330,10 @@ export const transactionRepository = {
 
   async findTransferCandidateById(
     id: string,
-    userId: string
+    userId: string,
+    executor: DbExecutor = db
   ): Promise<TransferCandidateWithAccountType | null> {
-    const [row] = await db
+    const [row] = await executor
       .select({
         id: transactions.id,
         accountId: transactions.accountId,
@@ -447,11 +477,16 @@ export const transactionRepository = {
       .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids)));
   },
 
+  async runInTransaction<T>(work: (tx: DbTransaction) => Promise<T>): Promise<T> {
+    return db.transaction(work);
+  },
+
   async createManyImported(
-    rows: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>[]
+    rows: Omit<NewTransaction, 'id' | 'createdAt' | 'updatedAt'>[],
+    executor: DbExecutor = db
   ): Promise<Transaction[]> {
     if (rows.length === 0) return [];
-    return db
+    return executor
       .insert(transactions)
       .values(rows)
       .onConflictDoNothing({ target: [transactions.userId, transactions.externalId] })

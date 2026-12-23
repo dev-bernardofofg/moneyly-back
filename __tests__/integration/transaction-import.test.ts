@@ -2,6 +2,7 @@
  * Integration tests for OFX statement import (preview + confirm)
  */
 
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { spDayString, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
@@ -150,6 +151,86 @@ describe('Transaction import', () => {
       transfers: 0,
       linked: 0,
     });
+  });
+
+  it('writes nothing when a linked transaction does not belong to the account', async () => {
+    const content = ofx([
+      { fitId: 'atomic-1', date: '20260906', amount: '-8.00', memo: 'Cafeteria Atomica' },
+    ]);
+    const [item] = await preview(content);
+
+    const res = await request(app)
+      .post('/transactions/import')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        accountId,
+        ...STATEMENT,
+        items: [
+          { ...item, categoryId },
+          {
+            externalId: 'atomic-link',
+            type: 'expense',
+            amount: 1000,
+            title: 'Outra linha',
+            date: item!.date,
+            duplicateOf: randomUUID(),
+          },
+        ],
+      });
+
+    expect(res.status).toBe(400);
+    expect((await preview(content)).map((row) => row.status)).toEqual(['new']);
+  });
+
+  it('previews and confirms a long statement in one request', async () => {
+    const rows = Array.from({ length: 600 }, (_, index) => ({
+      fitId: `long-${index}`,
+      date: '20260910',
+      amount: '-1.00',
+      memo: `Lancamento longo ${index}`,
+    }));
+
+    const items = await preview(ofx(rows));
+    const res = await confirm(items).expect(201);
+
+    expect(items).toHaveLength(600);
+    expect(res.body.data.created).toBe(600);
+  });
+
+  it('drops an unreadable row instead of failing the whole preview', async () => {
+    const items = await preview(
+      ofx([
+        { fitId: 'bad-1', date: '20260911', amount: '1e30', memo: 'Valor impossivel' },
+        { fitId: 'good-1', date: '20260911', amount: '-3.00', memo: 'Valor normal' },
+      ])
+    );
+
+    expect(items.map((item) => item.title)).toEqual(['Valor normal']);
+  });
+
+  it('imports the same line of a statement without account number into a second account', async () => {
+    const content = ofx(
+      [{ fitId: 'dup-1', date: '20260912', amount: '-12.90', memo: 'Uber Viagem' }],
+      { acctId: null }
+    );
+    const second = await request(app)
+      .post('/accounts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ type: 'checking', name: 'Segunda Conta' })
+      .expect(201);
+    const secondId = second.body.data.id as string;
+
+    await confirm(await preview(content)).expect(201);
+    const secondPreview = await request(app)
+      .post('/transactions/import/preview')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ file: toFile(content), accountId: secondId })
+      .expect(200);
+    const items = secondPreview.body.data.items as PreviewItem[];
+
+    expect(items.map((item) => item.status)).toEqual(['new']);
+    const res = await confirm(items, secondId).expect(201);
+    expect(res.body.data.created).toBe(1);
   });
 
   it('flags a manual transaction with same type, amount and day as possible duplicate', async () => {

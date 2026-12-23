@@ -2,11 +2,15 @@ import { and, desc, eq, gte, inArray, lt, or } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { transfers } from '@infra/db/schema';
 import type { NewTransfer, Transfer } from '@infra/db/schema.types';
+import type { DbExecutor } from '@modules/financial-period/financial-period.types';
 import type { ITransferRepository } from './ITransferRepository';
 
 export const transferRepository = {
-  async create(data: Omit<NewTransfer, 'id' | 'createdAt'>): Promise<Transfer> {
-    const [transfer] = await db.insert(transfers).values(data).returning();
+  async create(
+    data: Omit<NewTransfer, 'id' | 'createdAt'>,
+    executor: DbExecutor = db
+  ): Promise<Transfer> {
+    const [transfer] = await executor.insert(transfers).values(data).returning();
     if (!transfer) throw new Error('Falha ao criar transferência');
     return transfer;
   },
