@@ -21,6 +21,19 @@
 - O prefixo numérico vem da posição no journal. Com lacuna (a 0028 foi escolhida para não colidir com
   migrations de PRs abertos), renomeie o prefixo da próxima se ele colidir.
 
+## Ordem de merge com migrations de outros PRs
+
+O migrator pula qualquer migration cujo `when` seja menor que o do último registro. A 0028 tem `when`
+maior que o das migrations 0025 e 0026 do PR de integridade de categorias (e da possível 0027). Então:
+
+- Faça o merge **e migre** os outros PRs antes da 0028, ou rode tudo no mesmo `db:migrate`.
+  Se a 0028 for migrada primeiro em produção, o `db:migrate` seguinte **não** aplica 0025 e 0026.
+- Se a ordem for inevitável, aumente o `when` das migrations atrasadas para acima do da 0028
+  (só vale enquanto elas não foram aplicadas em lugar nenhum).
+- Quem faz o merge por último resolve o conflito do `_journal.json` (entradas e `idx`) e regenera o
+  snapshot do schema final; sem isso o `generate` do CI acusa diferença.
+- `pnpm db:status --check` no alvo, depois do merge, confirma o que será aplicado.
+
 ## Snapshots do drizzle-kit
 
 Existem `0000`-`0005`, `0024` e `0028`. As intermediárias nunca foram geradas (o schema foi aplicado
