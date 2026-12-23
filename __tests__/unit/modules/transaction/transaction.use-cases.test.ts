@@ -17,10 +17,17 @@ jest.mock('@modules/account/repositories/account.repository', () => ({
     findByIdAndUserId: jest.fn().mockResolvedValue({ id: 'account-1', type: 'checking' }),
   },
 }));
-jest.mock('@modules/account/use-cases/account.use-cases', () => ({
-  resolveAccountId: jest.fn().mockResolvedValue('account-1'),
-  resolveAccount: jest.fn().mockResolvedValue({ id: 'account-1', type: 'checking' }),
-}));
+jest.mock('@modules/account/use-cases/account.use-cases', () => {
+  const resolveAccount = jest.fn().mockResolvedValue({ id: 'account-1', type: 'checking' });
+  return {
+    resolveAccountId: jest.fn().mockResolvedValue('account-1'),
+    resolveAccount,
+    withResolvedAccount: jest.fn(
+      async (userId: string, accountId: string, work: (account: unknown) => Promise<unknown>) =>
+        work(await resolveAccount(userId, accountId))
+    ),
+  };
+});
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/validations/transaction.validation');
 jest.mock('@modules/notification');

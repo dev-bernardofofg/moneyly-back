@@ -1,7 +1,7 @@
 import { spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
-import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
+import { resolveAccount, withResolvedAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { parseInterBill } from '@modules/transaction/helpers/inter-bill-parser';
@@ -78,6 +78,11 @@ const confirm = async (
 
 beforeEach(() => {
   jest.resetAllMocks();
+  jest
+    .mocked(withResolvedAccount)
+    .mockImplementation(async (userId, accountId, work) =>
+      work(await mockedResolveAccount(userId, accountId))
+    );
   mockedPeriods.findOrCreatePeriodForDate.mockResolvedValue('period' as never);
   mockedTransactions.createManyImported.mockResolvedValue([]);
   mockedTransactions.runInTransaction.mockImplementation((work) => work(TX));
