@@ -60,6 +60,36 @@ describe('signInUseCase', () => {
       message: 'Conta não possui senha cadastrada',
     });
   });
+
+  describe('passwords hashed while the middleware still sanitized them', () => {
+    it.each([
+      ['angle brackets', 'ab<c>d', 'abcd'],
+      ['surrounding spaces', '  secret  ', 'secret'],
+      ['an event handler look-alike', 'pre on1=x', 'pre x'],
+    ])('still signs in a hash made without %s', async (_label, typed, stored) => {
+      storedUser.password = await hash(stored);
+
+      const result = await signInUseCase({ ...credentials, password: typed });
+
+      expect(result.user).toEqual(storedUser);
+    });
+
+    it('signs in a hash made from the exact password', async () => {
+      storedUser.password = await hash('ab<c>d');
+
+      const result = await signInUseCase({ ...credentials, password: 'ab<c>d' });
+
+      expect(result.user).toEqual(storedUser);
+    });
+
+    it('still rejects a different password', async () => {
+      storedUser.password = await hash('abcd');
+
+      await expect(signInUseCase({ ...credentials, password: 'ab<c>e' })).rejects.toMatchObject({
+        status: 401,
+      });
+    });
+  });
 });
 
 describe('googleSignInUseCase', () => {

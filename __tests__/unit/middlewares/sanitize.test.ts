@@ -1,46 +1,80 @@
 import type { NextFunction, Request, Response } from 'express';
 import { sanitizeData } from '@core/middlewares/sanitize';
 
-const run = (
-  middleware: typeof sanitizeData,
-  req: { body?: unknown; query?: unknown; params?: unknown }
-) => {
+const run = (req: { body?: unknown; query?: unknown; params?: unknown }) => {
   const next = jest.fn();
-  middleware(req as Request, {} as Response, next as NextFunction);
+  sanitizeData(req as Request, {} as Response, next as NextFunction);
   return next;
 };
 
 describe('sanitizeData', () => {
-  it('trims strings and strips angle brackets from the body', () => {
-    const req = { body: { name: '  <b>Ana</b>  ' } };
+  it('trims strings', () => {
+    const req = { body: { name: '  Ana  ' } };
 
-    run(sanitizeData, req);
+    run(req);
 
-    expect(req.body).toEqual({ name: 'bAna/b' });
+    expect(req.body).toEqual({ name: 'Ana' });
+  });
+
+  it('removes html tags and keeps their text', () => {
+    const req = { body: { name: '<b>Ana</b>' } };
+
+    run(req);
+
+    expect(req.body).toEqual({ name: 'Ana' });
+  });
+
+  it('removes a script element together with its content', () => {
+    const req = { body: { note: '<script>alert(1)</script>ok' } };
+
+    run(req);
+
+    expect(req.body.note).toBe('ok');
+  });
+
+  it('does not let a nested tag rebuild a script element', () => {
+    const req = { body: { note: '<<b>script>alert(1)<</b>/script>' } };
+
+    run(req);
+
+    expect(req.body.note).not.toMatch(/<\/?script/i);
+  });
+
+  it('removes a tag that never closes, with its event handlers', () => {
+    const req = { body: { note: 'oi <img src=x onerror=steal()' } };
+
+    run(req);
+
+    expect(req.body.note).toBe('oi');
   });
 
   it('removes javascript: urls regardless of case', () => {
     const req = { body: { link: 'JaVaScRiPt:alert(1)' } };
 
-    run(sanitizeData, req);
+    run(req);
 
     expect(req.body.link).toBe('alert(1)');
   });
 
-  it('removes inline event handler assignments', () => {
-    const req = { body: { html: 'img onerror=steal() src=x' } };
+  it.each([
+    ['comparison signs', 'Salário > 3000 e < 5000'],
+    ['arrows', 'Conta -> Poupança'],
+    ['a word that looks like an event handler', 'Pagamento onion=3 sections=2'],
+    ['an ampersand entity', 'Tom &amp; Jerry'],
+  ])('keeps text with %s untouched', (_label, text) => {
+    const req = { body: { description: text } };
 
-    run(sanitizeData, req);
+    run(req);
 
-    expect(req.body.html).not.toMatch(/onerror=/);
+    expect(req.body.description).toBe(text);
   });
 
-  it('leaves no script tag behind', () => {
-    const req = { body: { note: '<script>alert(1)</script>ok' } };
+  it('does not touch the password, spaces and angle brackets included', () => {
+    const req = { body: { email: ' ana@example.com ', password: ' on1=<x>javascript: ' } };
 
-    run(sanitizeData, req);
+    run(req);
 
-    expect(req.body.note).not.toMatch(/[<>]/);
+    expect(req.body).toEqual({ email: 'ana@example.com', password: ' on1=<x>javascript: ' });
   });
 
   it('sanitizes nested objects and arrays', () => {
@@ -48,33 +82,33 @@ describe('sanitizeData', () => {
       body: { items: [{ label: '<i>a</i>' }, '  b  '], deep: { deeper: { value: '<x>' } } },
     };
 
-    run(sanitizeData, req);
+    run(req);
 
     expect(req.body).toEqual({
-      items: [{ label: 'ia/i' }, 'b'],
-      deep: { deeper: { value: 'x' } },
+      items: [{ label: 'a' }, 'b'],
+      deep: { deeper: { value: '' } },
     });
   });
 
   it('keeps numbers, booleans and null untouched', () => {
     const req = { body: { amount: 10.5, paid: false, note: null } };
 
-    run(sanitizeData, req);
+    run(req);
 
     expect(req.body).toEqual({ amount: 10.5, paid: false, note: null });
   });
 
   it('sanitizes query and route params as well', () => {
-    const req = { body: {}, query: { search: '<b>x</b>' }, params: { id: ' <1> ' } };
+    const req = { body: {}, query: { search: '<b>x</b>' }, params: { id: ' <i>1</i> ' } };
 
-    run(sanitizeData, req);
+    run(req);
 
-    expect(req.query).toEqual({ search: 'bx/b' });
+    expect(req.query).toEqual({ search: 'x' });
     expect(req.params).toEqual({ id: '1' });
   });
 
   it('calls next even when the request has no body', () => {
-    const next = run(sanitizeData, { body: undefined, query: {}, params: {} });
+    const next = run({ body: undefined, query: {}, params: {} });
 
     expect(next).toHaveBeenCalledTimes(1);
   });
