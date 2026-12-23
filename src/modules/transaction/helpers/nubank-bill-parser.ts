@@ -106,12 +106,10 @@ export function parseNubankBill(text: string): BillStatement | null {
     const isRefund = entry.negative && REFUND.test(entry.title);
     const isPurchase = entry.card || INSTALLMENT_MARK.test(entry.title) || isRefund;
     const isPayment = !isPurchase && entry.negative && PAYMENT.test(entry.title);
-    if (!isPurchase && !isPayment) {
-      if (isCarriedBalance(entry.title, 'expense', 'credit_card') && !entry.negative) {
-        carried += entry.amount;
-      }
-      continue;
-    }
+    const isCarried = !entry.negative && isCarriedBalance(entry.title, 'expense', 'credit_card');
+    if (!isPurchase && !isPayment && !isCarried) continue;
+    // Vai como linha, que a prévia trata como movimento da fatura e não importa (igual ao Inter).
+    if (isCarried) carried += entry.amount;
     if (isPurchase) purchases += entry.negative ? -entry.amount : entry.amount;
 
     // Sem id no PDF: dia + valor + título + ordem, estável ao reimportar a mesma fatura.
