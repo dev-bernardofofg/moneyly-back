@@ -11,6 +11,7 @@ import { authenticateUser } from './middlewares/auth';
 import {
   googleRateLimit,
   refreshRateLimit,
+  signInIpRateLimit,
   signInRateLimit,
   signUpRateLimit,
 } from '@core/middlewares/security';
@@ -26,7 +27,13 @@ const AuthRouters: Router = Router();
 
 // Rotas de autenticação com rate limiting
 AuthRouters.post('/sign-up', signUpRateLimit, validateBody(createUserSchema), createUser);
-AuthRouters.post('/sign-in', signInRateLimit, validateBody(loginSchema), createSession);
+AuthRouters.post(
+  '/sign-in',
+  signInIpRateLimit,
+  signInRateLimit,
+  validateBody(loginSchema),
+  createSession
+);
 AuthRouters.post('/google', googleRateLimit, validateBody(googleAuthSchema), createGoogleSession);
 
 // Rota para renovar access token

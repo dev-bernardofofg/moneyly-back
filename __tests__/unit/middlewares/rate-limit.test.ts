@@ -3,6 +3,7 @@ import request from 'supertest';
 import {
   googleRateLimit,
   refreshRateLimit,
+  signInIpRateLimit,
   signInRateLimit,
   signUpRateLimit,
 } from '@core/middlewares/security';
@@ -11,7 +12,7 @@ const buildApp = () => {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json());
-  app.post('/sign-in', signInRateLimit, (req, res) => {
+  app.post('/sign-in', signInIpRateLimit, signInRateLimit, (req, res) => {
     if (req.body.password === 'right') return res.status(200).json({ data: 'ok' });
     return res.status(401).json({ success: false, error: 'Credenciais inválidas' });
   });
@@ -114,5 +115,32 @@ describe('auth rate limits', () => {
     const last = await attemptMany(app, '/refresh', '10.0.0.7', 31);
 
     expect(last.status).toBe(429);
+  });
+
+  it('caps one IP across many emails', async () => {
+    let last = await attempt(app, '/sign-in', '10.0.1.1', {
+      email: 'u0@example.com',
+      password: 'x',
+    });
+    for (let i = 1; i <= 100; i += 1) {
+      last = await attempt(app, '/sign-in', '10.0.1.1', {
+        email: `u${i}@example.com`,
+        password: 'x',
+      });
+    }
+
+    expect(last.status).toBe(429);
+  });
+
+  it('keys on a bounded part of the email', async () => {
+    const longEmail = (suffix: string) => `${'a'.repeat(150)}${suffix}@example.com`;
+    await attemptMany(app, '/sign-in', '10.0.1.2', 10, { email: longEmail('1'), password: 'x' });
+
+    const blocked = await attempt(app, '/sign-in', '10.0.1.2', {
+      email: longEmail('2'),
+      password: 'x',
+    });
+
+    expect(blocked.status).toBe(429);
   });
 });

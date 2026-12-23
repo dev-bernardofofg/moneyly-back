@@ -1,5 +1,5 @@
-import cors from 'cors';
-import express from 'express';
+import cors, { CorsOptionsDelegate } from 'cors';
+import express, { Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from '../config/env';
@@ -11,8 +11,9 @@ import {
   AUTH_RATE_LIMIT_MESSAGE,
   RATE_LIMITED_STATUS,
   REFRESH_RATE_LIMIT_MAX,
+  SIGN_IN_IP_RATE_LIMIT_MAX,
 } from './security.constants';
-import { readEmail } from './security.util';
+import { isOriginlessPublicRequest, readEmail } from './security.util';
 import { CorsCallback, IRateLimitOptions } from './security.types';
 
 const buildRateLimit = (options: IRateLimitOptions) =>
@@ -34,6 +35,14 @@ export const signInRateLimit = buildRateLimit({
   // IP + e-mail: quem erra a senha de uma conta não bloqueia as outras contas do mesmo NAT,
   // e um terceiro não tranca o dono só por conhecer o e-mail dele (a chave inclui o IP).
   keyGenerator: (req) => `${req.ip}|${readEmail(req)}`,
+  skipSuccessfulRequests: true,
+});
+
+// Teto por IP somando todos os e-mails testados: a chave IP+e-mail sozinha deixaria um IP
+// tentar 10 senhas em cada conta.
+export const signInIpRateLimit = buildRateLimit({
+  max: SIGN_IN_IP_RATE_LIMIT_MAX,
+  message: AUTH_RATE_LIMIT_MESSAGE,
   skipSuccessfulRequests: true,
 });
 
@@ -79,6 +88,12 @@ export const corsOptions = {
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 };
 
+// Health check e Swagger passam sem Origin, mas seguem com helmet, rate limit e CORS normal
+export const corsDelegate: CorsOptionsDelegate<Request> = (req, callback) => {
+  if (isOriginlessPublicRequest(req)) return callback(null, { ...corsOptions, origin: true });
+  callback(null, corsOptions);
+};
+
 // Middleware de segurança principal
 export const securityMiddleware = (app: express.Application) => {
   // Atrás do proxy da Vercel o IP real vem em X-Forwarded-For. Sem isso o rate limit agrupa
@@ -101,7 +116,7 @@ export const securityMiddleware = (app: express.Application) => {
   );
 
   // CORS configurado
-  app.use(cors(corsOptions));
+  app.use(cors(corsDelegate));
 
   // Rate limiting geral
   app.use(apiRateLimit);
