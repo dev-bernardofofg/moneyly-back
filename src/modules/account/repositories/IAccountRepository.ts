@@ -25,7 +25,7 @@ export interface AccountImportRecord {
 }
 
 export interface IAccountRepository {
-  create(data: AccountCreate): Promise<Account>;
+  create(data: AccountCreate): Promise<Account | null>;
   findActiveByUserId(userId: string): Promise<Account[]>;
   findActiveCards(): Promise<Account[]>;
   findAllActive(): Promise<Account[]>;

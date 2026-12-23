@@ -1,5 +1,6 @@
 import { BadRequestError, ConflictError, NotFoundError } from '@core/errors';
 import type { Account } from '@infra/db/schema.types';
+import { DUPLICATE_ACCOUNT_NAME_MESSAGE } from '../account.constants';
 import { accountRepository } from '../repositories/account.repository';
 
 export async function validateActiveAccount(id: string, userId: string): Promise<Account> {
@@ -17,6 +18,6 @@ export async function validateActiveCard(id: string, userId: string): Promise<Ac
 export async function validateUniqueAccountName(userId: string, name: string, exceptId?: string) {
   const existing = await accountRepository.findActiveByName(userId, name);
   if (existing && existing.id !== exceptId) {
-    throw new ConflictError('Já existe uma conta com esse nome');
+    throw new ConflictError(DUPLICATE_ACCOUNT_NAME_MESSAGE);
   }
 }

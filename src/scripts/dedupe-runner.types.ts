@@ -15,3 +15,14 @@ export interface IGroupCountRow {
 }
 
 export type DedupeWork = (tx: DbTransaction) => Promise<IDedupeReport[]>;
+
+export interface IDuplicateAccountRow {
+  id: string;
+  user_id: string;
+  name: string;
+}
+
+export interface IGlobalCategoryRow {
+  id: string;
+  name: string;
+}

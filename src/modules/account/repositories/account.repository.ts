@@ -13,9 +13,10 @@ import type {
 } from './IAccountRepository';
 
 export const accountRepository = {
-  async create(data: AccountCreate): Promise<Account> {
-    const [account] = await db.insert(accounts).values(data).returning();
-    if (!account) throw new Error('Falha ao criar conta');
+  // null: o nome já é de outra conta ativa do usuário (índice único, corrida de duplo envio).
+  async create(data: AccountCreate): Promise<Account | null> {
+    const [account] = await db.insert(accounts).values(data).onConflictDoNothing().returning();
+    if (!account) return null;
     return account;
   },
 

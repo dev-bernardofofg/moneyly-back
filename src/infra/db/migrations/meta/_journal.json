@@ -211,6 +211,13 @@
       "when": 1798016654859,
       "tag": "0030_period_timeline_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798016847144,
+      "tag": "0031_account_and_global_category_names",
+      "breakpoints": true
     }
   ]
 }

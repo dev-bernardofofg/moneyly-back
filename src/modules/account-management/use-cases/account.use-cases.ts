@@ -1,5 +1,5 @@
 import { spMidnight } from '@core/helpers/dates';
-import { BadRequestError } from '@core/errors';
+import { BadRequestError, ConflictError } from '@core/errors';
 import { cdiRateRepository, type CdiRate } from '@modules/market-rate';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
@@ -7,6 +7,7 @@ import { transferLegs } from '@modules/transfer/helpers/transfer-legs';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 import { accountFreshness } from '@modules/account/helpers/freshness';
 import { accountRepository } from '@modules/account/repositories/account.repository';
+import { DUPLICATE_ACCOUNT_NAME_MESSAGE } from '@modules/account/account.constants';
 import { financialPeriodService } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
@@ -132,7 +133,9 @@ export const createAccountUseCase = async (userId: string, data: CreateAccountIn
     account.openingBalanceDate = data.openingBalanceDate;
   }
   if (data.type === 'savings' && data.cdiPercent) account.cdiPercent = data.cdiPercent;
-  return accountRepository.create(account);
+  const created = await accountRepository.create(account);
+  if (!created) throw new ConflictError(DUPLICATE_ACCOUNT_NAME_MESSAGE);
+  return created;
 };
 
 export const updateAccountUseCase = async (

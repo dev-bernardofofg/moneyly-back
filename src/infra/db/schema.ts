@@ -142,6 +142,10 @@ export const accounts = pgTable(
     uniqueIndex('accounts_user_statement_key_unique')
       .on(table.userId, table.statementKey)
       .where(sql`${table.statementKey} is not null`),
+    // Só contas ativas: desativar libera o nome, como validateUniqueAccountName já faz.
+    uniqueIndex('accounts_user_name_unique')
+      .on(table.userId, sql`lower(${table.name})`)
+      .where(sql`${table.isActive}`),
     check('accounts_type_check', inList(table.type, ACCOUNT_TYPES)),
     check(
       'accounts_closing_day_check',
@@ -275,6 +279,9 @@ export const categories = pgTable(
   (table) => [
     // Globais têm user_id nulo, e nulos são distintos no unique: o índice só vale para categorias próprias.
     uniqueIndex('categories_user_name_unique').on(table.userId, sql`lower(${table.name})`),
+    uniqueIndex('categories_global_name_unique')
+      .on(sql`lower(${table.name})`)
+      .where(sql`${table.isGlobal}`),
   ]
 );
 
