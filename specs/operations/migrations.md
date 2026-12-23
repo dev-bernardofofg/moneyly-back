@@ -68,7 +68,40 @@ mesmo sem mexer na coluna: uma linha antiga inválida passa a falhar ao ser edit
 `23514`) até ser corrigida. Com o pré-check zerado, `0028_domain_constraints.validate.sql` valida as
 linhas antigas.
 
-Ficaram de fora: unique `(user_id, category_id)` em `budgets` e em `user_category_preferences`
-(precisam de pré-check de duplicata, e o de categoria depende do PR de integridade de categorias),
-FK composto `(user_id, id)` para `account_id` e `CHECK` de `financial_periods.end_date > start_date`
-(a 0028 aceita `>=`: não foi conferido se existe período com início igual ao fim).
+Ficaram de fora: FK composto `(user_id, id)` para `account_id` e `CHECK` de
+`financial_periods.end_date > start_date` (a 0028 aceita `>=`: não foi conferido se existe período
+com início igual ao fim). A unicidade de `budgets` e `user_category_preferences` saiu na 0029.
+
+## 0029 a 0034: unicidade, índices e chave de idempotência
+
+| Migration                                      | Achado  | O que cria                                                                                                        | Pré-check e limpeza                                                                                                                  |
+| ---------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 0029 `budget_category_unique`                  | BLOG-15 | único `(user_id, category_id)` em `budgets` e `user_category_preferences`                                         | `prechecks/0029_*`; `pnpm db:dedupe-budgets` apaga as cópias (fica a atualizada por último)                                          |
+| 0030 `period_timeline_constraints`             | BLOG-23 | `btree_gist`; exclusão `DEFERRABLE` de um aberto por usuário e de intervalo sobreposto em `financial_periods`     | `prechecks/0030_*`; sem limpeza automática (mexer em período move lançamentos)                                                       |
+| 0031 `account_and_global_category_names`       | BCON-06 | único `(user_id, lower(name)) WHERE is_active` em `accounts`; único `lower(name) WHERE is_global` em `categories` | `prechecks/0031_*`; `pnpm db:dedupe-accounts` renomeia "Nome (2)"; `pnpm db:dedupe-global-categories` junta as cópias na mais antiga |
+| 0032 `query_indexes`                           | OPS-07  | índices de consulta e de FK com cascata                                                                           | `prechecks/0032_*.explain.sql` para medir antes e depois                                                                             |
+| 0033 `idempotency_keys_transactions_transfers` | BLOG-27 | coluna `idempotency_key` e único `(user_id, idempotency_key)`                                                     | nada a limpar (linhas antigas são NULL)                                                                                              |
+| 0034 `idempotency_key_recurring_transactions`  | BCON-02 | idem, em `recurring_transactions`                                                                                 | nada a limpar                                                                                                                        |
+
+Com duplicata no banco, 0029, 0030 e 0031 **não falham**: emitem `WARNING`, pulam a constraint e ficam
+registradas como aplicadas. O arquivo `.sql` é reexecutável (`psql -f`): depois da limpeza, rode-o de
+novo e o índice nasce. O pré-check traz uma consulta que confirma que cada índice existe. A 0030 é
+`DEFERRABLE INITIALLY DEFERRED` porque `extend-overdue` e `reshape-timeline` alargam, recortam e
+apagam períodos em vários comandos da mesma transação; a violação (`23P01`) só aparece no commit e o
+error handler a devolve como 409. Os scripts de limpeza (`src/scripts/dedupe-*.ts`) fazem ensaio por
+padrão; `--confirm --expect-host=<host>` grava. Cada migration tem `.down.sql` em `rollbacks/`.
+
+Ordem em produção: pré-checks, limpeza (se algum pré-check trouxer linha), `db:migrate`, conferir os
+índices, back, front (`specs/operations/release-order.md`, "coluna nova nullable").
+
+### Chave de idempotência
+
+`POST /transactions/create`, `POST /transfers`, `POST /recurring-transactions` e
+`POST /recurring-transactions/from-subscription` aceitam o campo opcional `idempotencyKey` (texto de
+1 a 128 caracteres) no corpo. A chave é do usuário: o mesmo texto de outro usuário é outra chave.
+Reenviar a chave devolve a linha já criada (mesmo `201` e corpo), sem validar, notificar nem assentar
+de novo; dois envios simultâneos com a mesma chave resultam numa linha. Sem a chave o comportamento é o
+de antes, então cliente antigo continua funcionando, mas sem proteção. A chave **não** compara o
+payload: reenviar a mesma chave com outros valores devolve a linha original. Duas conversões
+simultâneas da mesma assinatura de um cliente que não manda a chave ainda podem gravar duas
+recorrências.
