@@ -15,6 +15,7 @@ describe('routes reachable without an Origin header in production', () => {
   afterEach(() => {
     env.NODE_ENV = originalNodeEnv;
     env.ALLOWED_ORIGINS = originalOrigins;
+    env.API_DOCS_ENABLED = false;
   });
 
   it('answers the health check', async () => {
@@ -48,13 +49,25 @@ describe('routes reachable without an Origin header in production', () => {
     await request(app).post('/health').expect(403);
   });
 
-  it('serves the OpenAPI document', async () => {
+  it('hides the OpenAPI document in production', async () => {
+    await request(app).get('/api-docs.json').expect(404);
+  });
+
+  it('hides the Swagger page in production', async () => {
+    await request(app).get('/api-docs/').expect(404);
+  });
+
+  it('serves the OpenAPI document when the docs are enabled', async () => {
+    env.API_DOCS_ENABLED = true;
+
     const res = await request(app).get('/api-docs.json').expect(200);
 
     expect(res.body.openapi).toMatch(/^3\./);
   });
 
-  it('serves the Swagger page', async () => {
+  it('serves the Swagger page when the docs are enabled', async () => {
+    env.API_DOCS_ENABLED = true;
+
     await request(app).get('/api-docs/').expect(200);
   });
 
