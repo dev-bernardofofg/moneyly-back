@@ -2555,16 +2555,12 @@
                     },
                     "timestamp": {
                       "type": "string"
-                    },
-                    "environment": {
-                      "type": "string"
                     }
                   },
                   "required": [
                     "status",
                     "message",
-                    "timestamp",
-                    "environment"
+                    "timestamp"
                   ]
                 }
               }

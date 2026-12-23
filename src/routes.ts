@@ -24,7 +24,6 @@ router.get('/health', (_req, res) => {
     status: 'OK',
     message: 'API is running',
     timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV || 'development',
   });
 });
 
