@@ -3,6 +3,7 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from '../config/env';
+import { ForbiddenError } from '../errors';
 import { CorsCallback } from './security.types';
 
 // Rate limiting para endpoints de autenticação
@@ -33,13 +34,13 @@ export const corsOptions = {
     // Sem origin: aceitar apenas fora de produção (Postman, curl em dev)
     if (!origin) {
       if (env.NODE_ENV !== 'production') return callback(null, true);
-      return callback(new Error('Origin obrigatório'));
+      return callback(new ForbiddenError('Origem não permitida'));
     }
 
     if (env.ALLOWED_ORIGINS.includes(origin)) {
       callback(null, true);
     } else {
-      callback(new Error('Não permitido pelo CORS'));
+      callback(new ForbiddenError('Origem não permitida'));
     }
   },
   credentials: true,
