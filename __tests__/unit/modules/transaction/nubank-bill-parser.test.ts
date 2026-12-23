@@ -1,6 +1,7 @@
 import { spMidnight } from '@core/helpers/dates';
 import { parseNubankBill } from '@modules/transaction/helpers/nubank-bill-parser';
 import { isBillPayment } from '@modules/transaction/helpers/import-category-suggester';
+import { isPdfExternalId } from '@modules/transaction/helpers/statement-source';
 
 const ADJUSTMENT_TITLE = 'Encargos e saldos da fatura Nubank';
 
@@ -104,5 +105,29 @@ describe('parseNubankBill', () => {
     expect(isBillPayment('Pagamento em 06 OUT', 'income', 'credit_card')).toBe(true);
     expect(isBillPayment('Pagamento recebido', 'income', 'credit_card')).toBe(true);
     expect(isBillPayment('Crédito de estorno', 'income', 'credit_card')).toBe(false);
+  });
+
+  describe('company card', () => {
+    // A fatura PJ cumprimenta com a raiz do CNPJ antes do nome.
+    const company = parseNubankBill(`Olá, 12.345.678 Fulano\nde Tal.\n${build('400,00')}`)!;
+
+    it('gets its own account key and ids, apart from the personal card', () => {
+      const personalIds = bill.transactions.map((t) => t.externalId);
+      const companyIds = company.transactions.map((t) => t.externalId);
+
+      expect(company.accountKey).toBe('nubank:fatura:pj');
+      expect(companyIds.at(-1)).toBe('nubank:fatura:pj:2026-11-07:ajuste');
+      expect(companyIds.filter((id) => personalIds.includes(id))).toEqual([]);
+    });
+
+    it('has its adjustment recognized as a PDF line', () => {
+      expect(isPdfExternalId(company.transactions.at(-1)!.externalId)).toBe(true);
+    });
+
+    it('keeps the personal key when the greeting has only a name', () => {
+      const personal = parseNubankBill(`Olá, Fulano.\n${build('400,00')}`)!;
+
+      expect(personal.accountKey).toBe('nubank:fatura');
+    });
   });
 });
