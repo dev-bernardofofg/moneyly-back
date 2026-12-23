@@ -4,6 +4,7 @@ import type { DbExecutor, DbTransaction } from '@modules/financial-period/financ
 import type {
   BillingData,
   BillLine,
+  ImportedOwner,
   LinkImportedData,
   PreviousYield,
   TransactionWithCategory,
@@ -54,7 +55,7 @@ export interface ITransactionRepository {
     recurringTransactionId: string,
     userId: string
   ): Promise<TransactionWithCategory[]>;
-  findImportedExternalIds(userId: string, externalIds: string[]): Promise<string[]>;
+  findImportedOwners(userId: string, externalIds: string[]): Promise<ImportedOwner[]>;
   findImportedYields(
     userId: string,
     accountId: string,

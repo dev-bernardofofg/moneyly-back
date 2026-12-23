@@ -41,9 +41,10 @@ import { parseInterBill } from '../helpers/inter-bill-parser';
 import { parseInterStatement } from '../helpers/inter-statement-parser';
 import { parseNubankBill } from '../helpers/nubank-bill-parser';
 import { parseNubankStatement } from '../helpers/nubank-statement-parser';
-import { decodeOfxFile, parseOfx } from '../helpers/ofx-parser';
+import { decodeOfxFile, OfxParseError, parseOfx } from '../helpers/ofx-parser';
 import { periodDateFor } from '../helpers/period-date';
 import { reconcile } from '../helpers/reconcile';
+import { qualifiedExternalId, scopeExternalIds } from '../helpers/statement-external-id';
 import { remainingYield } from '../helpers/yield-overlap';
 import { savingsDirectionOf } from '../helpers/savings-move';
 import { isPdfExternalId, isYieldExternalId } from '../helpers/statement-source';
@@ -102,7 +103,8 @@ export const previewTransactionImportUseCase = async (
   } else {
     try {
       statement = parseOfx(decodeOfxFile(bytes));
-    } catch {
+    } catch (error) {
+      if (error instanceof OfxParseError) throw new BadRequestError(error.message);
       throw new BadRequestError('Arquivo não é um extrato OFX válido');
     }
   }
@@ -184,7 +186,16 @@ export const previewTransactionImportUseCase = async (
   }
 
   const times = statement.transactions.map((transaction) => transaction.date.getTime());
-  const externalIds = statement.transactions.map((transaction) => transaction.externalId);
+  // Id sem a conta (fatura, OFX sem ACCTID): consulta também o id com a conta, que a linha de um
+  // segundo cartão passa a usar quando o de sempre já é de outro.
+  const idsLackAccount = isBill(statement) || isWeakStatementKey(statement.accountKey);
+  let externalIds = statement.transactions.map((transaction) => transaction.externalId);
+  if (idsLackAccount) {
+    externalIds = [
+      ...externalIds,
+      ...externalIds.map((externalId) => qualifiedExternalId(externalId, account.id)),
+    ];
+  }
   let statementDue: Date | null = null;
   if (isBill(statement)) statementDue = statementDueOf(account, statement.dueDate);
   // Fatura no cartão: o que já está nela é candidato, venha de onde vier a data.
@@ -197,9 +208,9 @@ export const previewTransactionImportUseCase = async (
       end: spEndOfDay(new Date(Math.max(...times) + RECONCILE_MARGIN_MS)),
     };
   }
-  const [imported, importedAsTransfer, importedAsOutflow, candidates, history, categories] =
+  const [owners, importedAsTransfer, importedAsOutflow, candidates, history, categories] =
     await Promise.all([
-      transactionRepository.findImportedExternalIds(userId, externalIds),
+      transactionRepository.findImportedOwners(userId, externalIds),
       transferRepository.findExternalIds(userId, externalIds),
       billPaymentOutflowRepository.findExternalIds(userId, externalIds),
       transactionRepository.findReconcileCandidates(userId, account.id, scope),
@@ -222,8 +233,20 @@ export const previewTransactionImportUseCase = async (
   const isBillMovement = ({ title, type }: Pick<OfxTransaction, 'title' | 'type'>) =>
     isBillPayment(title, type, account.type) || isCarriedBalance(title, type, account.type);
 
+  if (idsLackAccount) {
+    statement = {
+      ...statement,
+      transactions: scopeExternalIds(
+        statement.transactions,
+        account.id,
+        new Map(owners.map((owner) => [owner.externalId, owner.accountId])),
+        new Set([...importedAsTransfer, ...importedAsOutflow])
+      ),
+    };
+  }
+
   const importedIds = new Set([
-    ...imported,
+    ...owners.map((owner) => owner.externalId),
     ...importedAsTransfer,
     ...importedAsOutflow,
     ...countedYields,

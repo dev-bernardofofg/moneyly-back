@@ -14,7 +14,7 @@ import type { LimitedImportRows, OfxTransaction } from '../transaction.types';
 import { removeNul } from './control-chars';
 
 // Só o que passa de 200 é encurtado: um id desses nunca foi gravado, a confirmação o recusava.
-const fitExternalId = (externalId: string): string => {
+export const fitExternalId = (externalId: string): string => {
   if (externalId.length <= IMPORT_MAX_EXTERNAL_ID) return externalId;
   const hash = createHash('sha1').update(externalId).digest('hex').slice(0, IMPORT_HASH_LENGTH);
   return `${externalId.slice(0, IMPORT_MAX_EXTERNAL_ID - IMPORT_HASH_LENGTH - 1)}#${hash}`;

@@ -30,6 +30,7 @@ import {
 import type {
   BillingData,
   LinkImportedData,
+  ImportedOwner,
   PreviousYield,
   TransactionWithCategory,
 } from '../transaction.types';
@@ -175,13 +176,13 @@ export const transactionRepository = {
     return transactionRepository.findAllByUserId(userId);
   },
 
-  async findImportedExternalIds(userId: string, externalIds: string[]): Promise<string[]> {
+  async findImportedOwners(userId: string, externalIds: string[]): Promise<ImportedOwner[]> {
     if (externalIds.length === 0) return [];
     const rows = await db
-      .select({ externalId: transactions.externalId })
+      .select({ externalId: transactions.externalId, accountId: transactions.accountId })
       .from(transactions)
       .where(and(eq(transactions.userId, userId), inArray(transactions.externalId, externalIds)));
-    return rows.map((row) => row.externalId!);
+    return rows.map((row) => ({ externalId: row.externalId!, accountId: row.accountId }));
   },
 
   async findImportedYields(

@@ -138,6 +138,11 @@ export interface OfxStatement {
   discarded?: number;
 }
 
+export interface ImportedOwner {
+  externalId: string;
+  accountId: string;
+}
+
 export interface PreviousYield {
   externalId: string;
   amount: number;
