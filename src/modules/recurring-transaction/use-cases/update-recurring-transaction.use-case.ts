@@ -3,6 +3,7 @@ import { ConflictError } from '@core/errors';
 import { resolveAccountId } from '@modules/account/use-cases/account.use-cases';
 import { validateCategoryExistsForUser } from '@modules/transaction/validations/transaction.validation';
 import { calculateFirstExecution } from '../helpers/execution-dates';
+import { advanceSchedule } from '../helpers/schedule';
 import { recurringTransactionRepository } from '../repositories/recurring-transaction.repository';
 import type { UpdateRecurringTransactionInput } from '../recurring-transaction.types';
 
@@ -48,7 +49,30 @@ export const updateRecurringTransactionUseCase = async (
   }
 
   const payload: Parameters<typeof recurringTransactionRepository.update>[2] = { ...data };
-  if (nextExecution) payload.nextExecution = nextExecution;
+  if (!nextExecution) return recurringTransactionRepository.update(id, userId, payload);
 
-  return recurringTransactionRepository.update(id, userId, payload);
+  payload.nextExecution = nextExecution;
+  // A ocorrência que já venceu e o cron ainda não consumiu sairia do calendário com a troca
+  // de dia: consome pelo calendário antigo, que é o que ela seguia.
+  if (existing.isActive) {
+    const { advanced } = advanceSchedule(existing, new Date());
+    if (advanced > 0) {
+      const executed = existing.executedInstallments + advanced;
+      let total = existing.totalInstallments;
+      if (data.totalInstallments != null) total = data.totalInstallments;
+      payload.executedInstallments = executed;
+      if (total !== null && executed >= total) payload.isActive = false;
+    }
+  }
+
+  const updated = await recurringTransactionRepository.update(
+    id,
+    userId,
+    payload,
+    existing.nextExecution
+  );
+  if (!updated) {
+    throw new ConflictError('A recorrência foi alterada por outra operação. Tente novamente.');
+  }
+  return updated;
 };
