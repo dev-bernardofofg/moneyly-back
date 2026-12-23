@@ -1,0 +1,166 @@
+import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import { listAccountsUseCase } from '@modules/account-management/use-cases/account.use-cases';
+import { getWindow } from '@modules/overview/helpers/free-balance-window';
+import { getFreeBalanceUseCase } from '@modules/overview/use-cases/get-free-balance.use-case';
+import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
+import { requireUser } from '@modules/user';
+
+jest.mock('@modules/user', () => ({ requireUser: jest.fn() }));
+jest.mock('@modules/account/repositories/card-bill-payment.repository');
+jest.mock('@modules/account/repositories/card-open-bill.repository');
+jest.mock('@modules/account-management/use-cases/account.use-cases');
+jest.mock('@modules/overview/helpers/free-balance-window');
+jest.mock('@modules/recurring-transaction/repositories/recurring-transaction.repository');
+jest.mock('@modules/transaction/repositories/transaction.repository');
+jest.mock('@modules/transaction/use-cases/projected-installments.use-case');
+
+const USER = '11111111-1111-1111-1111-111111111111';
+const CARD = 'card-1';
+const TODAY = new Date('2026-03-10T03:00:00.000Z');
+const WINDOW_END = new Date('2026-03-31T03:00:00.000Z');
+const DUE_IN_WINDOW = new Date('2026-03-25T03:00:00.000Z');
+const DUE_AFTER_WINDOW = new Date('2026-04-05T03:00:00.000Z');
+
+const checking = (currentBalance: number | null = 100000) => ({
+  id: 'checking-1',
+  type: 'checking',
+  isDefault: true,
+  currentBalance,
+  freshness: 'fresh',
+  dataThrough: null,
+  openingBalanceDate: null,
+});
+
+const card = () => ({
+  id: CARD,
+  type: 'credit_card',
+  isDefault: false,
+  currentBalance: null,
+  freshness: 'fresh',
+  dataThrough: null,
+  openingBalanceDate: null,
+});
+
+const monthlyExpense = (amount: number, nextExecution: Date) => ({
+  id: 'rec-1',
+  type: 'expense',
+  amount,
+  frequency: 'monthly',
+  dayOfMonth: 20,
+  dayOfWeek: null,
+  nextExecution,
+  startDate: null,
+  totalInstallments: null,
+  executedInstallments: 0,
+  accountId: 'checking-1',
+  isActive: true,
+});
+
+const mockedAccounts = listAccountsUseCase as jest.Mock;
+const mockedRecurring = recurringTransactionRepository as jest.Mocked<
+  typeof recurringTransactionRepository
+>;
+const mockedTransactions = transactionRepository as jest.Mocked<typeof transactionRepository>;
+const mockedPayments = cardBillPaymentRepository as jest.Mocked<typeof cardBillPaymentRepository>;
+const mockedOpenBills = cardOpenBillRepository as jest.Mocked<typeof cardOpenBillRepository>;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers().setSystemTime(TODAY);
+  (requireUser as jest.Mock).mockResolvedValue({ id: USER });
+  mockedAccounts.mockResolvedValue([checking()]);
+  mockedRecurring.findByUserId.mockResolvedValue([]);
+  mockedOpenBills.findByUserId.mockResolvedValue([]);
+  mockedTransactions.findLinkedSince.mockResolvedValue([]);
+  mockedTransactions.sumCardBillByDue.mockResolvedValue([]);
+  mockedPayments.findByAccountIds.mockResolvedValue([]);
+  (projectedInstallments as jest.Mock).mockResolvedValue([]);
+  (getWindow as jest.Mock).mockResolvedValue({ until: WINDOW_END, end: WINDOW_END });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('getFreeBalanceUseCase', () => {
+  it('is the checking balance when nothing else is committed', async () => {
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.total).toBe(100000);
+    expect(result.components).toEqual({
+      accountsBalance: 100000,
+      otherIncome: 0,
+      recurringExpense: 0,
+      cardBills: 0,
+    });
+    expect(result.nextPayment).toBeNull();
+    expect(result.until).toBe(WINDOW_END.toISOString());
+  });
+
+  it('subtracts the recurring expenses that still fall inside the window', async () => {
+    mockedRecurring.findByUserId.mockResolvedValue([
+      monthlyExpense(20000, new Date('2026-03-20T03:00:00.000Z')),
+    ] as never);
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.components.recurringExpense).toBe(20000);
+    expect(result.total).toBe(80000);
+  });
+
+  it('subtracts the card bills that are due inside the window and defers the later ones', async () => {
+    mockedAccounts.mockResolvedValue([checking(), card()]);
+    mockedTransactions.sumCardBillByDue.mockResolvedValue([
+      { accountId: CARD, due: DUE_IN_WINDOW, total: 30000 },
+      { accountId: CARD, due: DUE_AFTER_WINDOW, total: 12000 },
+    ] as never);
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.components.cardBills).toBe(30000);
+    expect(result.committedAfter).toBe(12000);
+    expect(result.total).toBe(70000);
+  });
+
+  it('leaves out a bill that is already paid', async () => {
+    mockedAccounts.mockResolvedValue([checking(), card()]);
+    mockedTransactions.sumCardBillByDue.mockResolvedValue([
+      { accountId: CARD, due: DUE_IN_WINDOW, total: 30000 },
+    ] as never);
+    mockedPayments.findByAccountIds.mockResolvedValue([
+      { accountId: CARD, dueDate: DUE_IN_WINDOW },
+    ] as never);
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.components.cardBills).toBe(0);
+    expect(result.total).toBe(100000);
+  });
+
+  it('uses the amount the user informed instead of the imported one', async () => {
+    mockedAccounts.mockResolvedValue([checking(), card()]);
+    mockedTransactions.sumCardBillByDue.mockResolvedValue([
+      { accountId: CARD, due: DUE_IN_WINDOW, total: 30000 },
+    ] as never);
+    mockedOpenBills.findByUserId.mockResolvedValue([
+      { accountId: CARD, dueDate: DUE_IN_WINDOW, amount: 45000, informedAt: TODAY },
+    ] as never);
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.components.cardBills).toBe(45000);
+    expect(result.informedBills).not.toBeNull();
+  });
+
+  it('has low confidence without a salary or an opening balance', async () => {
+    mockedAccounts.mockResolvedValue([checking(null)]);
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.confidence).toBe('low');
+    expect(result.components.accountsBalance).toBe(0);
+  });
+});
