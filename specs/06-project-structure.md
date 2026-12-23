@@ -11,7 +11,7 @@ A estrutura atual é **layer-first** (`src/controllers/`, `src/services/`, `src/
 
 - **Coesão:** mexer em budgets = 1 pasta. Deleta-se/extrai-se um domínio inteiro sem caça-arquivos.
 - **Use-cases:** 1 operação de negócio por arquivo, em vez de services-deus com 8 funções (`goal.service.ts` hoje mistura CRUD, status, milestones).
-- **Fronteira explícita:** `core/` não conhece `modules/`; módulo não importa internals de outro módulo (só sua interface pública via `index.ts`). O `index.ts` não exporta o router (só o `routes.ts` o importa pelo arquivo). O lint (`no-restricted-imports`) avisa sobre import de arquivo interno de outro módulo; restam alguns onde passar pelo `index.ts` fecharia um ciclo entre arquivos.
+- **Fronteira explícita:** `core/` não conhece `modules/`; módulo não importa internals de outro módulo (só sua interface pública via `index.ts`). O `index.ts` não exporta o router (só o `routes.ts` o importa pelo arquivo). O lint (`no-restricted-imports`) avisa sobre import de arquivo interno de outro módulo; restam alguns onde passar pelo `index.ts` fecharia um ciclo entre arquivos ou trocaria o que os testes unitários mocam (testes que mocam o `index.ts` de `financial-period`, `user` ou `transaction`).
 
 ## O que transfere do serverJB (e o que não)
 
