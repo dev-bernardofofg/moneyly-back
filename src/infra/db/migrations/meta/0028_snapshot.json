@@ -367,7 +367,7 @@
           "tableTo": "categories",
           "columnsFrom": ["category_id"],
           "columnsTo": ["id"],
-          "onDelete": "cascade",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -629,7 +629,29 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "categories_user_name_unique": {
+          "name": "categories_user_name_unique",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "categories_user_id_users_id_fk": {
           "name": "categories_user_id_users_id_fk",
@@ -1471,7 +1493,7 @@
           "tableTo": "categories",
           "columnsFrom": ["category_id"],
           "columnsTo": ["id"],
-          "onDelete": "cascade",
+          "onDelete": "no action",
           "onUpdate": "no action"
         },
         "recurring_transactions_account_id_accounts_id_fk": {
@@ -1710,7 +1732,7 @@
           "tableTo": "categories",
           "columnsFrom": ["category_id"],
           "columnsTo": ["id"],
-          "onDelete": "cascade",
+          "onDelete": "no action",
           "onUpdate": "no action"
         },
         "transactions_period_id_financial_periods_id_fk": {

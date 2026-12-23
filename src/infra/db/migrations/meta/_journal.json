@@ -180,6 +180,20 @@
     {
       "idx": 25,
       "version": "7",
+      "when": 1797600000000,
+      "tag": "0025_category_fk_no_cascade",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0026_category_name_per_user",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
       "when": 1798008019876,
       "tag": "0028_domain_constraints",
       "breakpoints": true

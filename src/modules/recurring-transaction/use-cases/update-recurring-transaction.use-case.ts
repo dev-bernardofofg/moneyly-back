@@ -1,6 +1,7 @@
 import type { RecurringTransaction } from '@infra/db/schema.types';
 import { ConflictError } from '@core/errors';
 import { resolveAccountId } from '@modules/account/use-cases/account.use-cases';
+import { validateCategoryExistsForUser } from '@modules/transaction/validations/transaction.validation';
 import { calculateFirstExecution } from '../helpers/execution-dates';
 import { recurringTransactionRepository } from '../repositories/recurring-transaction.repository';
 import type { UpdateRecurringTransactionInput } from '../recurring-transaction.types';
@@ -23,6 +24,8 @@ export const updateRecurringTransactionUseCase = async (
       'Recorrência parcelada já concluída não pode ser editada. Edite as transações geradas ou crie uma nova recorrência.'
     );
   }
+
+  if (data.categoryId) await validateCategoryExistsForUser(data.categoryId, userId);
 
   // Vale para as próximas cobranças; as já lançadas ficam na conta em que caíram.
   if (data.accountId) await resolveAccountId(userId, data.accountId);

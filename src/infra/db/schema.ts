@@ -63,9 +63,11 @@ export const transactions = pgTable(
     type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
     title: text('title').notNull(),
     amount: integer('amount').notNull(),
+    // no action (não cascade): apagar categoria em uso falha em vez de levar o histórico junto.
+    // Não usar restrict: apagar o usuário cascateia para categorias e lançamentos no mesmo comando.
     categoryId: uuid('category_id')
       .notNull()
-      .references(() => categories.id, { onDelete: 'cascade' }),
+      .references(() => categories.id, { onDelete: 'no action' }),
     // ← NOVO CAMPO
     periodId: uuid('period_id').references(() => financialPeriods.id, {
       onDelete: 'cascade',
@@ -260,14 +262,21 @@ export const cardOpenBills = pgTable(
   ]
 );
 
-export const categories = pgTable('categories', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // Tornando opcional para categorias globais
-  name: text('name').notNull(),
-  isGlobal: boolean('is_global').default(false).notNull(), // Nova coluna para categorias globais
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+export const categories = pgTable(
+  'categories',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }), // Tornando opcional para categorias globais
+    name: text('name').notNull(),
+    isGlobal: boolean('is_global').default(false).notNull(), // Nova coluna para categorias globais
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    // Globais têm user_id nulo, e nulos são distintos no unique: o índice só vale para categorias próprias.
+    uniqueIndex('categories_user_name_unique').on(table.userId, sql`lower(${table.name})`),
+  ]
+);
 
 // Nova tabela para controlar preferências de categorias globais por usuário
 export const userCategoryPreferences = pgTable('user_category_preferences', {
@@ -291,7 +300,7 @@ export const budgets = pgTable('budgets', {
     .references(() => users.id, { onDelete: 'cascade' }),
   categoryId: uuid('category_id')
     .notNull()
-    .references(() => categories.id, { onDelete: 'cascade' }),
+    .references(() => categories.id, { onDelete: 'no action' }),
   monthlyLimit: integer('monthly_limit').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -473,7 +482,7 @@ export const recurringTransactions = pgTable(
     amount: integer('amount').notNull(),
     categoryId: uuid('category_id')
       .notNull()
-      .references(() => categories.id, { onDelete: 'cascade' }),
+      .references(() => categories.id, { onDelete: 'no action' }),
     frequency: text('frequency', { enum: RECURRING_FREQUENCIES }).notNull(),
     // Null = conta padrão do usuário. Cartão: cada cobrança cai no período da fatura.
     accountId: uuid('account_id').references(() => accounts.id),
