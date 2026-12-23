@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, or } from 'drizzle-orm';
+import { and, count, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import {
   budgets,
@@ -144,22 +144,16 @@ export const categoryRepository = {
     );
   },
 
-  async findByName(name: string): Promise<Category | null> {
-    const [category] = await db
+  async findByNameVisibleToUser(name: string, userId: string): Promise<Category[]> {
+    return db
       .select()
       .from(categoriesTable)
-      .where(eq(categoriesTable.name, name));
-    if (category == null) return null;
-    return category;
-  },
-
-  async findByNameAndUserId(name: string, userId: string): Promise<Category | null> {
-    const [category] = await db
-      .select()
-      .from(categoriesTable)
-      .where(and(eq(categoriesTable.name, name), eq(categoriesTable.userId, userId)));
-    if (category == null) return null;
-    return category;
+      .where(
+        and(
+          sql`lower(${categoriesTable.name}) = lower(${name})`,
+          or(eq(categoriesTable.userId, userId), eq(categoriesTable.isGlobal, true))
+        )
+      );
   },
 
   async findByIdAndUserId(id: string, userId: string): Promise<Category | null> {

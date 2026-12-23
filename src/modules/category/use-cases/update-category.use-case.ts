@@ -1,16 +1,14 @@
 import { categoryRepository } from '../repositories/category.repository';
 import {
-  validateCategoryExists,
   validateCategoryExistsByUserId,
   validateCategoryIsNotGlobal,
-  validateCategoryNameIsNotInUse,
+  validateCategoryNameAvailable,
 } from '../validations/category.validation';
 
 export const updateCategoryUseCase = async (id: string, name: string, userId: string) => {
   await validateCategoryExistsByUserId(id, userId);
-  await validateCategoryExists(name);
   await validateCategoryIsNotGlobal(id, userId);
-  await validateCategoryNameIsNotInUse(name, userId);
+  await validateCategoryNameAvailable(name, userId, id);
   const category = await categoryRepository.update(id, { name, userId });
   return category;
 };

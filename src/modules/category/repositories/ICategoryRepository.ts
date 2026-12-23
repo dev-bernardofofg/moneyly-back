@@ -9,8 +9,7 @@ export interface ICategoryRepository {
     userId: string,
     pagination: PaginationQuery
   ): Promise<PaginationResult<Category>>;
-  findByName(name: string): Promise<Category | null>;
-  findByNameAndUserId(name: string, userId: string): Promise<Category | null>;
+  findByNameVisibleToUser(name: string, userId: string): Promise<Category[]>;
   findByIdAndUserId(id: string, userId: string): Promise<Category | null>;
   update(id: string, data: NewCategory): Promise<Category | undefined>;
   delete(id: string, userId: string): Promise<Category[]>;
