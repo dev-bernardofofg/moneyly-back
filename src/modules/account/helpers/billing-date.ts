@@ -9,7 +9,9 @@ import type { PeriodRange } from '@modules/financial-period/financial-period.typ
  */
 export function invoiceDueDate(purchase: Date, closingDay: number, dueDay: number): Date {
   const { year, month, day } = spParts(purchase);
-  const closingMonth = day < closingDay ? month : month + 1;
+  // Fechamento 30 em fevereiro é dia 28: a compra do dia 28 já cai na fatura seguinte.
+  const effectiveClosingDay = spParts(spMidnightOf(year, month, closingDay)).day;
+  const closingMonth = day < effectiveClosingDay ? month : month + 1;
   const dueMonth = dueDay > closingDay ? closingMonth : closingMonth + 1;
   return spMidnightOf(year, dueMonth, dueDay);
 }
