@@ -39,6 +39,7 @@ const zeroFreeBalance = {
   components: { accountsBalance: 0, otherIncome: 0, recurringExpense: 0, cardBills: 0 },
   committedAfter: 0,
   informedBills: null,
+  events: [],
 };
 
 describe('GET /overview/forecast', () => {
@@ -242,6 +243,7 @@ describe('GET /overview/forecast', () => {
       },
       committedAfter: 25000,
       informedBills: null,
+      events: expect.any(Array),
     });
   });
 

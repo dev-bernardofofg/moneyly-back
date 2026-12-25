@@ -36,6 +36,7 @@ const checking = (currentBalance: number | null = 100000) => ({
 
 const card = () => ({
   id: CARD,
+  name: 'Nubank',
   type: 'credit_card',
   isDefault: false,
   currentBalance: null,
@@ -46,6 +47,7 @@ const card = () => ({
 
 const monthlyExpense = (amount: number, nextExecution: Date) => ({
   id: 'rec-1',
+  title: 'Aluguel',
   type: 'expense',
   amount,
   frequency: 'monthly',
@@ -153,6 +155,40 @@ describe('getFreeBalanceUseCase', () => {
 
     expect(result.components.cardBills).toBe(45000);
     expect(result.informedBills).not.toBeNull();
+  });
+
+  it('lists events that add up to the total, pending past ones included', async () => {
+    mockedAccounts.mockResolvedValue([
+      { ...checking(), dataThrough: new Date('2026-03-01T03:00:00.000Z') },
+      card(),
+    ]);
+    mockedRecurring.findByUserId.mockResolvedValue([
+      { ...monthlyExpense(5000, new Date('2026-03-05T03:00:00.000Z')), dayOfMonth: 5 },
+    ] as never);
+    mockedTransactions.sumCardBillByDue.mockResolvedValue([
+      { accountId: CARD, due: new Date('2026-03-05T03:00:00.000Z'), total: 7000 },
+    ] as never);
+
+    const result = await getFreeBalanceUseCase(USER);
+    const sumOf = (kind: string) =>
+      result.events
+        .filter((event) => event.kind === kind)
+        .reduce((total, event) => total + event.amount, 0);
+
+    expect(sumOf('recurring_expense')).toBe(5000);
+    expect(sumOf('card_bill')).toBe(7000);
+    expect(result.total).toBe(
+      result.components.accountsBalance +
+        sumOf('income') -
+        sumOf('recurring_expense') -
+        sumOf('card_bill')
+    );
+    expect(result.events.map(({ name, accountId }) => [name, accountId])).toEqual(
+      expect.arrayContaining([
+        ['Aluguel', 'checking-1'],
+        ['Nubank', CARD],
+      ])
+    );
   });
 
   it('has low confidence without a salary or an opening balance', async () => {

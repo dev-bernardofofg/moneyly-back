@@ -22,6 +22,7 @@ import {
   unpaidOccurrences,
 } from '../helpers/occurrence-key';
 import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
+import { buildFreeBalanceEvents } from '../helpers/free-balance-events';
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
 import {
   applyInformedBills,
@@ -29,7 +30,7 @@ import {
   summarizeInformedBills,
   toInformedBills,
 } from '../helpers/informed-bills';
-import type { BillAmount, FreeBalance } from '../overview.types';
+import type { BillAmount, FreeBalance, ICountedEntry } from '../overview.types';
 
 export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance> => {
   await requireUser(userId);
@@ -68,15 +69,22 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const informed = toInformedBills(openBillRows, cardIds);
   const informedFloor = oldestInformedAt(informed);
 
-  const predicted = recurrences.flatMap((rec) => {
+  // Lista única do que entra direto no saldo: os totais e os eventos saem dela.
+  const counted = recurrences.flatMap((rec): ICountedEntry[] => {
     const account = (rec.accountId && accountById.get(rec.accountId)) || defaultAccount;
+    // Despesa no cartão entra pela fatura.
+    if (rec.type === 'expense' && account?.type === 'credit_card') return [];
+
+    let accountId: string | null = null;
+    if (account) accountId = account.id;
 
     return unpaidOccurrences(rec, predictedAfter(account, today), windowEnd, paidOccurrences).map(
       (date) => ({
         type: rec.type,
         amount: rec.amount,
         date,
-        account,
+        name: rec.title,
+        accountId,
       })
     );
   });
@@ -98,10 +106,8 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
       covered,
     }));
   });
-  const otherIncome = sumAmounts(predicted.filter(({ type }) => type === 'income'));
-  const recurringExpense = sumAmounts(
-    predicted.filter(({ type, account }) => type === 'expense' && account?.type !== 'credit_card')
-  );
+  const otherIncome = sumAmounts(counted.filter(({ type }) => type === 'income'));
+  const recurringExpense = sumAmounts(counted.filter(({ type }) => type === 'expense'));
 
   const coverage = checkingCoverage(checking, today);
   // Fatura vencida depois da cobertura ainda está em aberto.
@@ -127,7 +133,9 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const { bills, informedUsed } = applyInformedBills(imported, onCard, informed);
   const openBills = bills.filter(isPending);
   const isInWindow = ({ due }: BillAmount) => due.getTime() < windowEnd.getTime();
-  const cardBills = sumAmounts(openBills.filter(isInWindow));
+  const billsInWindow = openBills.filter(isInWindow);
+  const cardBills = sumAmounts(billsInWindow);
+  const cardNames = new Map(cards.map(({ id, name }) => [id, name]));
   const committedAfter = sumAmounts(openBills.filter((bill) => !isInWindow(bill)));
 
   const accountsBalance = checking.reduce((total, account) => {
@@ -152,5 +160,6 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     nextPayment: salary ? await getNextPayment(userId, salary) : null,
     committedAfter,
     informedBills: summarizeInformedBills(informedUsed.filter(isPending).filter(isInWindow)),
+    events: buildFreeBalanceEvents(counted, billsInWindow, cardNames),
   };
 };

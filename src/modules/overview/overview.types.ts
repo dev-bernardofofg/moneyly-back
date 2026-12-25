@@ -275,6 +275,25 @@ export interface CardBillAmounts {
   categories: CardBillCategory[];
 }
 
+export type FreeBalanceEventKind = 'income' | 'recurring_expense' | 'card_bill';
+
+export interface IFreeBalanceEvent {
+  date: string;
+  kind: FreeBalanceEventKind;
+  name: string;
+  amount: number;
+  accountId: string | null;
+}
+
+/** Ocorrência prevista que entra direto no Saldo Livre; cobrança no cartão vem pela fatura. */
+export interface ICountedEntry {
+  type: 'income' | 'expense';
+  amount: number;
+  date: Date;
+  name: string;
+  accountId: string | null;
+}
+
 export interface FreeBalance {
   total: number;
   until: string;
@@ -283,6 +302,7 @@ export interface FreeBalance {
   nextPayment: NextPayment | null;
   committedAfter: number;
   informedBills: InformedBillsSummary | null;
+  events: IFreeBalanceEvent[];
 }
 
 export interface SalaryPayment {

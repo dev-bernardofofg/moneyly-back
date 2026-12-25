@@ -636,6 +636,16 @@ export const ForecastResponseSchema = registry.register(
       committedAfter: money,
       // Soma dos informados que superaram as compras e entraram em cardBills; null se nenhum.
       informedBills: z.object({ amount: money, informedAt: isoDate }).nullable(),
+      // Itens já somados em total, faturas por cartão e vencimento; o próximo salário não entra.
+      events: z.array(
+        z.object({
+          date: isoDate,
+          kind: z.enum(['income', 'recurring_expense', 'card_bill']),
+          name: z.string(),
+          amount: money,
+          accountId: z.string().uuid().nullable(),
+        })
+      ),
     }),
   })
 );
