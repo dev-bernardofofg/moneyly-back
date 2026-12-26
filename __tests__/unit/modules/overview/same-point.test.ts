@@ -2,14 +2,16 @@ import { samePointCuts, toSamePoint } from '@modules/overview/helpers/same-point
 
 type Type = 'checking' | 'savings' | 'credit_card';
 
+interface IBillDays {
+  closingDay: number | null;
+  dueDay: number | null;
+}
+
 const sp = (value: string) => new Date(`${value}T03:00:00.000Z`);
 const account = (id: string, day: string | null, type: Type = 'checking') => {
   let dataThrough: Date | null = null;
   if (day) dataThrough = sp(day);
-  const days: { closingDay: number | null; dueDay: number | null } = {
-    closingDay: null,
-    dueDay: null,
-  };
+  const days: IBillDays = { closingDay: null, dueDay: null };
   return { id, type, dataThrough, ...days };
 };
 const card = (day: string | null, closingDay = 25, dueDay = 5) => ({
