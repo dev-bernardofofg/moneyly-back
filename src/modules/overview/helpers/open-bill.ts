@@ -1,8 +1,8 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { spMidnightOf, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import { OPEN_BILL_LOOKAHEAD } from '../overview.constants';
 import type { BillAmount } from '@modules/account';
+import { OPEN_BILL_LOOKAHEAD } from '../overview.constants';
 import type { OpenBillCandidate, PaidBillKey } from '../overview.types';
 
 export const previousDueOf = (card: Pick<Account, 'dueDay'>, due: Date): Date => {

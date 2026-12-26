@@ -11,6 +11,7 @@ import {
   nextDueDate,
   toInformedBills,
 } from '@modules/account';
+import type { BillAmount } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import type { AccountCategoryTotal } from '@modules/transaction';
 import { billTotal, projectedInstallments, transactionRepository } from '@modules/transaction';
@@ -18,7 +19,6 @@ import { toCardBillAmounts, toDueBills } from '../helpers/card-bills';
 import { checkingCoverage } from '../helpers/free-balance-dates';
 import { toMoney } from '../helpers/free-balance';
 import { openBillCandidates, pickOpenBill, previousDueOf } from '../helpers/open-bill';
-import type { BillAmount } from '@modules/account';
 import type { CardBillsMode, LastPaidBill } from '../overview.types';
 
 /**

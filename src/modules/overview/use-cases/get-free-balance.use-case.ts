@@ -9,6 +9,7 @@ import {
   summarizeInformedBills,
   toInformedBills,
 } from '@modules/account';
+import type { BillAmount } from '@modules/account';
 import { listAccountsUseCase } from '@modules/account-management';
 import {
   findSalary,
@@ -26,7 +27,6 @@ import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-
 import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
 import { buildFreeBalanceEvents } from '../helpers/free-balance-events';
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
-import type { BillAmount } from '@modules/account';
 import type { FreeBalance, ICountedEntry } from '../overview.types';
 import { findPreviousBalance } from './find-previous-balance.use-case';
 
