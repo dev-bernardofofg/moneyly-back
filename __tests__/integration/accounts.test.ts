@@ -332,7 +332,7 @@ describe('Opening balance', () => {
   it('carries the balance and later flows into the free balance', async () => {
     await spend(50, '2026-08-20'); // antes do saldo: já está nele
     await spend(30, '2026-09-10'); // período anterior, depois do saldo
-    await spend(100, new Date().toISOString().slice(0, 10));
+    await spend(100, spDayString(new Date()));
 
     const account = await request(app)
       .put(`/accounts/${defaultId}`)

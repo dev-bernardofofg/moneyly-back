@@ -95,11 +95,15 @@ describe('GET /overview/forecast', () => {
     due: Date,
     amount: number
   ) => {
-    const date = Array.from({ length: 120 }, (_, index) => dayOffset(index - 60)).find(
+    // Só passado e hoje: a API recusa data futura, e o ciclo de `due` pode ainda não ter aberto.
+    const cycleDay = Array.from({ length: 61 }, (_, index) => dayOffset(index - 60)).find(
       (candidate) =>
         invoiceDueDate(candidate, card.closingDay, card.dueDay).getTime() === due.getTime()
     );
-    await request(app)
+    let date = dayOffset(0);
+    if (cycleDay) date = cycleDay;
+
+    const res = await request(app)
       .post('/transactions/create')
       .set(auth())
       .send({
@@ -107,10 +111,16 @@ describe('GET /overview/forecast', () => {
         title: 'Compra',
         amount,
         category: categoryId,
-        date: spDayString(date!),
+        date: spDayString(date),
         accountId: card.id,
       })
       .expect(201);
+
+    if (cycleDay) return;
+    await db
+      .update(transactions)
+      .set({ billDueDate: due })
+      .where(eq(transactions.id, res.body.data.id));
   };
 
   const addRecurrence = (data: {
