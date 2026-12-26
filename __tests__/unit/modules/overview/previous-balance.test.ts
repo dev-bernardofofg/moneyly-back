@@ -55,6 +55,20 @@ describe('previousEquivalentDay', () => {
       to: sp(to),
     });
   });
+
+  it.each([
+    ['counting the days', '2026-12-25', '2026-11-22', '2026-11-25'],
+    ['clamping to the previous start', '2026-12-06', '2026-11-05', '2026-11-06'],
+  ])('reduces the period starts to the São Paulo day when %s', (_, today, from, to) => {
+    const late = (day: string) => new Date(`${day}T20:00:00.000Z`);
+    const current = { startDate: late('2026-12-05'), endDate: sp('2027-01-05') };
+    const previous = { startDate: late('2026-11-05'), endDate: sp('2026-12-05') };
+
+    expect(previousEquivalentDay(current, previous, sp(today))).toEqual({
+      from: sp(from),
+      to: sp(to),
+    });
+  });
 });
 
 describe('findPreviousBalance', () => {
