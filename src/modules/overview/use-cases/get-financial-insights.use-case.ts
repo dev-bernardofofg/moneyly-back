@@ -33,7 +33,7 @@ const getSamePoint = async (
     transactionRepository.sumFlowsInPeriodByCuts(userId, period.id, cuts.current),
     transactionRepository.sumFlowsInPeriodByCuts(userId, previous.id, cuts.previous),
   ]);
-  return toSamePoint(cuts.through, current, before);
+  return toSamePoint(cuts, current, before);
 };
 
 export const getFinancialInsightsUseCase = async (

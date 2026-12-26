@@ -1,7 +1,12 @@
 import { daysBetween, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { lastDayOf } from '@modules/financial-period';
-import type { IFlowRow } from '@modules/transaction';
-import type { ISamePoint, ISamePointCuts, ISamePointCutsInput } from '../overview.types';
+import type { IAccountFlowRow } from '@modules/transaction';
+import type {
+  ISamePoint,
+  ISamePointCoverage,
+  ISamePointCuts,
+  ISamePointCutsInput,
+} from '../overview.types';
 import { deltaOf } from './comparative-insights';
 import { nextDay } from './free-balance-dates';
 import { toFlow } from './period-insights';
@@ -24,12 +29,12 @@ export const samePointCuts = ({
     if (dataThrough && spMidnight(dataThrough) < limit) through = spMidnight(dataThrough);
     return { accountId: id, through };
   });
-  const [latest] = covered.map(({ through }) => through).sort((a, b) => b.getTime() - a.getTime());
-  if (!latest || latest < first) return null;
+  if (!covered.some(({ through }) => through >= first)) return null;
 
   const previous = spParts(previousStart);
   return {
-    through: latest,
+    start: first,
+    throughByAccount: new Map(covered.map(({ accountId, through }) => [accountId, through])),
     current: covered.map(({ accountId, through }) => ({ accountId, before: nextDay(through) })),
     // Deslocamento negativo vale: compra no cartão datada antes do início é do período.
     // Sem teto no fim do período anterior: a soma já filtra por periodId.
@@ -46,11 +51,16 @@ export const samePointCuts = ({
 };
 
 export const toSamePoint = (
-  through: Date,
-  current: IFlowRow[],
-  previous: IFlowRow[]
+  { start, throughByAccount }: ISamePointCoverage,
+  current: IAccountFlowRow[],
+  previous: IAccountFlowRow[]
 ): ISamePoint | null => {
   if (current.length === 0 || previous.length === 0) return null;
+  // Só conta com lançamento na comparação a data: conta parada em hoje mostraria um dia sem dado.
+  const through = [...current, ...previous]
+    .map(({ accountId }) => throughByAccount.get(accountId)!)
+    .reduce((latest, date) => (date > latest ? date : latest));
+  if (through < start) return null;
   const own = toFlow(current);
   const before = toFlow(previous);
   return {

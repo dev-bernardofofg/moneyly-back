@@ -13,18 +13,23 @@ const current = {
   today: sp('2026-12-25'),
 };
 const cut = (accountId: string, day: string) => ({ accountId, before: sp(day) });
-const row = (type: 'income' | 'expense', total: number, accountType = 'checking' as const) => ({
-  type,
-  total,
-  accountType,
+const coverage = (days: Record<string, string>) => ({
+  start: sp('2026-12-05'),
+  throughByAccount: new Map(Object.entries(days).map(([id, day]) => [id, sp(day)])),
 });
+const row = (
+  type: 'income' | 'expense',
+  total: number,
+  accountId = 'chk',
+  accountType: 'checking' | 'credit_card' = 'checking'
+) => ({ accountId, type, total, accountType });
 
 describe('samePointCuts', () => {
   it('cuts each account at its own statement, in both periods', () => {
     const accounts = [account('chk', '2026-12-20'), account('card', '2026-12-10')];
 
     expect(samePointCuts({ ...current, accounts })).toEqual({
-      through: sp('2026-12-20'),
+      ...coverage({ chk: '2026-12-20', card: '2026-12-10' }),
       current: [cut('chk', '2026-12-21'), cut('card', '2026-12-11')],
       previous: [cut('chk', '2026-11-21'), cut('card', '2026-11-11')],
     });
@@ -34,7 +39,7 @@ describe('samePointCuts', () => {
     const accounts = [account('chk', '2026-12-09'), account('cash', null)];
 
     expect(samePointCuts({ ...current, accounts })).toEqual({
-      through: sp('2026-12-25'),
+      ...coverage({ chk: '2026-12-09', cash: '2026-12-25' }),
       current: [cut('chk', '2026-12-10'), cut('cash', '2026-12-26')],
       previous: [cut('chk', '2026-11-10'), cut('cash', '2026-11-26')],
     });
@@ -45,7 +50,6 @@ describe('samePointCuts', () => {
 
     const result = samePointCuts({ ...current, accounts });
 
-    expect(result?.through).toEqual(sp('2026-12-09'));
     expect(result?.current).toContainEqual(cut('card', '2026-12-03'));
     expect(result?.previous).toContainEqual(cut('card', '2026-11-03'));
   });
@@ -59,8 +63,7 @@ describe('samePointCuts', () => {
     };
     const accounts = [account('chk', '2026-12-09'), account('card', '2026-11-20')];
 
-    expect(samePointCuts({ ...past, accounts })).toEqual({
-      through: sp('2026-12-04'),
+    expect(samePointCuts({ ...past, accounts })).toMatchObject({
       current: [cut('chk', '2026-12-05'), cut('card', '2026-11-21')],
       previous: [cut('chk', '2026-11-04'), cut('card', '2026-10-21')],
     });
@@ -87,7 +90,7 @@ describe('samePointCuts', () => {
     });
 
     expect(result).toEqual({
-      through: sp('2026-12-09'),
+      ...coverage({ chk: '2026-12-09' }),
       current: [cut('chk', '2026-12-10')],
       previous: [cut('chk', '2026-11-10')],
     });
@@ -95,9 +98,11 @@ describe('samePointCuts', () => {
 });
 
 describe('toSamePoint', () => {
+  const chk = coverage({ chk: '2026-12-09' });
+
   it('returns the change of income and expense', () => {
     const result = toSamePoint(
-      sp('2026-12-09'),
+      chk,
       [row('income', 520000), row('expense', 98000)],
       [row('income', 500000), row('expense', 144000)]
     );
@@ -111,11 +116,8 @@ describe('toSamePoint', () => {
 
   it('takes a card refund out of the expense', () => {
     const result = toSamePoint(
-      sp('2026-12-09'),
-      [
-        { type: 'expense', total: 10000, accountType: 'credit_card' },
-        { type: 'income', total: 2000, accountType: 'credit_card' },
-      ],
+      coverage({ card: '2026-12-09', chk: '2026-12-09' }),
+      [row('expense', 10000, 'card', 'credit_card'), row('income', 2000, 'card', 'credit_card')],
       [row('expense', 10000)]
     );
 
@@ -123,8 +125,26 @@ describe('toSamePoint', () => {
     expect(result?.incomeDeltaPct).toBeNull();
   });
 
+  it('dates the comparison by the latest cut among the accounts with rows', () => {
+    const result = toSamePoint(
+      coverage({ chk: '2026-12-09', card: '2026-12-20', sav: '2026-12-25' }),
+      [row('expense', 100)],
+      [row('expense', 100, 'card', 'credit_card')]
+    );
+
+    expect(result?.through).toBe('2026-12-20T03:00:00.000Z');
+  });
+
+  it('is null when the accounts with rows stop before the period', () => {
+    const cardRows = [row('expense', 100, 'card', 'credit_card')];
+
+    expect(
+      toSamePoint(coverage({ chk: '2026-12-20', card: '2026-12-02' }), cardRows, cardRows)
+    ).toBeNull();
+  });
+
   it('is null when one side has no rows', () => {
-    expect(toSamePoint(sp('2026-12-09'), [row('expense', 1)], [])).toBeNull();
-    expect(toSamePoint(sp('2026-12-09'), [], [row('expense', 1)])).toBeNull();
+    expect(toSamePoint(chk, [row('expense', 1)], [])).toBeNull();
+    expect(toSamePoint(chk, [], [row('expense', 1)])).toBeNull();
   });
 });

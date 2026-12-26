@@ -40,7 +40,9 @@ const account = (id: string, type: string, day: string | null, isActive = true) 
   return { id, type, dataThrough, isActive, closingDay: 25, dueDay: 5 };
 };
 const checking = (day: string | null) => account('chk', 'checking', day);
+const savings = (day: string | null) => account('sav', 'savings', day);
 const card = (day: string | null) => account('card', 'credit_card', day);
+const typeOf: Record<string, 'checking' | 'savings'> = { chk: 'checking', sav: 'savings' };
 
 type Row = readonly [periodId: string, date: string, accountId: string, total: number];
 let rows: Row[] = [];
@@ -54,8 +56,9 @@ const sumByCuts = (periodId: string, cuts: IAccountCut[]) =>
       )
     )
     .map(([, , accountId, total]) => ({
+      accountId,
       type: 'expense' as const,
-      accountType: accountId === 'chk' ? ('checking' as const) : ('credit_card' as const),
+      accountType: typeOf[accountId] || ('credit_card' as const),
       total,
     }));
 
@@ -120,8 +123,16 @@ describe('same point of the previous period in the insights', () => {
       { accountId: 'card', before: spMidnight(day) },
     ];
 
+    const through = spMidnight('2026-12-20');
+
     const result = toSamePoint(
-      spMidnight('2026-12-20'),
+      {
+        start: december.startDate,
+        throughByAccount: new Map([
+          ['chk', through],
+          ['card', through],
+        ]),
+      },
       sumByCuts('dec', shared('2026-12-21')),
       sumByCuts('nov', shared('2026-11-21'))
     );
@@ -144,19 +155,41 @@ describe('same point of the previous period in the insights', () => {
     });
   });
 
+  it('does not date the comparison by an account without rows', async () => {
+    storedAccounts(checking('2026-12-09'), savings(null));
+    rows = [
+      ['nov', '2026-11-08', 'chk', 10000],
+      ['dec', '2026-12-08', 'chk', 12000],
+    ];
+
+    await expect(samePointOf()).resolves.toMatchObject({ through: '2026-12-09T03:00:00.000Z' });
+  });
+
   it('counts card rows dated before the start on both sides', async () => {
     storedAccounts(checking('2026-12-09'), card('2026-12-02'));
     rows = [
       ['nov', '2026-10-28', 'card', 10000],
       ['nov', '2026-11-03', 'card', 7000],
+      ['nov', '2026-11-08', 'chk', 5000],
       ['dec', '2026-11-28', 'card', 12000],
       ['dec', '2026-12-04', 'card', 5000],
+      ['dec', '2026-12-08', 'chk', 6000],
     ];
 
     await expect(samePointOf()).resolves.toMatchObject({
       through: '2026-12-09T03:00:00.000Z',
       expenseDeltaPct: 20,
     });
+  });
+
+  it('is null when only a card that stops before the period has rows', async () => {
+    storedAccounts(checking('2026-12-09'), card('2026-12-02'));
+    rows = [
+      ['nov', '2026-10-28', 'card', 10000],
+      ['dec', '2026-11-28', 'card', 12000],
+    ];
+
+    await expect(samePointOf()).resolves.toBeNull();
   });
 
   it('cuts a past period at its last day', async () => {

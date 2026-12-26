@@ -100,7 +100,7 @@ export interface ITransactionRepository {
     userId: string,
     periodId: string,
     cuts: IAccountCut[]
-  ): Promise<IFlowRow[]>;
+  ): Promise<IAccountFlowRow[]>;
   sumSignedSince(userId: string, accountId: string, since: Date): Promise<number>;
   sumCardBillByDue(userId: string, accountIds: string[], from: Date): Promise<CardDueTotal[]>;
   findBillLines(userId: string, accountIds: string[]): Promise<BillLineRow[]>;
@@ -144,6 +144,9 @@ export interface IFlowRow {
   type: 'income' | 'expense';
   accountType: PeriodCategoryTotal['accountType'];
   total: number;
+}
+export interface IAccountFlowRow extends IFlowRow {
+  accountId: string;
 }
 export type CardDueTotal = { accountId: string; due: Date; total: number };
 export type BillLineRow = Pick<

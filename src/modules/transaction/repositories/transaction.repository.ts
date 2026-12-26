@@ -41,7 +41,7 @@ import type {
   AccountCategoryTotal,
   BillLineRow,
   CardDueTotal,
-  IFlowRow,
+  IAccountFlowRow,
   ITransactionRepository,
   LinkedTransactionRow,
   PeriodCategoryTotal,
@@ -407,7 +407,7 @@ export const transactionRepository = {
     userId: string,
     periodId: string,
     cuts: IAccountCut[]
-  ): Promise<IFlowRow[]> {
+  ): Promise<IAccountFlowRow[]> {
     // or() vazio some do where e a soma levaria o período inteiro.
     if (cuts.length === 0) return [];
     const beforeCut = cuts.map(({ accountId, before }) =>
@@ -415,6 +415,7 @@ export const transactionRepository = {
     );
     const rows = await db
       .select({
+        accountId: transactions.accountId,
         type: transactions.type,
         accountType: accounts.type,
         total: sum(transactions.amount),
@@ -424,7 +425,7 @@ export const transactionRepository = {
       .where(
         and(eq(transactions.userId, userId), eq(transactions.periodId, periodId), or(...beforeCut))
       )
-      .groupBy(transactions.type, accounts.type);
+      .groupBy(transactions.accountId, transactions.type, accounts.type);
     return rows.map((row) => ({ ...row, total: Number(row.total) }));
   },
 

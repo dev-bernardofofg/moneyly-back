@@ -357,9 +357,14 @@ export interface ISamePointCutsInput {
   accounts: Pick<Account, 'id' | 'dataThrough'>[];
 }
 
-export interface ISamePointCuts {
-  // O corte mais recente entre as contas.
-  through: Date;
+export interface ISamePointCoverage {
+  // Início do período pedido: uma comparação que para antes dele não é exibida.
+  start: Date;
+  // Até que dia cada conta é comparada.
+  throughByAccount: Map<string, Date>;
+}
+
+export interface ISamePointCuts extends ISamePointCoverage {
   current: IAccountCut[];
   previous: IAccountCut[];
 }

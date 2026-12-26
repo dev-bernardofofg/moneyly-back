@@ -64,6 +64,12 @@ describe('GET /overview/insights samePoint', () => {
       .send({ type: 'credit_card', name: 'Cartão Mesmo Ponto', closingDay: 25, dueDay: 5 })
       .expect(201);
     cardId = card.body.data.id;
+    // Sem extrato e sem lançamento: não pode puxar o `through` para hoje.
+    await request(app)
+      .post('/accounts')
+      .set(auth)
+      .send({ type: 'savings', name: 'Caixinha Mesmo Ponto' })
+      .expect(201);
     const category = await request(app)
       .post('/categories/create')
       .set(auth)

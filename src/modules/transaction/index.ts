@@ -18,6 +18,7 @@ export type {
 export type {
   AccountCategoryTotal,
   CardDueTotal,
+  IAccountFlowRow,
   IFlowRow,
   PeriodCategoryTotal,
 } from './repositories/ITransactionRepository';
