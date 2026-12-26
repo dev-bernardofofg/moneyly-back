@@ -5,6 +5,7 @@
 
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
+import { sumAmounts } from '@core/helpers/amount';
 import { spDayString, spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { db } from '@infra/db';
 import {
@@ -17,6 +18,7 @@ import {
   transfers,
 } from '@infra/db/schema';
 import { invoiceDueDate } from '@modules/account/helpers/billing-date';
+import type { FreeBalanceEventKind, IFreeBalanceEvent } from '@modules/overview/overview.types';
 import { calculateNextExecution } from '@modules/recurring-transaction/helpers/execution-dates';
 import { overtimeMonthForSalary } from '@modules/recurring-transaction/helpers/occurrences';
 import { app } from '../../src/server';
@@ -247,6 +249,23 @@ describe('GET /overview/forecast', () => {
       events: expect.any(Array),
       previous: null,
     });
+
+    const events: IFreeBalanceEvent[] = freeBalance.events;
+    const sumOf = (kind: FreeBalanceEventKind) =>
+      sumAmounts(events.filter((event) => event.kind === kind));
+    expect(sumOf('income')).toBe(freeBalance.components.otherIncome);
+    expect(sumOf('recurring_expense')).toBe(freeBalance.components.recurringExpense);
+    expect(sumOf('card_bill')).toBe(freeBalance.components.cardBills);
+    // A fatura do mês seguinte fica em committedAfter, fora da lista.
+    expect(events.filter(({ kind }) => kind === 'card_bill')).toEqual([
+      {
+        date: billDue.toISOString(),
+        kind: 'card_bill',
+        name: expect.any(String),
+        amount: 40000,
+        accountId: card.id,
+      },
+    ]);
   });
 
   const addPassedSalary = (passed: Date) => {
