@@ -1,3 +1,4 @@
+import { logger } from '@core/lib/logger';
 import { financialPeriodService } from '@modules/financial-period/financial-period.service';
 import { previousEquivalentDay } from '@modules/overview/helpers/previous-equivalent-day';
 import { freeBalanceSnapshotRepository } from '@modules/overview/repositories/free-balance-snapshot.repository';
@@ -81,5 +82,18 @@ describe('findPreviousBalance', () => {
       total: 105000,
       confidence: 'medium',
     });
+  });
+
+  it.each([
+    ['the snapshot read', () => snapshots.findLatestBetween],
+    ['the period read', () => periods.getRecentPeriods],
+  ])('is null and logs when %s fails', async (_, read) => {
+    const error = new Error('db down');
+    read().mockRejectedValue(error);
+    const log = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+
+    await expect(findPreviousBalance('u1', sp('2026-12-25'))).resolves.toBeNull();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('u1'), error);
+    log.mockRestore();
   });
 });
