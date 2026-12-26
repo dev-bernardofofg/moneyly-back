@@ -37,6 +37,7 @@ describe('free balance snapshots', () => {
   });
 
   it('returns the latest day inside the range', async () => {
+    await freeBalanceSnapshotRepository.upsert({ userId, day, total: 250, confidence: 'medium' });
     await freeBalanceSnapshotRepository.upsert({
       userId,
       day: later,
