@@ -2,7 +2,7 @@ import { spMidnight } from '@core/helpers/dates';
 import {
   materializedOccurrenceKeys,
   unpaidOccurrences,
-} from '@modules/overview/helpers/occurrence-key';
+} from '@modules/recurring-transaction/helpers/occurrence-key';
 
 const day = (value: string) => spMidnight(value);
 const salary = {

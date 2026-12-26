@@ -1,13 +1,7 @@
 import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth';
 import type { FORECAST_CONFIDENCES } from '@infra/db/schema.constants';
-import type {
-  Account,
-  CardBillPayment,
-  Category,
-  RecurringTransaction,
-  Transaction,
-} from '@infra/db/schema.types';
+import type { Account, CardBillPayment, Category } from '@infra/db/schema.types';
 import type { AccountFreshness } from '@modules/account';
 import type {
   CategoryChartData,
@@ -419,10 +413,3 @@ export interface PeriodOccurrence {
   date: string;
   categoryId: string;
 }
-
-export type LinkedTransaction = Pick<Transaction, 'recurringTransactionId' | 'date'>;
-
-export type OccurrenceRecurrence = Pick<
-  RecurringTransaction,
-  'id' | 'dayOfMonth' | 'nextExecution' | 'frequency'
->;

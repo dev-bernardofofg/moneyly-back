@@ -8,6 +8,11 @@ export { calculateFirstExecution, calculateNextExecution } from './helpers/execu
 export type { RecurrenceSchedule, RecurringFrequency } from './recurring-transaction.types';
 export { findSalary, occurrencesBetween, overtimeMonthForSalary } from './helpers/occurrences';
 export {
+  getOccurrenceKey,
+  materializedOccurrenceKeys,
+  unpaidOccurrences,
+} from './helpers/occurrence-key';
+export {
   isMonthlyIncome,
   pickSalaryRecurrence,
   salaryOccurrenceNear,

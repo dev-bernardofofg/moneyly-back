@@ -8,19 +8,17 @@ import {
 import { listAccountsUseCase } from '@modules/account-management';
 import {
   findSalary,
+  getOccurrenceKey,
+  materializedOccurrenceKeys,
   occurrencesBetween,
   recurringTransactionRepository,
   SALARY_MATCH_DAYS,
+  unpaidOccurrences,
 } from '@modules/recurring-transaction';
 import { projectedInstallments, transactionRepository } from '@modules/transaction';
 import { requireUser } from '@modules/user';
 import { carryCreditToNextBill, toDueBills } from '../helpers/card-bills';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
-import {
-  getOccurrenceKey,
-  materializedOccurrenceKeys,
-  unpaidOccurrences,
-} from '../helpers/occurrence-key';
 import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
 import { buildFreeBalanceEvents } from '../helpers/free-balance-events';
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
