@@ -1,4 +1,4 @@
-import type { CardUnpostedRow, PeriodCategoryTotal } from '@modules/transaction';
+import type { CardUnpostedRow, IFlowRow, PeriodCategoryTotal } from '@modules/transaction';
 import type {
   BuildPeriodInsightsInput,
   CategoryPeriodAccumulator,
@@ -23,6 +23,18 @@ export const toUnpostedTotals = (
     }))
   );
 
+export const toFlow = (rows: IFlowRow[]): PeriodFlow => {
+  const flow = { income: 0, expense: 0 };
+  for (const row of rows) {
+    // Entrada em cartão é estorno: abate o gasto, não é dinheiro que entrou (igual ao flowTotals).
+    if (row.type === 'income' && row.accountType === 'credit_card') flow.expense -= row.total;
+    else flow[row.type] += row.total;
+  }
+  // Estorno maior que o gasto: a sobra conta como entrada, a saída não fica negativa.
+  if (flow.expense < 0) return { income: flow.income - flow.expense, expense: 0 };
+  return flow;
+};
+
 /**
  * Tudo por período financeiro (periodId), não por data: compra no cartão conta no período em que
  * a fatura fecha. A média usa só os períodos anteriores com movimento, para o começo do histórico
@@ -35,22 +47,14 @@ export function buildPeriodInsights({
   upcomingExpense,
   isOpen,
 }: BuildPeriodInsightsInput) {
-  const flows = new Map<string, PeriodFlow>();
+  const rowsByPeriod = new Map<string, PeriodCategoryTotal[]>();
   for (const row of totals) {
-    let entry = flows.get(row.periodId);
-    if (!entry) entry = { income: 0, expense: 0 };
-    // Entrada em cartão é estorno: abate o gasto, não é dinheiro que entrou (igual ao flowTotals).
-    if (row.type === 'income' && row.accountType === 'credit_card') entry.expense -= row.total;
-    else entry[row.type] += row.total;
-    flows.set(row.periodId, entry);
+    let rows = rowsByPeriod.get(row.periodId);
+    if (!rows) rows = [];
+    rows.push(row);
+    rowsByPeriod.set(row.periodId, rows);
   }
-  const flowOf = (id: string): PeriodFlow => {
-    const flow = flows.get(id);
-    if (!flow) return { income: 0, expense: 0 };
-    // Estorno maior que o gasto: a sobra conta como entrada, a saída não fica negativa.
-    if (flow.expense < 0) return { income: flow.income - flow.expense, expense: 0 };
-    return flow;
-  };
+  const flowOf = (id: string): PeriodFlow => toFlow(rowsByPeriod.get(id) || []);
 
   const selected = periods.find((period) => period.id === selectedId)!;
   const own = flowOf(selectedId);

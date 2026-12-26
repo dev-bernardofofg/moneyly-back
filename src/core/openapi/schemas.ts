@@ -330,6 +330,14 @@ export const FinancialInsightsSchema = registry.register(
       deltaPct: z.number().nullable(),
       signal,
       periodsCompared: z.number().int(),
+      // Cortado em `through`, contra os mesmos dias do período anterior; null sem o que comparar.
+      samePoint: z
+        .object({
+          through: isoDate,
+          incomeDeltaPct: z.number().nullable(),
+          expenseDeltaPct: z.number().nullable(),
+        })
+        .nullable(),
     }),
     history: z.array(
       z.object({
@@ -636,6 +644,24 @@ export const ForecastResponseSchema = registry.register(
       committedAfter: money,
       // Soma dos informados que superaram as compras e entraram em cardBills; null se nenhum.
       informedBills: z.object({ amount: money, informedAt: isoDate }).nullable(),
+      // Itens já somados em total, faturas por cartão e vencimento; o próximo salário não entra.
+      events: z.array(
+        z.object({
+          date: isoDate,
+          kind: z.enum(['income', 'recurring_expense', 'card_bill']),
+          name: z.string(),
+          amount: money,
+          accountId: z.string().uuid().nullable(),
+        })
+      ),
+      // Valor guardado no mesmo dia do período anterior (ou até 3 dias antes); null sem registro.
+      previous: z
+        .object({
+          date: isoDate,
+          total: money,
+          confidence: z.enum(['low', 'medium', 'high']),
+        })
+        .nullable(),
     }),
   })
 );

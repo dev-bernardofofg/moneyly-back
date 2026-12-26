@@ -7,6 +7,7 @@ import {
 } from '@modules/notification';
 import { reconcileRowPeriods } from '@modules/financial-period';
 import { syncCdiRates } from '@modules/market-rate';
+import { saveFreeBalanceSnapshots } from '@modules/overview';
 import { processRecurringTransactions } from '@modules/recurring-transaction';
 import { cleanupStaleData } from '../../../src/jobs/cleanup-stale-data';
 
@@ -21,6 +22,9 @@ jest.mock('@modules/notification', () => ({
   processCardBillReminders: jest.fn(),
   processCheckInReminders: jest.fn(),
   processSpendingAlerts: jest.fn(),
+}));
+jest.mock('@modules/overview', () => ({
+  saveFreeBalanceSnapshots: jest.fn(),
 }));
 jest.mock('../../../src/jobs/cleanup-stale-data', () => ({
   cleanupStaleData: jest.fn(),
@@ -37,6 +41,7 @@ describe('runScheduledJobs', () => {
 
     expect(processRecurringTransactions).toHaveBeenCalledTimes(1);
     expect(reconcileRowPeriods).toHaveBeenCalledTimes(1);
+    expect(saveFreeBalanceSnapshots).toHaveBeenCalledTimes(1);
     expect(processBillReminders).toHaveBeenCalledTimes(1);
     expect(processCardBillReminders).toHaveBeenCalledTimes(1);
     expect(processCheckInReminders).toHaveBeenCalledTimes(1);

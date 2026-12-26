@@ -9,6 +9,7 @@ import type {
   companies,
   deviceRegistrations,
   financialPeriods,
+  freeBalanceSnapshots,
   goalMilestones,
   goals,
   notifications,
@@ -55,5 +56,6 @@ export type NewAccount = typeof accounts.$inferInsert;
 export type Company = typeof companies.$inferSelect;
 export type NewCompany = typeof companies.$inferInsert;
 export type NewCdiRate = typeof cdiRates.$inferInsert;
+export type FreeBalanceSnapshot = typeof freeBalanceSnapshots.$inferSelect;
 export type OvertimeRecord = typeof overtimeRecords.$inferSelect;
 export type NewOvertimeRecord = typeof overtimeRecords.$inferInsert;

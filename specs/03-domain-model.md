@@ -101,6 +101,10 @@ Fonte de verdade: `src/infra/db/schema.ts` (Drizzle). Atualizar este doc quando 
 
 `id` · `userId`→users (cascade) · `accountId`→accounts · `dueDate` · `amount` int centavos (`>= 0`) · `informedAt` · `createdAt`. Único em `(accountId, dueDate)`. Quanto o usuário disse faltar pagar da fatura aberta; o saldo livre usa o informado no lugar do estimado.
 
+### `free_balance_snapshots` (Saldo Livre diário)
+
+`id` · `userId`→users (cascade) · `day` timestamp (meia-noite de São Paulo) · `total` int centavos (pode ser negativo) · `confidence` `low|medium|high` (CHECK no banco) · `createdAt` · `updatedAt`. Único em `(userId, day)`. Gravada pelo job `free balance snapshots` do cron diário, depois das recorrências e da reconciliação de períodos, para quem já passou do primeiro acesso; rodar de novo no mesmo dia atualiza a linha, e a falha em um usuário não impede os demais. `GET /overview/forecast` lê daqui o `freeBalance.previous`. Não há como preencher dias passados. Some junto com o usuário (cascade) e é apagada por `db:reset-user`. Migration `0035`.
+
 ### `cdi_rates`
 
 `date` (PK) · `rate` decimal(12,8), % ao dia da série 12 do SGS · `createdAt`. Global, não pertence a usuário. Só tem dia útil.
@@ -115,7 +119,7 @@ Fonte de verdade: `src/infra/db/schema.ts` (Drizzle). Atualizar este doc quando 
 
 ## Relacionamentos chave
 
-- `users` 1—N `transactions`, `categories`, `budgets`, `goals`, `financialPeriods`, `refreshTokens`, `recurringTransactions`, `categoryPreferences`, `companies`, `overtimeRecords`.
+- `users` 1—N `transactions`, `categories`, `budgets`, `goals`, `financialPeriods`, `refreshTokens`, `recurringTransactions`, `categoryPreferences`, `companies`, `overtimeRecords`, `freeBalanceSnapshots`.
 - `transactions` N—1 `users`, `categories`, `financialPeriods`; FK nullable → `recurringTransactions`, `overtimeRecords`.
 - `goals` 1—N `goalMilestones`.
 - `companies` 1—N `overtimeRecords`.

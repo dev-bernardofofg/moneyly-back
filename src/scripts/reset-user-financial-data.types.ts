@@ -9,6 +9,7 @@ export interface ResetCounts {
   budgets: number;
   overtimeLinks: number;
   accounts: number;
+  balanceSnapshots: number;
 }
 
 export interface ResetOptions {

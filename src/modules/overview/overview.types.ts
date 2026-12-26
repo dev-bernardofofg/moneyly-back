@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth';
+import type { FORECAST_CONFIDENCES } from '@infra/db/schema.constants';
 import type {
   CardBillPayment,
   Category,
@@ -127,7 +128,14 @@ export interface DashboardPreviews {
   comparison: DashboardComparisonPreview;
 }
 
-export type ForecastConfidence = 'low' | 'medium' | 'high';
+export type ForecastConfidence = (typeof FORECAST_CONFIDENCES)[number];
+
+export interface IFreeBalanceSnapshotInput {
+  userId: string;
+  day: Date;
+  total: number;
+  confidence: ForecastConfidence;
+}
 
 export interface FreeBalanceInput {
   accountsBalance: number;
@@ -275,6 +283,36 @@ export interface CardBillAmounts {
   categories: CardBillCategory[];
 }
 
+export type FreeBalanceEventKind = 'income' | 'recurring_expense' | 'card_bill';
+
+export interface IFreeBalanceEvent {
+  date: string;
+  kind: FreeBalanceEventKind;
+  name: string;
+  amount: number;
+  accountId: string | null;
+}
+
+export interface ICountedEntry {
+  type: 'income' | 'expense';
+  amount: number;
+  date: Date;
+  name: string;
+  accountId: string | null;
+}
+
+// Os dois extremos entram na busca.
+export interface IDayWindow {
+  from: Date;
+  to: Date;
+}
+
+export interface IPreviousBalance {
+  date: string;
+  total: number;
+  confidence: ForecastConfidence;
+}
+
 export interface FreeBalance {
   total: number;
   until: string;
@@ -283,6 +321,8 @@ export interface FreeBalance {
   nextPayment: NextPayment | null;
   committedAfter: number;
   informedBills: InformedBillsSummary | null;
+  events: IFreeBalanceEvent[];
+  previous: IPreviousBalance | null;
 }
 
 export interface SalaryPayment {
@@ -341,6 +381,28 @@ export interface CategoryPeriodAccumulator {
   name: string;
   amount: number;
   previousTotal: number;
+}
+
+export interface ICutoffInput {
+  start: Date;
+  // Exclusivo, como o `endDate` do período.
+  end: Date;
+  previousStart: Date;
+  today: Date;
+  coveredThrough: Date | null;
+}
+
+export interface ISamePointCutoff {
+  through: Date;
+  // Limites exclusivos das somas de cada lado.
+  before: Date;
+  previousBefore: Date;
+}
+
+export interface ISamePoint {
+  through: string;
+  incomeDeltaPct: number | null;
+  expenseDeltaPct: number | null;
 }
 
 export interface PeriodOccurrence {

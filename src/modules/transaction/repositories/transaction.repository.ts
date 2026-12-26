@@ -10,6 +10,7 @@ import {
   isNotNull,
   isNull,
   like,
+  lt,
   lte,
   ne,
   or,
@@ -39,6 +40,7 @@ import type {
   AccountCategoryTotal,
   BillLineRow,
   CardDueTotal,
+  IFlowRow,
   ITransactionRepository,
   LinkedTransactionRow,
   PeriodCategoryTotal,
@@ -398,6 +400,30 @@ export const transactionRepository = {
         categories.name
       );
     return rows.map((row) => ({ ...row, periodId: row.periodId!, total: Number(row.total) }));
+  },
+
+  async sumFlowsInPeriodBefore(
+    userId: string,
+    periodId: string,
+    before: Date
+  ): Promise<IFlowRow[]> {
+    const rows = await db
+      .select({
+        type: transactions.type,
+        accountType: accounts.type,
+        total: sum(transactions.amount),
+      })
+      .from(transactions)
+      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.periodId, periodId),
+          lt(transactions.date, before)
+        )
+      )
+      .groupBy(transactions.type, accounts.type);
+    return rows.map((row) => ({ ...row, total: Number(row.total) }));
   },
 
   async sumSignedSince(userId: string, accountId: string, since: Date): Promise<number> {

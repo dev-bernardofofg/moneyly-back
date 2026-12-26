@@ -5,6 +5,7 @@
 
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
+import { sumAmounts } from '@core/helpers/amount';
 import { spDayString, spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { db } from '@infra/db';
 import {
@@ -17,6 +18,7 @@ import {
   transfers,
 } from '@infra/db/schema';
 import { invoiceDueDate } from '@modules/account/helpers/billing-date';
+import type { FreeBalanceEventKind, IFreeBalanceEvent } from '@modules/overview/overview.types';
 import { calculateNextExecution } from '@modules/recurring-transaction/helpers/execution-dates';
 import { overtimeMonthForSalary } from '@modules/recurring-transaction/helpers/occurrences';
 import { app } from '../../src/server';
@@ -39,6 +41,8 @@ const zeroFreeBalance = {
   components: { accountsBalance: 0, otherIncome: 0, recurringExpense: 0, cardBills: 0 },
   committedAfter: 0,
   informedBills: null,
+  events: [],
+  previous: null,
 };
 
 describe('GET /overview/forecast', () => {
@@ -91,11 +95,15 @@ describe('GET /overview/forecast', () => {
     due: Date,
     amount: number
   ) => {
-    const date = Array.from({ length: 120 }, (_, index) => dayOffset(index - 60)).find(
+    // Só passado e hoje: a API recusa data futura, e o ciclo de `due` pode ainda não ter aberto.
+    const cycleDay = Array.from({ length: 61 }, (_, index) => dayOffset(index - 60)).find(
       (candidate) =>
         invoiceDueDate(candidate, card.closingDay, card.dueDay).getTime() === due.getTime()
     );
-    await request(app)
+    let date = dayOffset(0);
+    if (cycleDay) date = cycleDay;
+
+    const res = await request(app)
       .post('/transactions/create')
       .set(auth())
       .send({
@@ -103,10 +111,16 @@ describe('GET /overview/forecast', () => {
         title: 'Compra',
         amount,
         category: categoryId,
-        date: spDayString(date!),
+        date: spDayString(date),
         accountId: card.id,
       })
       .expect(201);
+
+    if (cycleDay) return;
+    await db
+      .update(transactions)
+      .set({ billDueDate: due })
+      .where(eq(transactions.id, res.body.data.id));
   };
 
   const addRecurrence = (data: {
@@ -242,7 +256,26 @@ describe('GET /overview/forecast', () => {
       },
       committedAfter: 25000,
       informedBills: null,
+      events: expect.any(Array),
+      previous: null,
     });
+
+    const events: IFreeBalanceEvent[] = freeBalance.events;
+    const sumOf = (kind: FreeBalanceEventKind) =>
+      sumAmounts(events.filter((event) => event.kind === kind));
+    expect(sumOf('income')).toBe(freeBalance.components.otherIncome);
+    expect(sumOf('recurring_expense')).toBe(freeBalance.components.recurringExpense);
+    expect(sumOf('card_bill')).toBe(freeBalance.components.cardBills);
+    // A fatura do mês seguinte fica em committedAfter, fora da lista.
+    expect(events.filter(({ kind }) => kind === 'card_bill')).toEqual([
+      {
+        date: billDue.toISOString(),
+        kind: 'card_bill',
+        name: expect.any(String),
+        amount: 40000,
+        accountId: card.id,
+      },
+    ]);
   });
 
   const addPassedSalary = (passed: Date) => {

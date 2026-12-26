@@ -16,6 +16,7 @@ import {
   cardBillPayments,
   cardOpenBills,
   categories,
+  freeBalanceSnapshots,
   overtimeRecords,
   recurringTransactions,
   transactions,
@@ -108,6 +109,12 @@ export async function resetUserFinancialData(
         .from(accounts)
         .where(and(eq(accounts.userId, userId), hasAccountState))
     );
+    const balanceSnapshotsCount = await count(
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(freeBalanceSnapshots)
+        .where(eq(freeBalanceSnapshots.userId, userId))
+    );
 
     const counts: ResetCounts = {
       transactions: transactionsCount,
@@ -120,6 +127,7 @@ export async function resetUserFinancialData(
       budgets: budgetsCount,
       overtimeLinks: overtimeLinksCount,
       accounts: accountsCount,
+      balanceSnapshots: balanceSnapshotsCount,
     };
 
     if (!options.confirm) return counts;
@@ -134,6 +142,7 @@ export async function resetUserFinancialData(
     await tx.delete(cardBillPayments).where(eq(cardBillPayments.userId, userId));
     await tx.delete(cardOpenBills).where(eq(cardOpenBills.userId, userId));
     await tx.delete(billPaymentOutflows).where(eq(billPaymentOutflows.userId, userId));
+    await tx.delete(freeBalanceSnapshots).where(eq(freeBalanceSnapshots.userId, userId));
     await tx.delete(recurringTransactions).where(eq(recurringTransactions.userId, userId));
     await tx
       .delete(budgets)
@@ -182,6 +191,7 @@ async function main() {
   console.log(`Orçamentos dessas categorias: ${counts.budgets}`);
   console.log(`Horas extras desvinculadas: ${counts.overtimeLinks}`);
   console.log(`Contas com saldo inicial/cobertura limpos: ${counts.accounts}`);
+  console.log(`Saldos livres guardados: ${counts.balanceSnapshots}`);
   console.log(
     confirm ? 'Dados removidos.' : 'Nada foi alterado. Rode com --confirm para apagar de fato.'
   );

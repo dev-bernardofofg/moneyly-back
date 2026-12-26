@@ -5,6 +5,7 @@ import {
 } from '@modules/notification';
 import { reconcileRowPeriods } from '@modules/financial-period';
 import { syncCdiRates } from '@modules/market-rate';
+import { saveFreeBalanceSnapshots } from '@modules/overview';
 import { processRecurringTransactions } from '@modules/recurring-transaction';
 import { cleanupStaleData } from './cleanup-stale-data';
 
@@ -12,6 +13,7 @@ import { cleanupStaleData } from './cleanup-stale-data';
 export const SCHEDULED_JOBS = [
   { name: 'recurring transactions', run: processRecurringTransactions },
   { name: 'row period reconciliation', run: reconcileRowPeriods },
+  { name: 'free balance snapshots', run: saveFreeBalanceSnapshots },
   { name: 'bill reminders', run: processBillReminders },
   { name: 'card bill reminders', run: processCardBillReminders },
   { name: 'check-in reminders', run: processCheckInReminders },

@@ -2,6 +2,7 @@ import { cardBillPaymentRepository } from '@modules/account/repositories/card-bi
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { listAccountsUseCase } from '@modules/account-management/use-cases/account.use-cases';
 import { getWindow } from '@modules/overview/helpers/free-balance-window';
+import { findPreviousBalance } from '@modules/overview/use-cases/find-previous-balance.use-case';
 import { getFreeBalanceUseCase } from '@modules/overview/use-cases/get-free-balance.use-case';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
@@ -13,6 +14,7 @@ jest.mock('@modules/account/repositories/card-bill-payment.repository');
 jest.mock('@modules/account/repositories/card-open-bill.repository');
 jest.mock('@modules/account-management/use-cases/account.use-cases');
 jest.mock('@modules/overview/helpers/free-balance-window');
+jest.mock('@modules/overview/use-cases/find-previous-balance.use-case');
 jest.mock('@modules/recurring-transaction/repositories/recurring-transaction.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/use-cases/projected-installments.use-case');
@@ -36,6 +38,7 @@ const checking = (currentBalance: number | null = 100000) => ({
 
 const card = () => ({
   id: CARD,
+  name: 'Nubank',
   type: 'credit_card',
   isDefault: false,
   currentBalance: null,
@@ -46,6 +49,7 @@ const card = () => ({
 
 const monthlyExpense = (amount: number, nextExecution: Date) => ({
   id: 'rec-1',
+  title: 'Aluguel',
   type: 'expense',
   amount,
   frequency: 'monthly',
@@ -79,6 +83,7 @@ beforeEach(() => {
   mockedPayments.findByAccountIds.mockResolvedValue([]);
   (projectedInstallments as jest.Mock).mockResolvedValue([]);
   (getWindow as jest.Mock).mockResolvedValue({ until: WINDOW_END, end: WINDOW_END });
+  (findPreviousBalance as jest.Mock).mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -153,6 +158,50 @@ describe('getFreeBalanceUseCase', () => {
 
     expect(result.components.cardBills).toBe(45000);
     expect(result.informedBills).not.toBeNull();
+  });
+
+  it('lists events that add up to the total, pending past ones included', async () => {
+    mockedAccounts.mockResolvedValue([
+      { ...checking(), dataThrough: new Date('2026-03-01T03:00:00.000Z') },
+      card(),
+    ]);
+    mockedRecurring.findByUserId.mockResolvedValue([
+      { ...monthlyExpense(5000, new Date('2026-03-05T03:00:00.000Z')), dayOfMonth: 5 },
+    ] as never);
+    mockedTransactions.sumCardBillByDue.mockResolvedValue([
+      { accountId: CARD, due: new Date('2026-03-05T03:00:00.000Z'), total: 7000 },
+    ] as never);
+
+    const result = await getFreeBalanceUseCase(USER);
+    const sumOf = (kind: string) =>
+      result.events
+        .filter((event) => event.kind === kind)
+        .reduce((total, event) => total + event.amount, 0);
+
+    expect(sumOf('recurring_expense')).toBe(5000);
+    expect(sumOf('card_bill')).toBe(7000);
+    expect(result.total).toBe(
+      result.components.accountsBalance +
+        sumOf('income') -
+        sumOf('recurring_expense') -
+        sumOf('card_bill')
+    );
+    expect(result.events.map(({ name, accountId }) => [name, accountId])).toEqual(
+      expect.arrayContaining([
+        ['Aluguel', 'checking-1'],
+        ['Nubank', CARD],
+      ])
+    );
+  });
+
+  it('returns the balance stored for the same day of the previous period', async () => {
+    const previous = { date: '2026-02-10T03:00:00.000Z', total: 90000, confidence: 'high' };
+    (findPreviousBalance as jest.Mock).mockResolvedValue(previous);
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.previous).toEqual(previous);
+    expect(findPreviousBalance).toHaveBeenCalledWith(USER, TODAY);
   });
 
   it('has low confidence without a salary or an opening balance', async () => {
