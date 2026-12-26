@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth';
+import type { FORECAST_CONFIDENCES } from '@infra/db/schema.constants';
 import type {
   CardBillPayment,
   Category,
@@ -127,7 +128,14 @@ export interface DashboardPreviews {
   comparison: DashboardComparisonPreview;
 }
 
-export type ForecastConfidence = 'low' | 'medium' | 'high';
+export type ForecastConfidence = (typeof FORECAST_CONFIDENCES)[number];
+
+export interface IFreeBalanceSnapshotInput {
+  userId: string;
+  day: Date;
+  total: number;
+  confidence: ForecastConfidence;
+}
 
 export interface FreeBalanceInput {
   accountsBalance: number;

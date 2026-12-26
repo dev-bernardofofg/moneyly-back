@@ -10,6 +10,7 @@ import {
   categories,
   companies,
   financialPeriods,
+  freeBalanceSnapshots,
   goals,
   overtimeRecords,
   recurringTransactions,
@@ -162,6 +163,12 @@ async function seedUser(label: string) {
     date: DATA_THROUGH,
     externalId: `outflow-${label}`,
   });
+  await db.insert(freeBalanceSnapshots).values({
+    userId: user.id,
+    day: DATA_THROUGH,
+    total: 120000,
+    confidence: 'high',
+  });
 
   const company = one(
     await db
@@ -209,6 +216,7 @@ async function snapshot(userId: string) {
     periods,
     buds,
     metas,
+    balances,
   ] = await Promise.all([
     db.select().from(transactions).where(eq(transactions.userId, userId)),
     db.select().from(transfers).where(eq(transfers.userId, userId)),
@@ -223,6 +231,7 @@ async function snapshot(userId: string) {
     db.select().from(financialPeriods).where(eq(financialPeriods.userId, userId)),
     db.select().from(budgets).where(eq(budgets.userId, userId)),
     db.select().from(goals).where(eq(goals.userId, userId)),
+    db.select().from(freeBalanceSnapshots).where(eq(freeBalanceSnapshots.userId, userId)),
   ]);
   return {
     txs,
@@ -238,6 +247,7 @@ async function snapshot(userId: string) {
     periods,
     buds,
     metas,
+    balances,
   };
 }
 
@@ -266,6 +276,7 @@ describe('resetUserFinancialData', () => {
       budgets: 1,
       overtimeLinks: 1,
       accounts: 1,
+      balanceSnapshots: 1,
     });
     expect(await snapshot(target.user.id)).toEqual(before);
   });
@@ -286,6 +297,7 @@ describe('resetUserFinancialData', () => {
       budgets: 1,
       overtimeLinks: 1,
       accounts: 1,
+      balanceSnapshots: 1,
     });
     const after = await snapshot(target.user.id);
     expect(after.txs).toHaveLength(0);
@@ -295,6 +307,7 @@ describe('resetUserFinancialData', () => {
     expect(after.outflows).toHaveLength(0);
     expect(after.recurring).toHaveLength(0);
     expect(after.cats).toHaveLength(0);
+    expect(after.balances).toHaveLength(0);
     expect(await snapshot(other.user.id)).toEqual(otherBefore);
   });
 

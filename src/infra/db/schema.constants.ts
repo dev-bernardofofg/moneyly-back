@@ -12,3 +12,4 @@ export const NOTIFICATION_TYPES = [
   'check_in_reminder',
 ] as const;
 export const NOTIFICATION_SEVERITIES = ['info', 'warning', 'danger'] as const;
+export const FORECAST_CONFIDENCES = ['low', 'medium', 'high'] as const;

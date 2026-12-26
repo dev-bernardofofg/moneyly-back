@@ -17,6 +17,7 @@ import {
 import {
   ACCOUNT_TYPES,
   BILL_PAYMENT_SOURCES,
+  FORECAST_CONFIDENCES,
   NOTIFICATION_SEVERITIES,
   NOTIFICATION_TYPES,
   RECURRING_FREQUENCIES,
@@ -410,6 +411,23 @@ export const financialPeriods = pgTable(
       sql`${table.endDate} >= ${table.startDate}`
     ),
   })
+);
+
+export const freeBalanceSnapshots = pgTable(
+  'free_balance_snapshots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // Meia-noite de São Paulo: outro horário criaria uma segunda linha no mesmo dia.
+    day: timestamp('day').notNull(),
+    total: integer('total').notNull(), // centavos
+    confidence: text('confidence', { enum: FORECAST_CONFIDENCES }).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('free_balance_snapshots_user_day_unique').on(table.userId, table.day)]
 );
 
 // Relacionamentos
