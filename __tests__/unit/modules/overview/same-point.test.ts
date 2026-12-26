@@ -33,6 +33,14 @@ const march = {
   previousEnd: sp('2027-03-05'),
   today: sp('2027-04-10'),
 };
+// Período pedido de 28 dias (05/02 a 04/03) contra um de 31 (05/01 a 04/02).
+const february = {
+  start: sp('2027-02-05'),
+  end: sp('2027-03-05'),
+  previousStart: sp('2027-01-05'),
+  previousEnd: sp('2027-02-05'),
+  today: sp('2027-04-10'),
+};
 // Período anterior fechado à mão: pega os fechamentos de 25/11 e 25/12.
 const longPrevious = {
   start: sp('2026-12-27'),
@@ -155,7 +163,7 @@ describe('samePointCuts', () => {
 
     expect(samePointCuts({ ...past, accounts })).toMatchObject({
       current: [cut('chk', '2026-12-05'), cut('card', '2026-11-21')],
-      previous: [cut('chk', '2026-11-04'), cut('card', '2026-10-22')],
+      previous: [cut('chk', '2026-11-05'), cut('card', '2026-10-22')],
     });
   });
 
@@ -164,15 +172,33 @@ describe('samePointCuts', () => {
     const result = samePointCuts({ ...march, accounts: [card('2027-03-30', 31, 10)] });
 
     expect(result?.current).toEqual([cut('card', '2027-03-31')]);
-    expect(result?.previous).toEqual([cut('card', '2027-03-03')]);
+    expect(result?.previous).toEqual([cut('card', '2027-02-28')]);
   });
 
-  // Ciclo atual de 28 dias (25/02 a 24/03) contra um de 31 (25/01 a 24/02): 22 a 24/02 ficam fora.
-  it('compares the same number of days when the previous cycle is longer', () => {
-    const result = samePointCuts({ ...march, accounts: [card('2027-03-24')] });
+  // Ciclo atual de 28 dias (25/02 a 24/03) contra um de 31 (25/01 a 24/02).
+  it.each([
+    [
+      'the whole previous cycle when the bill is complete',
+      '2027-03-24',
+      '2027-03-25',
+      '2027-02-25',
+    ],
+    ['the same number of days while the bill is partial', '2027-03-23', '2027-03-24', '2027-02-21'],
+  ])('takes %s, with a longer previous cycle', (_, day, before, previousBefore) => {
+    const result = samePointCuts({ ...march, accounts: [card(day)] });
 
-    expect(result?.current).toEqual([cut('card', '2027-03-25')]);
-    expect(result?.previous).toEqual([cut('card', '2027-02-22')]);
+    expect(result?.current).toEqual([cut('card', before)]);
+    expect(result?.previous).toEqual([cut('card', previousBefore)]);
+  });
+
+  it.each([
+    ['the whole previous period on its last day', '2027-03-04', '2027-03-05', '2027-02-05'],
+    ['the same number of days before that', '2027-03-03', '2027-03-04', '2027-02-01'],
+  ])('takes %s, with a longer previous period', (_, day, before, previousBefore) => {
+    const result = samePointCuts({ ...february, accounts: [account('chk', day)] });
+
+    expect(result?.current).toEqual([cut('chk', before)]);
+    expect(result?.previous).toEqual([cut('chk', previousBefore)]);
   });
 
   it.each([
@@ -218,8 +244,8 @@ describe('samePointCuts', () => {
     expect(result).toEqual({
       ...coverage({ chk: '2026-12-09', card: '2026-12-09' }),
       current: [cut('chk', '2026-12-10'), cut('card', '2026-12-10')],
-      // Cartão: ciclo de 05/11 até 09/12 (35 dias), contra 35 dias desde 05/10.
-      previous: [cut('chk', '2026-11-10'), cut('card', '2026-11-09')],
+      // Cartão: a fatura de 05/12 está completa, contra o ciclo anterior inteiro (até 05/11).
+      previous: [cut('chk', '2026-11-10'), cut('card', '2026-11-05')],
     });
   });
 });

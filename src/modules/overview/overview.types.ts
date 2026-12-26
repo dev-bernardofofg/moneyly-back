@@ -364,16 +364,16 @@ export type ISamePointAccount = Pick<
   'id' | 'type' | 'closingDay' | 'dueDay' | 'dataThrough'
 >;
 
-export interface ISamePointAnchorsInput {
+export interface ISamePointRangesInput {
   account: ISamePointAccount;
   period: PeriodRange;
   previous: PeriodRange;
 }
 
-// Dia de onde cada período começa a contar para a conta.
-export interface ISamePointAnchors {
-  current: Date;
-  previous: Date;
+// Trecho de cada lado que conta para a conta: o próprio período ou o ciclo da fatura.
+export interface ISamePointRanges {
+  current: PeriodRange;
+  previous: PeriodRange;
 }
 
 export interface ISamePointCoverage {
