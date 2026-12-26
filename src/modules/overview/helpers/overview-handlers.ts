@@ -36,6 +36,7 @@ export const getRecentTransactions = (
     .slice(0, 10)
     .map((tx) => ({
       id: tx.id,
+      title: tx.title,
       type: tx.type,
       amount: Number(tx.amount),
       date: formatBrazilianDate(tx.date),

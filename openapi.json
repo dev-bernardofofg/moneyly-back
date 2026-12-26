@@ -725,6 +725,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "title": {
+            "type": "string"
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -751,6 +754,7 @@
         },
         "required": [
           "id",
+          "title",
           "type",
           "amount",
           "date",

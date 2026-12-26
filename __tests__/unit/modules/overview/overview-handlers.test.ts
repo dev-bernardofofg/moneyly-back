@@ -4,6 +4,7 @@ import type { TransactionWithCategory } from '@modules/transaction/repositories/
 const tx = (date: string) =>
   ({
     id: 't1',
+    title: 'Supermercado Extra',
     type: 'expense',
     amount: 1000,
     date: new Date(date),
@@ -22,5 +23,11 @@ describe('getRecentTransactions', () => {
     const [item] = getRecentTransactions([tx('2026-12-23T03:00:00.000Z')]);
 
     expect(item!.date).toBe('23/12/2026');
+  });
+
+  it('names the transaction by its own title, next to the category', () => {
+    const [item] = getRecentTransactions([tx('2026-12-23T03:00:00.000Z')]);
+
+    expect(item).toMatchObject({ title: 'Supermercado Extra', category: 'Mercado' });
   });
 });

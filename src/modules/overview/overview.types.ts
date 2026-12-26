@@ -294,6 +294,7 @@ export interface SalaryPayment {
 
 export interface RecentTransactionItem {
   id: string;
+  title: string;
   type: 'income' | 'expense';
   amount: number;
   date: string;
