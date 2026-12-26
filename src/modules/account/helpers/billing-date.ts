@@ -40,6 +40,17 @@ export function duesClosingIn(
   return dues;
 }
 
+// Primeiro dia cujas compras vão para a primeira fatura que fecha no período.
+export function billCycleStartIn(
+  card: Pick<Account, 'closingDay' | 'dueDay'>,
+  period: PeriodRange
+): Date | null {
+  const [due] = duesClosingIn(card, period);
+  if (!due) return null;
+  const { year, month } = spParts(closingDateOf(due, card.closingDay!, card.dueDay!));
+  return spMidnightOf(year, month - 1, card.closingDay!);
+}
+
 /** Vencimento gravado na compra: só cartão com fechamento e vencimento tem fatura. */
 export function billDueDateFor(
   account: Pick<Account, 'type' | 'closingDay' | 'dueDay'>,

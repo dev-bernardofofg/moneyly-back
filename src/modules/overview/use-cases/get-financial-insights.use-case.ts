@@ -24,6 +24,7 @@ const getSamePoint = async (
     start: period.startDate,
     end: period.endDate,
     previousStart: previous.startDate,
+    previousEnd: previous.endDate,
     today: parseTransactionDate(),
     accounts,
   });

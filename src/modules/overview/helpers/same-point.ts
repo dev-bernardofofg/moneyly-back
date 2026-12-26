@@ -1,8 +1,12 @@
 import { daysBetween, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
+import { billCycleStartIn } from '@modules/account';
 import { lastDayOf } from '@modules/financial-period';
 import type { IAccountFlowRow } from '@modules/transaction';
 import type {
   ISamePoint,
+  ISamePointAccount,
+  ISamePointAnchors,
+  ISamePointAnchorsInput,
   ISamePointCoverage,
   ISamePointCuts,
   ISamePointCutsInput,
@@ -11,42 +15,65 @@ import { deltaOf } from './comparative-insights';
 import { nextDay } from './free-balance-dates';
 import { toFlow } from './period-insights';
 
+// Sem os dois dias não há fatura: o lançamento conta pela própria data, como nas outras contas.
+const hasBillCycle = ({ type, closingDay, dueDay }: ISamePointAccount) =>
+  type === 'credit_card' && Boolean(closingDay) && Boolean(dueDay);
+
+const anchorsOf = ({
+  account,
+  period,
+  previous,
+}: ISamePointAnchorsInput): ISamePointAnchors | null => {
+  if (!hasBillCycle(account)) return { current: period.startDate, previous: previous.startDate };
+  // Cartão conta por fatura: parcela antiga mantém a data da compra e passaria em qualquer corte.
+  const current = billCycleStartIn(account, period);
+  const before = billCycleStartIn(account, previous);
+  if (!current || !before) return null;
+  return { current, previous: before };
+};
+
 // Cada conta é cortada no próprio extrato: com um corte só, a fatura atrasada vira queda de gasto.
 export const samePointCuts = ({
   start,
   end,
   previousStart,
+  previousEnd,
   today,
   accounts,
 }: ISamePointCutsInput): ISamePointCuts | null => {
-  const first = spMidnight(start);
+  const period = { startDate: spMidnight(start), endDate: spMidnight(end) };
+  const previousPeriod = {
+    startDate: spMidnight(previousStart),
+    endDate: spMidnight(previousEnd),
+  };
   let limit = spMidnight(today);
   const lastDay = lastDayOf(end);
   if (lastDay < limit) limit = lastDay;
 
-  const covered = accounts.map(({ id, dataThrough }) => {
+  const covered = accounts.flatMap((account) => {
+    const anchors = anchorsOf({ account, period, previous: previousPeriod });
+    if (!anchors) return [];
     let through = limit;
+    const { dataThrough } = account;
     if (dataThrough && spMidnight(dataThrough) < limit) through = spMidnight(dataThrough);
-    return { accountId: id, through };
+    // Sem nada do ciclo atual, o cartão sai dos dois lados.
+    if (hasBillCycle(account) && dataThrough && through <= anchors.current) return [];
+    return [{ accountId: account.id, through, anchors }];
   });
-  if (!covered.some(({ through }) => through >= first)) return null;
+  const hasCoverage = covered.some(({ through }) => through >= period.startDate);
+  if (!hasCoverage) return null;
 
-  const previous = spParts(previousStart);
   return {
-    start: first,
+    start: period.startDate,
     throughByAccount: new Map(covered.map(({ accountId, through }) => [accountId, through])),
     current: covered.map(({ accountId, through }) => ({ accountId, before: nextDay(through) })),
     // Deslocamento negativo vale: compra no cartão datada antes do início é do período.
     // Sem teto no fim do período anterior: a soma já filtra por periodId.
-    previous: covered.map(({ accountId, through }) => ({
-      accountId,
-      before: spMidnightPlusDays(
-        previous.year,
-        previous.month,
-        previous.day,
-        daysBetween(first, through) + 1
-      ),
-    })),
+    previous: covered.map(({ accountId, through, anchors }) => {
+      const { year, month, day } = spParts(anchors.previous);
+      const days = daysBetween(anchors.current, through) + 1;
+      return { accountId, before: spMidnightPlusDays(year, month, day, days) };
+    }),
   };
 };
 

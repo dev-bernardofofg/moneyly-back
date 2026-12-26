@@ -77,10 +77,12 @@ describe('GET /overview/insights samePoint', () => {
     categoryId = category.body.data.id;
   });
 
-  it('cuts each account at its own statement, in both periods', async () => {
+  it('cuts each account at its own statement and the card by its bill cycle', async () => {
     const previousId = await create('income', 160000, '2026-03-05');
     await create('expense', 15000, '2026-03-10', cardId);
-    await create('expense', 8000, '2026-03-13', cardId);
+    await create('expense', 15000, '2026-03-13', cardId);
+    // Fora: 23º dia da fatura anterior, e a atual está coberta até o 19º.
+    await create('expense', 4000, '2026-03-16', cardId);
     await create('expense', 60000, '2026-03-14');
     await create('expense', 9000, '2026-03-15');
     await create('income', 40000, '2026-03-15');
@@ -108,13 +110,15 @@ describe('GET /overview/insights samePoint', () => {
 
     // O período inteiro, para contraste com o corte.
     expect(res.body.data.spending).toMatchObject({ income: 250000, expense: 55000 });
-    // Conta: até 14/04, contra até 14/03. Cartão: até 12/04, contra até 12/03.
+    // Conta: até 14/04 (10º dia do período), contra até 14/03.
+    // Cartão: a fatura do período começa em 25/03 e está coberta até 12/04 (19º dia). A anterior
+    // começa em 25/02: o 19º dia é 15/03.
     // Atual: 200000 de entrada; 30000 + 20000 - 5000 = 45000 de saída.
-    // Anterior: 160000 de entrada; 60000 + 15000 = 75000 de saída.
+    // Anterior: 160000 de entrada; 60000 + 15000 + 15000 = 90000 de saída.
     expect(res.body.data.spending.samePoint).toEqual({
       through: '2026-04-14T03:00:00.000Z',
       incomeDeltaPct: 25,
-      expenseDeltaPct: -40,
+      expenseDeltaPct: -50,
     });
   });
 });

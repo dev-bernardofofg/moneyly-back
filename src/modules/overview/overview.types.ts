@@ -8,6 +8,7 @@ import type {
   InformedBill,
   InformedBillsSummary,
 } from '@modules/account';
+import type { PeriodRange } from '@modules/financial-period';
 import type {
   CategoryChartData,
   IAccountCut,
@@ -353,14 +354,32 @@ export interface ISamePointCutsInput {
   // Exclusivo, como o `endDate` do período.
   end: Date;
   previousStart: Date;
+  previousEnd: Date;
   today: Date;
-  accounts: Pick<Account, 'id' | 'dataThrough'>[];
+  accounts: ISamePointAccount[];
+}
+
+export type ISamePointAccount = Pick<
+  Account,
+  'id' | 'type' | 'closingDay' | 'dueDay' | 'dataThrough'
+>;
+
+export interface ISamePointAnchorsInput {
+  account: ISamePointAccount;
+  period: PeriodRange;
+  previous: PeriodRange;
+}
+
+// Dia de onde cada período começa a contar para a conta.
+export interface ISamePointAnchors {
+  current: Date;
+  previous: Date;
 }
 
 export interface ISamePointCoverage {
   // Início do período pedido: uma comparação que para antes dele não é exibida.
   start: Date;
-  // Até que dia cada conta é comparada.
+  // Até que dia cada conta é comparada; conta fora da comparação não aparece.
   throughByAccount: Map<string, Date>;
 }
 

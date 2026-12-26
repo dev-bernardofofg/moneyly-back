@@ -141,12 +141,12 @@ describe('same point of the previous period in the insights', () => {
   });
 
   it('cuts an account without statement at today', async () => {
-    storedAccounts(checking('2026-12-09'), card(null));
+    storedAccounts(checking('2026-12-09'), savings(null));
     rows = [
-      ['nov', '2026-11-25', 'card', 10000],
-      // Depois do corte dos dois lados: 26/11 para o cartão.
-      ['nov', '2026-11-26', 'card', 90000],
-      ['dec', '2026-12-25', 'card', 12000],
+      ['nov', '2026-11-25', 'sav', 10000],
+      // Depois do corte dos dois lados: 26/11 no período anterior.
+      ['nov', '2026-11-26', 'sav', 90000],
+      ['dec', '2026-12-25', 'sav', 12000],
     ];
 
     await expect(samePointOf()).resolves.toMatchObject({
@@ -163,6 +163,44 @@ describe('same point of the previous period in the insights', () => {
     ];
 
     await expect(samePointOf()).resolves.toMatchObject({ through: '2026-12-09T03:00:00.000Z' });
+  });
+
+  // Fatura de dezembro (25/11 a 24/12) não importada: sem o corte por ciclo, a parcela antiga
+  // passa no lado anterior e o gasto "cai".
+  it.each([
+    ['the day before its closing', '2026-11-24'],
+    ['its closing day', '2026-11-25'],
+  ])('shows no false drop with the card covered up to %s', async (_, day) => {
+    storedAccounts(checking('2026-12-20'), card(day));
+    rows = [
+      ['nov', '2026-08-10', 'card', 40000],
+      ['nov', '2026-11-01', 'card', 10000],
+      ['nov', '2026-11-12', 'chk', 30000],
+      ['dec', '2026-12-12', 'chk', 30000],
+    ];
+
+    await expect(samePointOf()).resolves.toEqual({
+      through: '2026-12-20T03:00:00.000Z',
+      incomeDeltaPct: null,
+      expenseDeltaPct: 0,
+    });
+  });
+
+  it('compares a partly covered bill, old installments on both sides', async () => {
+    storedAccounts(card('2026-12-05'));
+    rows = [
+      ['nov', '2026-08-10', 'card', 20000],
+      ['nov', '2026-11-04', 'card', 10000],
+      // 11º dia do ciclo anterior: o atual só está coberto até o 11º (05/12).
+      ['nov', '2026-11-05', 'card', 90000],
+      ['dec', '2026-09-10', 'card', 20000],
+      ['dec', '2026-11-28', 'card', 16000],
+    ];
+
+    await expect(samePointOf()).resolves.toMatchObject({
+      through: '2026-12-05T03:00:00.000Z',
+      expenseDeltaPct: 20,
+    });
   });
 
   it('counts card rows dated before the start on both sides', async () => {
@@ -198,7 +236,9 @@ describe('same point of the previous period in the insights', () => {
     storedAccounts(checking('2026-12-20'), card('2026-11-20'));
     rows = [
       ['oct', '2026-10-20', 'card', 10000],
-      ['oct', '2026-10-21', 'card', 90000],
+      // 27º dia do ciclo anterior, como o 20/11 no atual.
+      ['oct', '2026-10-21', 'card', 5000],
+      ['oct', '2026-10-22', 'card', 90000],
       ['oct', '2026-11-03', 'chk', 10000],
       ['nov', '2026-11-20', 'card', 15000],
       ['nov', '2026-12-04', 'chk', 15000],
@@ -206,7 +246,7 @@ describe('same point of the previous period in the insights', () => {
 
     await expect(samePointOf('nov')).resolves.toMatchObject({
       through: '2026-12-04T03:00:00.000Z',
-      expenseDeltaPct: 50,
+      expenseDeltaPct: 20,
     });
   });
 
@@ -248,6 +288,7 @@ describe('same point of the previous period in the insights', () => {
   it.each([
     ['without a previous period', () => storedPeriods(december)],
     ['when every statement stops before the period', () => storedAccounts(checking('2026-12-01'))],
+    ['when the only card has nothing of this cycle', () => storedAccounts(card('2026-11-24'))],
   ])('is null %s, without reading the sums', async (_, arrange) => {
     arrange();
 

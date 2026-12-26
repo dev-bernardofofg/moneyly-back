@@ -1,5 +1,6 @@
 import { spDayString, spMidnight, spMidnightOf } from '@core/helpers/dates';
 import {
+  billCycleStartIn,
   billDueDateFor,
   billingDateFor,
   closingDateOf,
@@ -285,5 +286,33 @@ describe('rebilledDueDate', () => {
     const due = spMidnight('2026-10-05');
     expect(rebilledDueDate(due, days(25, 5), { closingDay: null, dueDay: 5 })).toBeNull();
     expect(rebilledDueDate(due, { closingDay: 25, dueDay: null }, days(25, 5))).toBeNull();
+  });
+});
+
+describe('billCycleStartIn', () => {
+  const range = (start: string, end: string) => ({
+    startDate: spMidnight(start),
+    endDate: spMidnight(end),
+  });
+  const startDay = (closingDay: number, dueDay: number, start: string, end: string) => {
+    const cycleStart = billCycleStartIn({ closingDay, dueDay }, range(start, end));
+    return cycleStart && spDayString(cycleStart);
+  };
+
+  it('returns the closing before the first closing inside the period', () => {
+    expect(startDay(25, 4, '2026-12-05', '2027-01-05')).toBe('2026-11-25');
+  });
+
+  it('starts on the previous turn day when the bill closes on the period start', () => {
+    expect(startDay(5, 15, '2026-12-05', '2027-01-05')).toBe('2026-11-05');
+  });
+
+  it('clamps each closing to its own month, without drifting after February', () => {
+    expect(startDay(31, 10, '2027-03-05', '2027-04-05')).toBe('2027-02-28');
+    expect(startDay(31, 10, '2027-02-05', '2027-03-05')).toBe('2027-01-31');
+  });
+
+  it('is null when no bill closes inside the period', () => {
+    expect(startDay(25, 4, '2026-12-05', '2026-12-20')).toBeNull();
   });
 });

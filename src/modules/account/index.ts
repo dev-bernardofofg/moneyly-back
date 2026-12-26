@@ -11,6 +11,7 @@ export {
 } from './use-cases/account.use-cases';
 export { resolveBillAmount } from './helpers/bill-amount';
 export {
+  billCycleStartIn,
   billDueDateFor,
   billingDateFor,
   closedDueDates,
