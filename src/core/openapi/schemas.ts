@@ -7,6 +7,7 @@
  *  - datas = STRING (Date serializa p/ ISO no JSON; algumas já vêm formatadas dd/MM/yyyy)
  *  - valores derivados/calculados em runtime = number
  */
+import { FORECAST_CONFIDENCES } from '@infra/db/schema.constants';
 import { registry, z } from './registry';
 
 const money = z.number().int().openapi({ example: 123450, description: 'Valor em centavos' });
@@ -627,7 +628,7 @@ export const ForecastResponseSchema = registry.register(
       total: money,
       // Data do próximo salário; sem salário, fim do período financeiro atual.
       until: isoDate,
-      confidence: z.enum(['low', 'medium', 'high']),
+      confidence: z.enum(FORECAST_CONFIDENCES),
       components: z.object({
         accountsBalance: money,
         otherIncome: money,
@@ -660,7 +661,7 @@ export const ForecastResponseSchema = registry.register(
         .object({
           date: isoDate,
           total: money,
-          confidence: z.enum(['low', 'medium', 'high']),
+          confidence: z.enum(FORECAST_CONFIDENCES),
         })
         .nullable(),
     }),
