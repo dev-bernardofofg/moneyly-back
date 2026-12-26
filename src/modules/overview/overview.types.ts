@@ -87,20 +87,6 @@ export interface AvailablePeriod {
   transactionCount: number;
 }
 
-export interface BalanceAccount {
-  id: string;
-  type: 'checking' | 'credit_card' | 'savings';
-  openingBalance: number;
-  openingBalanceDate: Date | null;
-}
-
-export interface CarryOverFlow {
-  accountId: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: Date;
-}
-
 export type CompareSignal = 'up' | 'down' | 'stable';
 
 export interface InsightCategory {
@@ -382,13 +368,4 @@ export interface ISamePoint {
   through: string;
   incomeDeltaPct: number | null;
   expenseDeltaPct: number | null;
-}
-
-export interface PeriodOccurrence {
-  recurringTransactionId: string;
-  title: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: string;
-  categoryId: string;
 }

@@ -1,4 +1,4 @@
-import { getPeriodProjectionUseCase } from '@modules/overview/use-cases/get-period-projection.use-case';
+import { getPeriodProjectionUseCase } from '@modules/period-projection/use-cases/get-period-projection.use-case';
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';

@@ -5,7 +5,7 @@ import { financialPeriodService } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { toSamePoint } from '@modules/overview/helpers/same-point';
 import { getFinancialInsightsUseCase } from '@modules/overview/use-cases/get-financial-insights.use-case';
-import { getPeriodProjectionUseCase } from '@modules/overview/use-cases/get-period-projection.use-case';
+import { getPeriodProjectionUseCase } from '@modules/period-projection/use-cases/get-period-projection.use-case';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
 import type { IAccountCut } from '@modules/transaction/transaction.types';
@@ -19,7 +19,7 @@ jest.mock('@modules/financial-period', () => ({
   financialPeriodService: { ensureCurrentPeriodExists: jest.fn(), getPeriodById: jest.fn() },
 }));
 jest.mock('@modules/financial-period/repositories/financial-period.repository');
-jest.mock('@modules/overview/use-cases/get-period-projection.use-case');
+jest.mock('@modules/period-projection/use-cases/get-period-projection.use-case');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/use-cases/bill-total.use-case');
 jest.mock('@modules/transaction/use-cases/projected-installments.use-case');

@@ -3,7 +3,7 @@ import { notificationRepository } from '@modules/notification/repositories/notif
 import { financialPeriodService } from '@modules/financial-period';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { userRepository } from '@modules/user';
-import { expectedIncomeForPeriod } from '@modules/overview/helpers/expected-income';
+import { expectedIncomeForPeriod } from '@modules/period-projection/helpers/expected-income';
 import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-case';
 import { spMidnight } from '@core/helpers/dates';
 
@@ -18,7 +18,7 @@ jest.mock('@modules/account/repositories/account.repository', () => ({
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/use-cases/card-unposted.use-case');
 jest.mock('@modules/user');
-jest.mock('@modules/overview/helpers/expected-income', () => ({
+jest.mock('@modules/period-projection/helpers/expected-income', () => ({
   expectedIncomeForPeriod: jest.fn(),
 }));
 

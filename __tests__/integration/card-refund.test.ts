@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { db } from '@infra/db';
 import { transactions } from '@infra/db/schema';
-import { getPeriodProjectionUseCase } from '@modules/overview/use-cases/get-period-projection.use-case';
+import { getPeriodProjectionUseCase } from '@modules/period-projection/use-cases/get-period-projection.use-case';
 import { app } from '../../src/server';
 
 type Auth = { Authorization: string };

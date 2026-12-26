@@ -23,7 +23,7 @@ import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-c
 import { transferLegs, transferRepository } from '@modules/transfer';
 import { requireUser } from '@modules/user';
 import { buildOpeningBalances } from '../helpers/carry-over';
-import type { PeriodOccurrence } from '../overview.types';
+import type { PeriodOccurrence } from '../period-projection.types';
 
 export const getPeriodProjectionUseCase = async (userId: string, periodId?: string) => {
   await requireUser(userId);

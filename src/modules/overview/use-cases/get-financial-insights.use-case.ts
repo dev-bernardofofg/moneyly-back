@@ -4,12 +4,12 @@ import type { FinancialPeriod } from '@infra/db/schema.types';
 import { accountRepository } from '@modules/account';
 import { financialPeriodService, periodLabelOf } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
+import { getPeriodProjectionUseCase } from '@modules/period-projection';
 import { cardUnpostedByPeriod, transactionRepository } from '@modules/transaction';
 import { buildPeriodInsights, toUnpostedTotals } from '../helpers/period-insights';
 import { samePointCuts, toSamePoint } from '../helpers/same-point';
 import { HISTORY_SIZE } from '../overview.constants';
 import type { IInsightsOptions, ISamePoint } from '../overview.types';
-import { getPeriodProjectionUseCase } from './get-period-projection.use-case';
 
 const getSamePoint = async (
   userId: string,
