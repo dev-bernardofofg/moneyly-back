@@ -28,7 +28,6 @@ const toBillEvent = (
   return { date: due.toISOString(), kind: 'card_bill', name, amount, accountId };
 };
 
-/** Os mesmos itens somados no Saldo Livre, por data. */
 export const buildFreeBalanceEvents = (
   entries: ICountedEntry[],
   bills: BillAmount[],

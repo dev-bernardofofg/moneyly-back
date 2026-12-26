@@ -293,7 +293,6 @@ export interface IFreeBalanceEvent {
   accountId: string | null;
 }
 
-/** Ocorrência prevista que entra direto no Saldo Livre; cobrança no cartão vem pela fatura. */
 export interface ICountedEntry {
   type: 'income' | 'expense';
   amount: number;
@@ -386,7 +385,7 @@ export interface CategoryPeriodAccumulator {
 
 export interface ICutoffInput {
   start: Date;
-  /** Exclusivo, como o `endDate` do período. */
+  // Exclusivo, como o `endDate` do período.
   end: Date;
   previousStart: Date;
   today: Date;
