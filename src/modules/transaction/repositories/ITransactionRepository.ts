@@ -95,6 +95,7 @@ export interface ITransactionRepository {
     executor?: DbExecutor
   ): Promise<TransferCandidateWithAccountType | null>;
   sumByPeriodAndCategory(userId: string, periodIds: string[]): Promise<PeriodCategoryTotal[]>;
+  sumFlowsInPeriodBefore(userId: string, periodId: string, before: Date): Promise<IFlowRow[]>;
   sumSignedSince(userId: string, accountId: string, since: Date): Promise<number>;
   sumCardBillByDue(userId: string, accountIds: string[], from: Date): Promise<CardDueTotal[]>;
   findBillLines(userId: string, accountIds: string[]): Promise<BillLineRow[]>;
@@ -134,6 +135,11 @@ export type PeriodCategoryTotal = {
   categoryName: string;
   total: number;
 };
+export interface IFlowRow {
+  type: 'income' | 'expense';
+  accountType: PeriodCategoryTotal['accountType'];
+  total: number;
+}
 export type CardDueTotal = { accountId: string; due: Date; total: number };
 export type BillLineRow = Pick<
   BillLine,

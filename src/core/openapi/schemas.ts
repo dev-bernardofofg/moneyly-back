@@ -330,6 +330,14 @@ export const FinancialInsightsSchema = registry.register(
       deltaPct: z.number().nullable(),
       signal,
       periodsCompared: z.number().int(),
+      // Cortado em `through`, contra os mesmos dias do período anterior; null sem o que comparar.
+      samePoint: z
+        .object({
+          through: isoDate,
+          incomeDeltaPct: z.number().nullable(),
+          expenseDeltaPct: z.number().nullable(),
+        })
+        .nullable(),
     }),
     history: z.array(
       z.object({

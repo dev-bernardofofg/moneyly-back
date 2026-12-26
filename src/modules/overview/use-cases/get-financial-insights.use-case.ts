@@ -1,10 +1,38 @@
 import { NotFoundError } from '@core/errors';
+import { parseTransactionDate } from '@core/helpers/dates';
+import type { FinancialPeriod } from '@infra/db/schema.types';
+import { accountRepository } from '@modules/account';
 import { financialPeriodService, periodLabelOf } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { cardUnpostedByPeriod, transactionRepository } from '@modules/transaction';
 import { buildPeriodInsights, toUnpostedTotals } from '../helpers/period-insights';
+import { lastImportedDay, samePointCutoff, toSamePoint } from '../helpers/same-point';
 import { HISTORY_SIZE } from '../overview.constants';
+import type { ISamePoint } from '../overview.types';
 import { getPeriodProjectionUseCase } from './get-period-projection.use-case';
+
+const getSamePoint = async (
+  userId: string,
+  period: FinancialPeriod,
+  previous?: FinancialPeriod
+): Promise<ISamePoint | null> => {
+  if (!previous) return null;
+  const accounts = await accountRepository.findActiveByUserId(userId);
+  const cutoff = samePointCutoff({
+    start: period.startDate,
+    end: period.endDate,
+    previousStart: previous.startDate,
+    today: parseTransactionDate(),
+    coveredThrough: lastImportedDay(accounts),
+  });
+  if (!cutoff) return null;
+
+  const [current, before] = await Promise.all([
+    transactionRepository.sumFlowsInPeriodBefore(userId, period.id, cutoff.before),
+    transactionRepository.sumFlowsInPeriodBefore(userId, previous.id, cutoff.previousBefore),
+  ]);
+  return toSamePoint(cutoff.through, current, before);
+};
 
 export const getFinancialInsightsUseCase = async (userId: string, periodId?: string) => {
   const period = periodId
@@ -32,22 +60,25 @@ export const getFinancialInsightsUseCase = async (userId: string, periodId?: str
 
   // Em andamento: as contas recorrentes que ainda vão cair entram na previsão de gasto.
   const isOpen = Date.now() < new Date(period.endDate).getTime();
-  const [totals, projection] = await Promise.all([
+  const [totals, projection, samePoint] = await Promise.all([
     transactionRepository.sumByPeriodAndCategory(
       userId,
       periods.map((item) => item.id)
     ),
     isOpen ? getPeriodProjectionUseCase(userId, period.id) : null,
+    // candidates vem do mais novo ao mais antigo: o primeiro é o anterior, com ou sem movimento.
+    getSamePoint(userId, period, candidates[0]),
   ]);
 
   let upcomingExpense = 0;
   if (projection) upcomingExpense = projection.projected.recurringExpense;
 
-  return buildPeriodInsights({
+  const insights = buildPeriodInsights({
     periods,
     selectedId: period.id,
     totals: [...totals, ...toUnpostedTotals(periods, unposted)],
     upcomingExpense,
     isOpen,
   });
+  return { ...insights, spending: { ...insights.spending, samePoint } };
 };

@@ -1036,6 +1036,29 @@
               },
               "periodsCompared": {
                 "type": "integer"
+              },
+              "samePoint": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "through": {
+                    "type": "string",
+                    "example": "2026-05-17T00:00:00.000Z"
+                  },
+                  "incomeDeltaPct": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "expenseDeltaPct": {
+                    "type": "number",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "through",
+                  "incomeDeltaPct",
+                  "expenseDeltaPct"
+                ]
               }
             },
             "required": [
@@ -1046,7 +1069,8 @@
               "averageExpense",
               "deltaPct",
               "signal",
-              "periodsCompared"
+              "periodsCompared",
+              "samePoint"
             ]
           },
           "history": {

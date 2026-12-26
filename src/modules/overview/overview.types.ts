@@ -384,6 +384,28 @@ export interface CategoryPeriodAccumulator {
   previousTotal: number;
 }
 
+export interface ICutoffInput {
+  start: Date;
+  /** Exclusivo, como o `endDate` do período. */
+  end: Date;
+  previousStart: Date;
+  today: Date;
+  coveredThrough: Date | null;
+}
+
+export interface ISamePointCutoff {
+  through: Date;
+  // Limites exclusivos das somas de cada lado.
+  before: Date;
+  previousBefore: Date;
+}
+
+export interface ISamePoint {
+  through: string;
+  incomeDeltaPct: number | null;
+  expenseDeltaPct: number | null;
+}
+
 export interface PeriodOccurrence {
   recurringTransactionId: string;
   title: string;
