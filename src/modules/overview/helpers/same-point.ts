@@ -1,5 +1,4 @@
-import { DAY_MS } from '@core/helpers/dates.constants';
-import { spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
+import { daysBetween, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
 import { lastDayOf } from '@modules/financial-period';
 import type { IFlowRow } from '@modules/transaction';
@@ -35,7 +34,7 @@ export const samePointCutoff = ({
   }
   if (through < first) return null;
 
-  const elapsed = Math.round((through.getTime() - first.getTime()) / DAY_MS);
+  const elapsed = daysBetween(first, through);
   const previous = spParts(previousStart);
   return {
     through,

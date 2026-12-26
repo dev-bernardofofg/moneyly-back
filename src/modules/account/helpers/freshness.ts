@@ -1,12 +1,8 @@
-import { DAY_MS } from '@core/helpers/dates.constants';
-import { spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
+import { daysBetween, spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
 import type { AccountFreshness } from '../account.types';
 
 const FRESH_WINDOW_DAYS = 7;
 const BILL_COVERAGE_LAG_DAYS = 1;
-
-const daysBetween = (from: Date, to: Date) =>
-  Math.round((spMidnight(to).getTime() - spMidnight(from).getTime()) / DAY_MS);
 
 // Fatura sai uma vez por mês: o dado vale até a próxima fatura não coberta fechar e chegar (mais a janela).
 // Cobertura no meio do ciclo não cobre a fatura que fecha logo depois.

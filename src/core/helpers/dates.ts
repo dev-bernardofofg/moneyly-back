@@ -43,6 +43,10 @@ export function spParts(date: Date | string): SpParts {
   return { year: y, month: m - 1, day: d, weekday: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
 }
 
+export function daysBetween(from: Date, to: Date): number {
+  return Math.round((spMidnight(to).getTime() - spMidnight(from).getTime()) / DAY_MS);
+}
+
 /**
  * Normaliza a data de uma transação para o contrato: dia SP → meia-noite SP.
  * Sem input, usa o dia SP de agora.
