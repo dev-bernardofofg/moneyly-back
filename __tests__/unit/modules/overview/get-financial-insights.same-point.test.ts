@@ -204,6 +204,14 @@ describe('same point of the previous period in the insights', () => {
     );
   });
 
+  it('reads neither accounts nor sums when asked to skip the same point', async () => {
+    const insights = await getFinancialInsightsUseCase('u', undefined, { skipSamePoint: true });
+
+    expect(insights.spending.samePoint).toBeNull();
+    expect(accountRepository.findAllByUserId).not.toHaveBeenCalled();
+    expect(transactionRepository.sumFlowsInPeriodByCuts).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['without a previous period', () => storedPeriods(december)],
     ['when every statement stops before the period', () => storedAccounts(checking('2026-12-01'))],

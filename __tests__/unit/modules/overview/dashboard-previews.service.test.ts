@@ -45,6 +45,14 @@ beforeEach(() => {
 });
 
 describe('getDashboardPreviewsUseCase', () => {
+  it('asks the insights to skip the same point, which the preview does not show', async () => {
+    txRepo.findAllByUserId.mockResolvedValue([] as never);
+
+    await getDashboardPreviewsUseCase(USER);
+
+    expect(insightsMock).toHaveBeenCalledWith(USER, undefined, { skipSamePoint: true });
+  });
+
   it('no transactions → nulls and stable signal', async () => {
     txRepo.findAllByUserId.mockResolvedValue([] as never);
 
@@ -91,7 +99,6 @@ describe('getDashboardPreviewsUseCase', () => {
 
     const r = await getDashboardPreviewsUseCase(USER);
 
-    expect(insightsMock).toHaveBeenCalledWith(USER);
     expect(r.comparison).toEqual({
       signal: 'down',
       deltaPct: -35.5,

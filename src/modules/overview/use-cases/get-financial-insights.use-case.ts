@@ -8,15 +8,16 @@ import { cardUnpostedByPeriod, transactionRepository } from '@modules/transactio
 import { buildPeriodInsights, toUnpostedTotals } from '../helpers/period-insights';
 import { samePointCuts, toSamePoint } from '../helpers/same-point';
 import { HISTORY_SIZE } from '../overview.constants';
-import type { ISamePoint } from '../overview.types';
+import type { IInsightsOptions, ISamePoint } from '../overview.types';
 import { getPeriodProjectionUseCase } from './get-period-projection.use-case';
 
 const getSamePoint = async (
   userId: string,
   period: FinancialPeriod,
-  previous?: FinancialPeriod
+  previous?: FinancialPeriod,
+  { skipSamePoint }: IInsightsOptions = {}
 ): Promise<ISamePoint | null> => {
-  if (!previous) return null;
+  if (skipSamePoint || !previous) return null;
   // Todas, inclusive as removidas: os lançamentos delas continuam no período.
   const accounts = await accountRepository.findAllByUserId(userId);
   const cuts = samePointCuts({
@@ -35,7 +36,11 @@ const getSamePoint = async (
   return toSamePoint(cuts.through, current, before);
 };
 
-export const getFinancialInsightsUseCase = async (userId: string, periodId?: string) => {
+export const getFinancialInsightsUseCase = async (
+  userId: string,
+  periodId?: string,
+  options?: IInsightsOptions
+) => {
   const period = periodId
     ? await financialPeriodService.getPeriodById(periodId, userId)
     : await financialPeriodService.ensureCurrentPeriodExists(userId);
@@ -68,7 +73,7 @@ export const getFinancialInsightsUseCase = async (userId: string, periodId?: str
     ),
     isOpen ? getPeriodProjectionUseCase(userId, period.id) : null,
     // candidates vem do mais novo ao mais antigo: o primeiro é o anterior, com ou sem movimento.
-    getSamePoint(userId, period, candidates[0]),
+    getSamePoint(userId, period, candidates[0], options),
   ]);
 
   let upcomingExpense = 0;

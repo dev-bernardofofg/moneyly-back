@@ -385,6 +385,10 @@ export interface CategoryPeriodAccumulator {
   previousTotal: number;
 }
 
+export interface IInsightsOptions {
+  skipSamePoint?: boolean;
+}
+
 export interface ISamePointCutsInput {
   start: Date;
   // Exclusivo, como o `endDate` do período.
