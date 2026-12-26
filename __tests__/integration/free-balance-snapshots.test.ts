@@ -24,6 +24,10 @@ describe('free balance snapshots', () => {
     userId = verifyAccessToken(response.body.data.accessToken).userId;
   });
 
+  beforeEach(async () => {
+    await db.delete(freeBalanceSnapshots).where(eq(freeBalanceSnapshots.userId, userId));
+  });
+
   it('keeps one row per user and day', async () => {
     await freeBalanceSnapshotRepository.upsert({ userId, day, total: 100, confidence: 'high' });
     await freeBalanceSnapshotRepository.upsert({ userId, day, total: 250, confidence: 'medium' });
