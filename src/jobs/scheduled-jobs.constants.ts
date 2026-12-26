@@ -13,10 +13,11 @@ import { cleanupStaleData } from './cleanup-stale-data';
 export const SCHEDULED_JOBS = [
   { name: 'recurring transactions', run: processRecurringTransactions },
   { name: 'row period reconciliation', run: reconcileRowPeriods },
-  { name: 'free balance snapshots', run: saveFreeBalanceSnapshots },
   { name: 'bill reminders', run: processBillReminders },
   { name: 'card bill reminders', run: processCardBillReminders },
   { name: 'check-in reminders', run: processCheckInReminders },
   { name: 'cdi rates', run: syncCdiRates },
   { name: 'cleanup stale data', run: cleanupStaleData },
+  // Por último: se o cron estourar o tempo aqui, os lembretes já saíram.
+  { name: 'free balance snapshots', run: saveFreeBalanceSnapshots },
 ] as const;

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { RecurringTransaction, Transaction } from '@infra/db/schema.types';
 import type {
   fromSubscriptionSchema,
   recurringTransactionSchema,
@@ -82,3 +83,10 @@ export interface AdvancedSchedule {
 }
 
 export type RecurringTransactionQuery = z.infer<typeof recurringTransactionQuerySchema>;
+
+export type LinkedTransaction = Pick<Transaction, 'recurringTransactionId' | 'date'>;
+
+export type OccurrenceRecurrence = Pick<
+  RecurringTransaction,
+  'id' | 'dayOfMonth' | 'nextExecution' | 'frequency'
+>;

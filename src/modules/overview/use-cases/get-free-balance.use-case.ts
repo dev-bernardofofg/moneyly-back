@@ -1,36 +1,33 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import {
+  applyInformedBills,
   billingDateFor,
   cardBillPaymentRepository,
   cardOpenBillRepository,
+  oldestInformedAt,
+  summarizeInformedBills,
+  toInformedBills,
 } from '@modules/account';
+import type { BillAmount } from '@modules/account';
 import { listAccountsUseCase } from '@modules/account-management';
 import {
   findSalary,
+  getOccurrenceKey,
+  materializedOccurrenceKeys,
   occurrencesBetween,
   recurringTransactionRepository,
   SALARY_MATCH_DAYS,
+  unpaidOccurrences,
 } from '@modules/recurring-transaction';
 import { projectedInstallments, transactionRepository } from '@modules/transaction';
 import { requireUser } from '@modules/user';
 import { carryCreditToNextBill, toDueBills } from '../helpers/card-bills';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
-import {
-  getOccurrenceKey,
-  materializedOccurrenceKeys,
-  unpaidOccurrences,
-} from '../helpers/occurrence-key';
 import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
 import { buildFreeBalanceEvents } from '../helpers/free-balance-events';
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
-import {
-  applyInformedBills,
-  oldestInformedAt,
-  summarizeInformedBills,
-  toInformedBills,
-} from '../helpers/informed-bills';
-import type { BillAmount, FreeBalance, ICountedEntry } from '../overview.types';
+import type { FreeBalance, ICountedEntry } from '../overview.types';
 import { findPreviousBalance } from './find-previous-balance.use-case';
 
 export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance> => {

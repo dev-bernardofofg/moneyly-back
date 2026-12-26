@@ -1,10 +1,21 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { spMidnight } from '@core/helpers/dates';
 import { NotFoundError } from '@core/errors';
-import { accountRepository, cardIdsOf, cardOpenBillRepository } from '@modules/account';
+import {
+  accountRepository,
+  cardIdsOf,
+  cardOpenBillRepository,
+  isChargeInformed,
+  toInformedBills,
+} from '@modules/account';
 import { financialPeriodService, periodLabelOf } from '@modules/financial-period';
 import { containing } from '@modules/financial-period/helpers/timeline';
-import { occurrencesBetween, recurringTransactionRepository } from '@modules/recurring-transaction';
+import {
+  getOccurrenceKey,
+  materializedOccurrenceKeys,
+  occurrencesBetween,
+  recurringTransactionRepository,
+} from '@modules/recurring-transaction';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { periodDateFor } from '@modules/transaction/helpers/period-date';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
@@ -12,9 +23,7 @@ import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-c
 import { transferLegs, transferRepository } from '@modules/transfer';
 import { requireUser } from '@modules/user';
 import { buildOpeningBalances } from '../helpers/carry-over';
-import { isChargeInformed, toInformedBills } from '../helpers/informed-bills';
-import { getOccurrenceKey, materializedOccurrenceKeys } from '../helpers/occurrence-key';
-import type { PeriodOccurrence } from '../overview.types';
+import type { PeriodOccurrence } from '../period-projection.types';
 
 export const getPeriodProjectionUseCase = async (userId: string, periodId?: string) => {
   await requireUser(userId);

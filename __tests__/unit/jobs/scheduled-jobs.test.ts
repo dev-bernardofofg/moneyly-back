@@ -1,4 +1,5 @@
 import { runScheduledJobs } from '../../../src/jobs/scheduled-jobs';
+import { SCHEDULED_JOBS } from '../../../src/jobs/scheduled-jobs.constants';
 import {
   processBillReminders,
   processCardBillReminders,
@@ -53,6 +54,15 @@ describe('runScheduledJobs', () => {
     (cleanupStaleData as jest.Mock).mockRejectedValueOnce(new Error('falha'));
 
     await expect(runScheduledJobs()).resolves.toEqual({ failed: ['cleanup stale data'] });
+  });
+
+  // Um timeout no registro diário não pode derrubar os lembretes.
+  it('saves the free balance after every other job', () => {
+    const names: string[] = SCHEDULED_JOBS.map(({ name }) => name);
+
+    expect(names.at(-1)).toBe('free balance snapshots');
+    expect(names.indexOf('recurring transactions')).toBeLessThan(names.length - 1);
+    expect(names.indexOf('row period reconciliation')).toBeLessThan(names.length - 1);
   });
 
   it('does not run spending alerts', async () => {

@@ -13,7 +13,7 @@ export const getDashboardPreviewsUseCase = async (userId: string): Promise<Dashb
   const [transactions, activeRecurring, insights] = await Promise.all([
     transactionRepository.findAllByUserId(userId),
     recurringTransactionRepository.findByUserId(userId),
-    getFinancialInsightsUseCase(userId),
+    getFinancialInsightsUseCase(userId, undefined, { skipSamePoint: true }),
   ]);
 
   const subs = excludeActiveRecurring(groupSubscriptionCandidates(transactions), activeRecurring);

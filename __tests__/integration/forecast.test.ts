@@ -130,6 +130,7 @@ describe('GET /overview/forecast', () => {
     frequency?: 'daily' | 'weekly' | 'monthly' | 'yearly';
     accountId?: string;
     startDate?: Date;
+    dayOfMonth?: number;
   }) =>
     db.insert(recurringTransactions).values({
       userId,
@@ -284,6 +285,8 @@ describe('GET /overview/forecast', () => {
       type: 'income',
       amount: 500000,
       nextExecution: next,
+      // O dia da ocorrência passada: a próxima pode ter sido cortada no fim de um mês curto.
+      dayOfMonth: spParts(passed).day,
       startDate: dayOffset(-120),
     }).then(() => next);
   };

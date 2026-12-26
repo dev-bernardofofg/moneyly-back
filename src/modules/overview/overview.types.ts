@@ -1,15 +1,17 @@
 import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth';
 import type { FORECAST_CONFIDENCES } from '@infra/db/schema.constants';
+import type { Account, CardBillPayment, Category } from '@infra/db/schema.types';
 import type {
-  CardBillPayment,
-  Category,
-  RecurringTransaction,
-  Transaction,
-} from '@infra/db/schema.types';
-import type { AccountFreshness } from '@modules/account';
+  AccountFreshness,
+  BillAmount,
+  InformedBill,
+  InformedBillsSummary,
+} from '@modules/account';
+import type { PeriodRange } from '@modules/financial-period';
 import type {
   CategoryChartData,
+  IAccountCut,
   InstallmentLine,
   InstallmentSeriesKey,
   PeriodCategoryTotal,
@@ -86,20 +88,6 @@ export interface AvailablePeriod {
   transactionCount: number;
 }
 
-export interface BalanceAccount {
-  id: string;
-  type: 'checking' | 'credit_card' | 'savings';
-  openingBalance: number;
-  openingBalanceDate: Date | null;
-}
-
-export interface CarryOverFlow {
-  accountId: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: Date;
-}
-
 export type CompareSignal = 'up' | 'down' | 'stable';
 
 export interface InsightCategory {
@@ -161,12 +149,6 @@ export interface NextPayment {
   total: number;
 }
 
-export interface BillAmount {
-  accountId: string;
-  due: Date;
-  amount: number;
-}
-
 export interface OpenBillCandidate {
   due: Date;
   paid: boolean;
@@ -184,26 +166,6 @@ export interface LastPaidBill {
   dueDate: Date;
   total: number;
   payment: Pick<CardBillPayment, 'paidAt' | 'source'>;
-}
-
-export interface PredictedBillAmount extends BillAmount {
-  date: Date;
-  // Até onde o cartão já tem dinheiro real: cobrança de antes disso está no extrato.
-  covered: Date;
-}
-
-export interface InformedBill extends BillAmount {
-  informedAt: Date;
-}
-
-export interface AppliedInformedBills {
-  bills: BillAmount[];
-  informedUsed: InformedBill[];
-}
-
-export interface InformedBillsSummary {
-  amount: number;
-  informedAt: string;
 }
 
 export interface CardBillCategory {
@@ -383,20 +345,47 @@ export interface CategoryPeriodAccumulator {
   previousTotal: number;
 }
 
-export interface ICutoffInput {
+export interface IInsightsOptions {
+  skipSamePoint?: boolean;
+}
+
+export interface ISamePointCutsInput {
   start: Date;
   // Exclusivo, como o `endDate` do período.
   end: Date;
   previousStart: Date;
+  previousEnd: Date;
   today: Date;
-  coveredThrough: Date | null;
+  accounts: ISamePointAccount[];
 }
 
-export interface ISamePointCutoff {
-  through: Date;
-  // Limites exclusivos das somas de cada lado.
-  before: Date;
-  previousBefore: Date;
+export type ISamePointAccount = Pick<
+  Account,
+  'id' | 'type' | 'closingDay' | 'dueDay' | 'dataThrough'
+>;
+
+export interface ISamePointRangesInput {
+  account: ISamePointAccount;
+  period: PeriodRange;
+  previous: PeriodRange;
+}
+
+// Trecho de cada lado que conta para a conta: o próprio período ou o ciclo da fatura.
+export interface ISamePointRanges {
+  current: PeriodRange;
+  previous: PeriodRange;
+}
+
+export interface ISamePointCoverage {
+  // Início do período pedido: uma comparação que para antes dele não é exibida.
+  start: Date;
+  // Até que dia cada conta é comparada; conta fora da comparação não aparece.
+  throughByAccount: Map<string, Date>;
+}
+
+export interface ISamePointCuts extends ISamePointCoverage {
+  current: IAccountCut[];
+  previous: IAccountCut[];
 }
 
 export interface ISamePoint {
@@ -404,19 +393,3 @@ export interface ISamePoint {
   incomeDeltaPct: number | null;
   expenseDeltaPct: number | null;
 }
-
-export interface PeriodOccurrence {
-  recurringTransactionId: string;
-  title: string;
-  type: 'income' | 'expense';
-  amount: number;
-  date: string;
-  categoryId: string;
-}
-
-export type LinkedTransaction = Pick<Transaction, 'recurringTransactionId' | 'date'>;
-
-export type OccurrenceRecurrence = Pick<
-  RecurringTransaction,
-  'id' | 'dayOfMonth' | 'nextExecution' | 'frequency'
->;

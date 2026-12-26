@@ -1,5 +1,3 @@
-export const ISO_DATE_LENGTH = 10;
-
 export const HISTORY_SIZE = 6;
 
 export const OPEN_BILL_LOOKAHEAD = 12;
@@ -7,6 +5,9 @@ export const OPEN_BILL_LOOKAHEAD = 12;
 export const MONTHS_PER_YEAR = 12;
 export const HISTORY_BILLS_BACK = 12;
 export const HISTORY_BILLS_AHEAD = 12;
+
+// Aberto, o que contém hoje e o anterior: no dia do fechamento o aberto só começa amanhã.
+export const PREVIOUS_BALANCE_PERIODS = 3;
 
 // Dia sem registro (cron que falhou) usa o de até tantos dias antes.
 export const SNAPSHOT_TOLERANCE_DAYS = 3;

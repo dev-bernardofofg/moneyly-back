@@ -1,5 +1,5 @@
 import { spMidnight } from '@core/helpers/dates';
-import { buildOpeningBalances } from '@modules/overview/helpers/carry-over';
+import { buildOpeningBalances } from '@modules/period-projection/helpers/carry-over';
 
 const checking = (id: string, balance: number, date: string | null) => ({
   id,

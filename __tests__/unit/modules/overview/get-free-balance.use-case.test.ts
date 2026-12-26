@@ -194,6 +194,34 @@ describe('getFreeBalanceUseCase', () => {
     );
   });
 
+  it('joins the imported amount and a predicted charge of the same bill in one event', async () => {
+    mockedAccounts.mockResolvedValue([checking(), { ...card(), closingDay: 20, dueDay: 25 }]);
+    mockedRecurring.findByUserId.mockResolvedValue([
+      {
+        ...monthlyExpense(5000, new Date('2026-03-15T03:00:00.000Z')),
+        dayOfMonth: 15,
+        accountId: CARD,
+      },
+    ] as never);
+    mockedTransactions.sumCardBillByDue.mockResolvedValue([
+      { accountId: CARD, due: DUE_IN_WINDOW, total: 30000 },
+    ] as never);
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.events).toEqual([
+      {
+        date: DUE_IN_WINDOW.toISOString(),
+        kind: 'card_bill',
+        name: 'Nubank',
+        amount: 35000,
+        accountId: CARD,
+      },
+    ]);
+    expect(result.components.cardBills).toBe(35000);
+    expect(result.total).toBe(result.components.accountsBalance - result.events[0]!.amount);
+  });
+
   it('returns the balance stored for the same day of the previous period', async () => {
     const previous = { date: '2026-02-10T03:00:00.000Z', total: 90000, confidence: 'high' };
     (findPreviousBalance as jest.Mock).mockResolvedValue(previous);

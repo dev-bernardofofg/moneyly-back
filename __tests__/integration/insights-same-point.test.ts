@@ -64,6 +64,12 @@ describe('GET /overview/insights samePoint', () => {
       .send({ type: 'credit_card', name: 'Cartão Mesmo Ponto', closingDay: 25, dueDay: 5 })
       .expect(201);
     cardId = card.body.data.id;
+    // Sem extrato e sem lançamento: não pode puxar o `through` para hoje.
+    await request(app)
+      .post('/accounts')
+      .set(auth)
+      .send({ type: 'savings', name: 'Caixinha Mesmo Ponto' })
+      .expect(201);
     const category = await request(app)
       .post('/categories/create')
       .set(auth)
@@ -71,8 +77,12 @@ describe('GET /overview/insights samePoint', () => {
     categoryId = category.body.data.id;
   });
 
-  it('compares up to the last imported day with the same days of the previous period', async () => {
+  it('cuts each account at its own statement and the card by its bill cycle', async () => {
     const previousId = await create('income', 160000, '2026-03-05');
+    await create('expense', 15000, '2026-03-10', cardId);
+    await create('expense', 15000, '2026-03-13', cardId);
+    // Fora: 23º dia da fatura anterior, e a atual está coberta até o 19º.
+    await create('expense', 4000, '2026-03-16', cardId);
     await create('expense', 60000, '2026-03-14');
     await create('expense', 9000, '2026-03-15');
     await create('income', 40000, '2026-03-15');
@@ -80,14 +90,14 @@ describe('GET /overview/insights samePoint', () => {
     const periodId = await create('income', 200000, '2026-04-05');
     await create('expense', 20000, '2026-04-10', cardId);
     // Entrada no cartão é estorno.
-    await create('income', 5000, '2026-04-14', cardId);
+    await create('income', 5000, '2026-04-12', cardId);
+    await create('expense', 3000, '2026-04-13', cardId);
     await create('expense', 30000, '2026-04-14');
     await create('expense', 7000, '2026-04-15');
     await create('income', 50000, '2026-04-15');
 
-    // O corte sai do dataThrough das contas correntes: o do cartão, mais novo, não conta.
     await setDataThrough(checkingId, '2026-04-14');
-    await setDataThrough(cardId, '2026-04-20');
+    await setDataThrough(cardId, '2026-04-12');
 
     expect(await startDayOf(previousId)).toBe('2026-03-05');
     expect(await startDayOf(periodId)).toBe('2026-04-05');
@@ -99,12 +109,16 @@ describe('GET /overview/insights samePoint', () => {
       .expect(200);
 
     // O período inteiro, para contraste com o corte.
-    expect(res.body.data.spending).toMatchObject({ income: 250000, expense: 52000 });
-    // Até 14/04: 200000 e 45000. Até 14/03: 160000 e 60000.
+    expect(res.body.data.spending).toMatchObject({ income: 250000, expense: 55000 });
+    // Conta: até 14/04 (10º dia do período), contra até 14/03.
+    // Cartão: a fatura do período começa em 25/03 e está coberta até 12/04 (19º dia). A anterior
+    // começa em 25/02: o 19º dia é 15/03.
+    // Atual: 200000 de entrada; 30000 + 20000 - 5000 = 45000 de saída.
+    // Anterior: 160000 de entrada; 60000 + 15000 + 15000 = 90000 de saída.
     expect(res.body.data.spending.samePoint).toEqual({
       through: '2026-04-14T03:00:00.000Z',
       incomeDeltaPct: 25,
-      expenseDeltaPct: -25,
+      expenseDeltaPct: -50,
     });
   });
 });

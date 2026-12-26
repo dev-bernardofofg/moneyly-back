@@ -2,7 +2,7 @@ import { spMidnight } from '@core/helpers/dates';
 import {
   applyInformedBills,
   summarizeInformedBills,
-} from '@modules/overview/helpers/informed-bills';
+} from '@modules/account/helpers/informed-bills';
 
 const due = spMidnight('2027-01-02');
 const day = (date: string) => spMidnight(date);

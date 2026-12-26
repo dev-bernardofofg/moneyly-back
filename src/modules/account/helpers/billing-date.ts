@@ -40,6 +40,19 @@ export function duesClosingIn(
   return dues;
 }
 
+// Ciclo da única fatura que fecha no período, com o fechamento exclusivo. Com duas, as linhas do
+// período misturam ciclos.
+export function billCycleIn(
+  card: Pick<Account, 'closingDay' | 'dueDay'>,
+  period: PeriodRange
+): PeriodRange | null {
+  const dues = duesClosingIn(card, period);
+  if (dues.length !== 1) return null;
+  const closing = closingDateOf(dues[0]!, card.closingDay!, card.dueDay!);
+  const { year, month } = spParts(closing);
+  return { startDate: spMidnightOf(year, month - 1, card.closingDay!), endDate: closing };
+}
+
 /** Vencimento gravado na compra: só cartão com fechamento e vencimento tem fatura. */
 export function billDueDateFor(
   account: Pick<Account, 'type' | 'closingDay' | 'dueDay'>,

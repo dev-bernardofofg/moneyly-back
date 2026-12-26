@@ -1,13 +1,8 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { resolveBillAmount } from '@modules/account';
 import type { AccountCategoryTotal, CardDueTotal } from '@modules/transaction';
-import type {
-  BillAmount,
-  CardBillAmounts,
-  CardBillCategory,
-  CardBillProjection,
-  InformedBill,
-} from '../overview.types';
+import type { BillAmount, InformedBill } from '@modules/account';
+import type { CardBillAmounts, CardBillCategory, CardBillProjection } from '../overview.types';
 import { toMoney } from './free-balance';
 
 export const toDueBills = (rows: CardDueTotal[]): BillAmount[] =>

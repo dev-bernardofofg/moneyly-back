@@ -8,6 +8,7 @@ export type {
   CardUnpostedRow,
   CategorizedFlowItem,
   CategoryChartData,
+  IAccountCut,
   InstallmentLine,
   InstallmentSeriesKey,
   ProjectedInstallment,
@@ -17,6 +18,7 @@ export type {
 export type {
   AccountCategoryTotal,
   CardDueTotal,
+  IAccountFlowRow,
   IFlowRow,
   PeriodCategoryTotal,
 } from './repositories/ITransactionRepository';

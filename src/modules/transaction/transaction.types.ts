@@ -8,6 +8,12 @@ import type { confirmImportSchema } from './schemas/transaction-import.schema';
 
 export type TransactionType = 'income' | 'expense';
 
+// `before` é exclusivo e vale só para as linhas da conta.
+export interface IAccountCut {
+  accountId: string;
+  before: Date;
+}
+
 export type FlowItem = Pick<Transaction, 'type' | 'accountId' | 'amount'>;
 
 export interface FlowTotals {

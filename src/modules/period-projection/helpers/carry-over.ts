@@ -1,4 +1,4 @@
-import type { BalanceAccount, CarryOverFlow } from '../overview.types';
+import type { BalanceAccount, CarryOverFlow } from '../period-projection.types';
 
 /**
  * Saldos iniciais das contas correntes vigentes até o fim do período. Cada saldo tem um corte:

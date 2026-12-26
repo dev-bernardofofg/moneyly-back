@@ -103,7 +103,7 @@ Fonte de verdade: `src/infra/db/schema.ts` (Drizzle). Atualizar este doc quando 
 
 ### `free_balance_snapshots` (Saldo Livre diário)
 
-`id` · `userId`→users (cascade) · `day` timestamp (meia-noite de São Paulo) · `total` int centavos (pode ser negativo) · `confidence` `low|medium|high` (CHECK no banco) · `createdAt` · `updatedAt`. Único em `(userId, day)`. Gravada pelo job `free balance snapshots` do cron diário, depois das recorrências e da reconciliação de períodos, para quem já passou do primeiro acesso; rodar de novo no mesmo dia atualiza a linha, e a falha em um usuário não impede os demais. `GET /overview/forecast` lê daqui o `freeBalance.previous`. Não há como preencher dias passados. Some junto com o usuário (cascade) e é apagada por `db:reset-user`. Migration `0035`.
+`id` · `userId`→users (cascade) · `day` timestamp (meia-noite de São Paulo) · `total` int centavos (pode ser negativo) · `confidence` `low|medium|high` (CHECK no banco) · `createdAt` · `updatedAt`. Único em `(userId, day)`. Gravada pelo job `free balance snapshots`, o último do cron diário (depois das recorrências e da reconciliação de períodos), para quem já passou do primeiro acesso; rodar de novo no mesmo dia atualiza a linha, e a falha em um usuário não impede os demais. `GET /overview/forecast` lê daqui o `freeBalance.previous`. Não há como preencher dias passados. Some junto com o usuário (cascade) e é apagada por `db:reset-user`. Migration `0035`.
 
 ### `cdi_rates`
 

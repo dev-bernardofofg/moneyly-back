@@ -30,6 +30,7 @@ import {
 } from '../transaction.constants';
 import type {
   BillingData,
+  IAccountCut,
   LinkImportedData,
   ImportedOwner,
   PreviousYield,
@@ -40,7 +41,7 @@ import type {
   AccountCategoryTotal,
   BillLineRow,
   CardDueTotal,
-  IFlowRow,
+  IAccountFlowRow,
   ITransactionRepository,
   LinkedTransactionRow,
   PeriodCategoryTotal,
@@ -402,13 +403,19 @@ export const transactionRepository = {
     return rows.map((row) => ({ ...row, periodId: row.periodId!, total: Number(row.total) }));
   },
 
-  async sumFlowsInPeriodBefore(
+  async sumFlowsInPeriodByCuts(
     userId: string,
     periodId: string,
-    before: Date
-  ): Promise<IFlowRow[]> {
+    cuts: IAccountCut[]
+  ): Promise<IAccountFlowRow[]> {
+    // or() vazio some do where e a soma levaria o período inteiro.
+    if (cuts.length === 0) return [];
+    const beforeCut = cuts.map(({ accountId, before }) =>
+      and(eq(transactions.accountId, accountId), lt(transactions.date, before))
+    );
     const rows = await db
       .select({
+        accountId: transactions.accountId,
         type: transactions.type,
         accountType: accounts.type,
         total: sum(transactions.amount),
@@ -416,13 +423,9 @@ export const transactionRepository = {
       .from(transactions)
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .where(
-        and(
-          eq(transactions.userId, userId),
-          eq(transactions.periodId, periodId),
-          lt(transactions.date, before)
-        )
+        and(eq(transactions.userId, userId), eq(transactions.periodId, periodId), or(...beforeCut))
       )
-      .groupBy(transactions.type, accounts.type);
+      .groupBy(transactions.accountId, transactions.type, accounts.type);
     return rows.map((row) => ({ ...row, total: Number(row.total) }));
   },
 

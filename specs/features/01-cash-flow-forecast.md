@@ -6,16 +6,17 @@ lado: back
 
 # F1 / F21 — Saldo Livre
 
-**Tipo:** feature (read-only). **Status:** Done. **Schema novo:** nenhum no endpoint; o F21 acrescenta
-`accounts.data_through` e `accounts.statement_key` (migration `0018`) e `bill_payment_outflows`
-(migration `0019`).
+**Tipo:** feature (read-only). **Status:** Done. **Schema:** o F21 acrescenta `accounts.data_through` e
+`accounts.statement_key` (migration `0018`) e `bill_payment_outflows` (migration `0019`); o valor do
+período anterior usa `free_balance_snapshots` (migration `0035`).
 **Design:** `specs/features/2026-11-05-check-in-semanal-design.md` na raiz. Esta spec descreve o que o
 código faz hoje.
 
 ## Objetivo
 
 Responder "quanto posso gastar até receber?". O banco é a fonte do dinheiro real: o app parte do saldo
-das contas e só prevê o que ainda não apareceu no extrato. Sem persistir nada.
+das contas e só prevê o que ainda não apareceu no extrato. O endpoint não grava nada; só o cron diário
+guarda o total de cada dia.
 
 ## Endpoint
 
@@ -37,7 +38,16 @@ freeBalance: {
     cardBills: number
   },
   nextPayment: { date: string, salary: number, overtime: number, total: number } | null,
-  committedAfter: number
+  committedAfter: number,
+  informedBills: { amount: number, informedAt: string } | null,
+  events: Array<{
+    date: string,
+    kind: 'income' | 'recurring_expense' | 'card_bill',
+    name: string,
+    amount: number,
+    accountId: string | null
+  }>,
+  previous: { date: string, total: number, confidence: 'high' | 'medium' | 'low' } | null
 }
 ```
 
@@ -92,6 +102,12 @@ total = saldo atual das contas
   Depois disso fica fora, porque o histórico pode não ter marcação de pagamento.
 - **Próximo pagamento:** salário somado às horas extras do mês anterior ao do salário
   (`overtimeMonthForSalary`).
+- **Itens (`events`):** as entradas e recorrentes de saída contadas, mais uma fatura por cartão e
+  vencimento dentro da janela, em ordem de data. Somam os componentes do total.
+- **Período anterior (`previous`):** pega o período que contém hoje (no dia do fechamento o aberto só
+  começa amanhã) e o antecessor dele. No antecessor, procura o registro do mesmo número de dias após o
+  início (limitado ao último dia dele), aceitando até 3 dias antes. Sem registro, ou se a leitura
+  falhar, é `null`.
 - **Já comprometido (`committedAfter`):** faturas não pagas que vencem no dia do próximo salário ou depois.
 - **Horas extras** nunca entram no total. Elas aparecem em `nextPayment` e passam a contar quando o
   salário chega ao saldo, sem casar hora extra com o crédito do extrato.

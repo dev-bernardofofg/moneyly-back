@@ -3,6 +3,7 @@ import {
   cardBillPaymentRepository,
   cardOpenBillRepository,
   invoiceDueDate,
+  toInformedBills,
   validateActiveCard,
 } from '@modules/account';
 import {
@@ -18,7 +19,6 @@ import {
   toInstallmentItems,
 } from '../helpers/card-bill-history';
 import { toDueBills } from '../helpers/card-bills';
-import { toInformedBills } from '../helpers/informed-bills';
 import { previousDueOf } from '../helpers/open-bill';
 import { HISTORY_BILLS_BACK } from '../overview.constants';
 import type { CardBillHistory } from '../overview.types';
