@@ -246,6 +246,7 @@ export const RecentTransactionItemSchema = registry.register(
   'RecentTransactionItem',
   z.object({
     id: z.string().uuid(),
+    title: z.string(),
     type: z.enum(['income', 'expense']),
     amount: money,
     date: z.string().openapi({ example: '17/05/2026', description: 'dd/MM/yyyy' }),
