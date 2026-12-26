@@ -31,6 +31,7 @@ import {
   toInformedBills,
 } from '../helpers/informed-bills';
 import type { BillAmount, FreeBalance, ICountedEntry } from '../overview.types';
+import { findPreviousBalance } from './find-previous-balance.use-case';
 
 export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance> => {
   await requireUser(userId);
@@ -143,6 +144,8 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     return total + account.currentBalance;
   }, 0);
 
+  const previous = await findPreviousBalance(userId, today);
+
   return {
     total: calculateFreeBalance({ accountsBalance, otherIncome, recurringExpense, cardBills }),
     until: until.toISOString(),
@@ -161,5 +164,6 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     committedAfter,
     informedBills: summarizeInformedBills(informedUsed.filter(isPending).filter(isInWindow)),
     events: buildFreeBalanceEvents(counted, billsInWindow, cardNames),
+    previous,
   };
 };

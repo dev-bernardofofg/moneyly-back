@@ -646,6 +646,14 @@ export const ForecastResponseSchema = registry.register(
           accountId: z.string().uuid().nullable(),
         })
       ),
+      // Valor guardado no mesmo dia do período anterior (ou até 3 dias antes); null sem registro.
+      previous: z
+        .object({
+          date: isoDate,
+          total: money,
+          confidence: z.enum(['low', 'medium', 'high']),
+        })
+        .nullable(),
     }),
   })
 );

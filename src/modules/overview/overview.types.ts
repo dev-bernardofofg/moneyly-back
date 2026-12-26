@@ -302,6 +302,18 @@ export interface ICountedEntry {
   accountId: string | null;
 }
 
+// Os dois extremos entram na busca.
+export interface IDayWindow {
+  from: Date;
+  to: Date;
+}
+
+export interface IPreviousBalance {
+  date: string;
+  total: number;
+  confidence: ForecastConfidence;
+}
+
 export interface FreeBalance {
   total: number;
   until: string;
@@ -311,6 +323,7 @@ export interface FreeBalance {
   committedAfter: number;
   informedBills: InformedBillsSummary | null;
   events: IFreeBalanceEvent[];
+  previous: IPreviousBalance | null;
 }
 
 export interface SalaryPayment {

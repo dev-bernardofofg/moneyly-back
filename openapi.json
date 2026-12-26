@@ -2208,6 +2208,34 @@
                     "accountId"
                   ]
                 }
+              },
+              "previous": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "example": "2026-05-17T00:00:00.000Z"
+                  },
+                  "total": {
+                    "type": "integer",
+                    "description": "Valor em centavos",
+                    "example": 123450
+                  },
+                  "confidence": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  }
+                },
+                "required": [
+                  "date",
+                  "total",
+                  "confidence"
+                ]
               }
             },
             "required": [
@@ -2218,7 +2246,8 @@
               "nextPayment",
               "committedAfter",
               "informedBills",
-              "events"
+              "events",
+              "previous"
             ]
           }
         },

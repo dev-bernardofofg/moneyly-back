@@ -40,6 +40,7 @@ const zeroFreeBalance = {
   committedAfter: 0,
   informedBills: null,
   events: [],
+  previous: null,
 };
 
 describe('GET /overview/forecast', () => {
@@ -244,6 +245,7 @@ describe('GET /overview/forecast', () => {
       committedAfter: 25000,
       informedBills: null,
       events: expect.any(Array),
+      previous: null,
     });
   });
 

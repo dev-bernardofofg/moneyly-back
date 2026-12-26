@@ -1,0 +1,85 @@
+import { financialPeriodService } from '@modules/financial-period/financial-period.service';
+import { previousEquivalentDay } from '@modules/overview/helpers/previous-equivalent-day';
+import { freeBalanceSnapshotRepository } from '@modules/overview/repositories/free-balance-snapshot.repository';
+import { findPreviousBalance } from '@modules/overview/use-cases/find-previous-balance.use-case';
+
+jest.mock('@modules/financial-period/financial-period.service');
+jest.mock('@modules/overview/repositories/free-balance-snapshot.repository');
+
+const periods = financialPeriodService as jest.Mocked<typeof financialPeriodService>;
+const snapshots = freeBalanceSnapshotRepository as jest.Mocked<
+  typeof freeBalanceSnapshotRepository
+>;
+
+const sp = (value: string) => new Date(`${value}T03:00:00.000Z`);
+const range = (start: string, end: string) => ({ startDate: sp(start), endDate: sp(end) });
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  periods.getRecentPeriods.mockResolvedValue([
+    range('2026-12-05', '2027-01-05'),
+    range('2026-11-05', '2026-12-05'),
+  ]);
+});
+
+describe('previousEquivalentDay', () => {
+  it.each([
+    [
+      'the same number of days in',
+      range('2026-12-05', '2027-01-05'),
+      range('2026-11-05', '2026-12-05'),
+      '2026-12-25',
+      '2026-11-22',
+      '2026-11-25',
+    ],
+    [
+      'the last day of a shorter period',
+      range('2027-03-05', '2027-04-05'),
+      range('2027-02-05', '2027-03-05'),
+      '2027-04-04',
+      '2027-03-01',
+      '2027-03-04',
+    ],
+    [
+      'never before the previous start',
+      range('2026-12-05', '2027-01-05'),
+      range('2026-11-05', '2026-12-05'),
+      '2026-12-06',
+      '2026-11-05',
+      '2026-11-06',
+    ],
+  ])('takes %s', (_, current, previous, today, from, to) => {
+    expect(previousEquivalentDay(current, previous, sp(today))).toEqual({
+      from: sp(from),
+      to: sp(to),
+    });
+  });
+});
+
+describe('findPreviousBalance', () => {
+  it('is null without a stored value in the window', async () => {
+    snapshots.findLatestBetween.mockResolvedValue(undefined);
+
+    await expect(findPreviousBalance('u1', sp('2026-12-25'))).resolves.toBeNull();
+    expect(periods.getRecentPeriods).toHaveBeenCalledWith('u1', 2);
+    expect(snapshots.findLatestBetween).toHaveBeenCalledWith(
+      'u1',
+      sp('2026-11-22'),
+      sp('2026-11-25')
+    );
+  });
+
+  it('returns the stored day, value and confidence', async () => {
+    snapshots.findLatestBetween.mockResolvedValue({
+      day: sp('2026-11-24'),
+      total: 105000,
+      confidence: 'medium',
+    } as never);
+
+    await expect(findPreviousBalance('u1', sp('2026-12-25'))).resolves.toEqual({
+      date: '2026-11-24T03:00:00.000Z',
+      total: 105000,
+      confidence: 'medium',
+    });
+  });
+});
