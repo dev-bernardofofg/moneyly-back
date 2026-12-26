@@ -1,5 +1,5 @@
 import { daysBetween, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
-import { billCycleStartIn } from '@modules/account';
+import { billCycleIn } from '@modules/account';
 import { lastDayOf } from '@modules/financial-period';
 import type { IAccountFlowRow } from '@modules/transaction';
 import type {
@@ -26,10 +26,10 @@ const anchorsOf = ({
 }: ISamePointAnchorsInput): ISamePointAnchors | null => {
   if (!hasBillCycle(account)) return { current: period.startDate, previous: previous.startDate };
   // Cartão conta por fatura: parcela antiga mantém a data da compra e passaria em qualquer corte.
-  const current = billCycleStartIn(account, period);
-  const before = billCycleStartIn(account, previous);
+  const current = billCycleIn(account, period);
+  const before = billCycleIn(account, previous);
   if (!current || !before) return null;
-  return { current, previous: before };
+  return { current: current.startDate, previous: before.startDate };
 };
 
 // Cada conta é cortada no próprio extrato: com um corte só, a fatura atrasada vira queda de gasto.

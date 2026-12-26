@@ -1,6 +1,6 @@
 import { spDayString, spMidnight, spMidnightOf } from '@core/helpers/dates';
 import {
-  billCycleStartIn,
+  billCycleIn,
   billDueDateFor,
   billingDateFor,
   closingDateOf,
@@ -289,30 +289,33 @@ describe('rebilledDueDate', () => {
   });
 });
 
-describe('billCycleStartIn', () => {
+describe('billCycleIn', () => {
   const range = (start: string, end: string) => ({
     startDate: spMidnight(start),
     endDate: spMidnight(end),
   });
-  const startDay = (closingDay: number, dueDay: number, start: string, end: string) => {
-    const cycleStart = billCycleStartIn({ closingDay, dueDay }, range(start, end));
-    return cycleStart && spDayString(cycleStart);
+  const cycle = (closingDay: number, dueDay: number, start: string, end: string) => {
+    const found = billCycleIn({ closingDay, dueDay }, range(start, end));
+    return found && [found.startDate, found.endDate].map(spDayString);
   };
 
-  it('returns the closing before the first closing inside the period', () => {
-    expect(startDay(25, 4, '2026-12-05', '2027-01-05')).toBe('2026-11-25');
+  it('runs from the previous closing to the one inside the period', () => {
+    expect(cycle(25, 4, '2026-12-05', '2027-01-05')).toEqual(['2026-11-25', '2026-12-25']);
   });
 
   it('starts on the previous turn day when the bill closes on the period start', () => {
-    expect(startDay(5, 15, '2026-12-05', '2027-01-05')).toBe('2026-11-05');
+    expect(cycle(5, 15, '2026-12-05', '2027-01-05')).toEqual(['2026-11-05', '2026-12-05']);
   });
 
   it('clamps each closing to its own month, without drifting after February', () => {
-    expect(startDay(31, 10, '2027-03-05', '2027-04-05')).toBe('2027-02-28');
-    expect(startDay(31, 10, '2027-02-05', '2027-03-05')).toBe('2027-01-31');
+    expect(cycle(31, 10, '2027-03-05', '2027-04-05')).toEqual(['2027-02-28', '2027-03-31']);
+    expect(cycle(31, 10, '2027-02-05', '2027-03-05')).toEqual(['2027-01-31', '2027-02-28']);
   });
 
-  it('is null when no bill closes inside the period', () => {
-    expect(startDay(25, 4, '2026-12-05', '2026-12-20')).toBeNull();
+  it.each([
+    ['no bill closes', '2026-12-20'],
+    ['two bills close', '2027-02-10'],
+  ])('is null when %s inside the period', (_, end) => {
+    expect(cycle(25, 4, '2026-12-05', end)).toBeNull();
   });
 });

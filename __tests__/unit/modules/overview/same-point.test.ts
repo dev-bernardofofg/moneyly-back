@@ -33,6 +33,16 @@ const march = {
   previousEnd: sp('2027-03-05'),
   today: sp('2027-04-10'),
 };
+// Período anterior fechado à mão: pega os fechamentos de 25/11 e 25/12.
+const longPrevious = {
+  start: sp('2026-12-27'),
+  end: sp('2027-01-27'),
+  previousStart: sp('2026-11-24'),
+  previousEnd: sp('2026-12-27'),
+  today: sp('2027-01-10'),
+};
+// Período pedido longo: pega os fechamentos de 25/12 e 25/01.
+const longCurrent = { ...current, end: sp('2027-01-27'), today: sp('2027-01-10') };
 const cut = (accountId: string, day: string) => ({ accountId, before: sp(day) });
 const coverage = (days: Record<string, string>) => ({
   start: sp('2026-12-05'),
@@ -163,6 +173,18 @@ describe('samePointCuts', () => {
 
     expect(result?.current).toEqual([cut('card', '2027-03-25')]);
     expect(result?.previous).toEqual([cut('card', '2027-02-22')]);
+  });
+
+  it.each([
+    ['the previous period has two closings', longPrevious],
+    ['the requested period has two closings', longCurrent],
+  ])('leaves the card out of both sides when %s', (_, periods) => {
+    const accounts = [account('chk', '2027-01-05'), card('2027-01-05')];
+
+    const result = samePointCuts({ ...periods, accounts });
+
+    expect(result?.current.map(({ accountId }) => accountId)).toEqual(['chk']);
+    expect(result?.previous.map(({ accountId }) => accountId)).toEqual(['chk']);
   });
 
   it('has no cut when every statement stops before the period', () => {
