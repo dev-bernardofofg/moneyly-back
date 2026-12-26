@@ -1,13 +1,14 @@
 import { sumAmounts } from '@core/helpers/amount';
 import type { Account, CardOpenBill } from '@infra/db/schema.types';
-import { billDueDateFor, resolveBillAmount } from '@modules/account';
 import type {
   AppliedInformedBills,
   BillAmount,
   InformedBill,
   InformedBillsSummary,
   PredictedBillAmount,
-} from '../overview.types';
+} from '../account.types';
+import { resolveBillAmount } from './bill-amount';
+import { billDueDateFor } from './billing-date';
 
 const billKey = ({ accountId, due }: BillAmount) => `${accountId}:${due.getTime()}`;
 

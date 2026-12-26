@@ -26,7 +26,21 @@ export {
 export { cardOpenBillRepository } from './repositories/card-open-bill.repository';
 export { cardBillPaymentRepository } from './repositories/card-bill-payment.repository';
 export { accountFreshness } from './helpers/freshness';
-export type { AccountFreshness } from './account.types';
+export type {
+  AccountFreshness,
+  AppliedInformedBills,
+  BillAmount,
+  InformedBill,
+  InformedBillsSummary,
+  PredictedBillAmount,
+} from './account.types';
+export {
+  applyInformedBills,
+  isChargeInformed,
+  oldestInformedAt,
+  summarizeInformedBills,
+  toInformedBills,
+} from './helpers/informed-bills';
 export { cardIdsOf } from './helpers/card-ids';
 export {
   validateActiveAccount,

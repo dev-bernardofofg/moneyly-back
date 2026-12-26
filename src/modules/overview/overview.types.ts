@@ -2,7 +2,12 @@ import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth';
 import type { FORECAST_CONFIDENCES } from '@infra/db/schema.constants';
 import type { Account, CardBillPayment, Category } from '@infra/db/schema.types';
-import type { AccountFreshness } from '@modules/account';
+import type {
+  AccountFreshness,
+  BillAmount,
+  InformedBill,
+  InformedBillsSummary,
+} from '@modules/account';
 import type {
   CategoryChartData,
   IAccountCut,
@@ -157,12 +162,6 @@ export interface NextPayment {
   total: number;
 }
 
-export interface BillAmount {
-  accountId: string;
-  due: Date;
-  amount: number;
-}
-
 export interface OpenBillCandidate {
   due: Date;
   paid: boolean;
@@ -180,26 +179,6 @@ export interface LastPaidBill {
   dueDate: Date;
   total: number;
   payment: Pick<CardBillPayment, 'paidAt' | 'source'>;
-}
-
-export interface PredictedBillAmount extends BillAmount {
-  date: Date;
-  // Até onde o cartão já tem dinheiro real: cobrança de antes disso está no extrato.
-  covered: Date;
-}
-
-export interface InformedBill extends BillAmount {
-  informedAt: Date;
-}
-
-export interface AppliedInformedBills {
-  bills: BillAmount[];
-  informedUsed: InformedBill[];
-}
-
-export interface InformedBillsSummary {
-  amount: number;
-  informedAt: string;
 }
 
 export interface CardBillCategory {

@@ -1,9 +1,5 @@
-import type {
-  BillAmount,
-  ICountedEntry,
-  IFreeBalanceEvent,
-  FreeBalanceEventKind,
-} from '../overview.types';
+import type { BillAmount } from '@modules/account';
+import type { ICountedEntry, IFreeBalanceEvent, FreeBalanceEventKind } from '../overview.types';
 import { carryCreditToNextBill } from './card-bills';
 
 const toEntryEvent = ({

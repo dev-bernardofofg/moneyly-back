@@ -1,7 +1,13 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { spMidnight } from '@core/helpers/dates';
 import { NotFoundError } from '@core/errors';
-import { accountRepository, cardIdsOf, cardOpenBillRepository } from '@modules/account';
+import {
+  accountRepository,
+  cardIdsOf,
+  cardOpenBillRepository,
+  isChargeInformed,
+  toInformedBills,
+} from '@modules/account';
 import { financialPeriodService, periodLabelOf } from '@modules/financial-period';
 import { containing } from '@modules/financial-period/helpers/timeline';
 import {
@@ -17,7 +23,6 @@ import { cardUnposted } from '@modules/transaction/use-cases/card-unposted.use-c
 import { transferLegs, transferRepository } from '@modules/transfer';
 import { requireUser } from '@modules/user';
 import { buildOpeningBalances } from '../helpers/carry-over';
-import { isChargeInformed, toInformedBills } from '../helpers/informed-bills';
 import type { PeriodOccurrence } from '../overview.types';
 
 export const getPeriodProjectionUseCase = async (userId: string, periodId?: string) => {

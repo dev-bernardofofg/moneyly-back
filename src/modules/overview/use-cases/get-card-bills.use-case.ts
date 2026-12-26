@@ -4,10 +4,12 @@ import { NotFoundError } from '@core/errors';
 import type { Account, FinancialPeriod } from '@infra/db/schema.types';
 import {
   accountRepository,
+  applyInformedBills,
   cardBillPaymentRepository,
   cardOpenBillRepository,
   duesClosingIn,
   nextDueDate,
+  toInformedBills,
 } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import type { AccountCategoryTotal } from '@modules/transaction';
@@ -15,9 +17,9 @@ import { billTotal, projectedInstallments, transactionRepository } from '@module
 import { toCardBillAmounts, toDueBills } from '../helpers/card-bills';
 import { checkingCoverage } from '../helpers/free-balance-dates';
 import { toMoney } from '../helpers/free-balance';
-import { applyInformedBills, toInformedBills } from '../helpers/informed-bills';
 import { openBillCandidates, pickOpenBill, previousDueOf } from '../helpers/open-bill';
-import type { BillAmount, CardBillsMode, LastPaidBill } from '../overview.types';
+import type { BillAmount } from '@modules/account';
+import type { CardBillsMode, LastPaidBill } from '../overview.types';
 
 /**
  * Faturas por cartão e categoria. No período atual, a que falta pagar em cada cartão (modo
