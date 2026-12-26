@@ -3,10 +3,12 @@ import { accountRepository } from '@modules/account/repositories/account.reposit
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { financialPeriodService } from '@modules/financial-period';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
+import { toSamePoint } from '@modules/overview/helpers/same-point';
 import { getFinancialInsightsUseCase } from '@modules/overview/use-cases/get-financial-insights.use-case';
 import { getPeriodProjectionUseCase } from '@modules/overview/use-cases/get-period-projection.use-case';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
+import type { IAccountCut } from '@modules/transaction/transaction.types';
 
 jest.mock('@modules/account/repositories/account.repository');
 jest.mock('@modules/account/repositories/card-bill-payment.repository');
@@ -22,35 +24,59 @@ jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/use-cases/bill-total.use-case');
 jest.mock('@modules/transaction/use-cases/projected-installments.use-case');
 
-const period = (id: string, start: string, end: string, transactionCount: number) => ({
+const period = (id: string, start: string, end: string, transactionCount = 2) => ({
   id,
   startDate: spMidnight(start),
   endDate: spMidnight(end),
   transactionCount,
 });
-const december = period('dec', '2026-12-05', '2027-01-05', 2);
-const november = period('nov', '2026-11-05', '2026-12-05', 2);
-// Cartão com extrato mais novo: só a conta corrente define o último dia coberto.
-const accounts = [
-  { id: 'chk', type: 'checking', dataThrough: new Date('2026-12-09T15:00:00.000Z') },
-  {
-    id: 'a',
-    type: 'credit_card',
-    dataThrough: spMidnight('2026-12-20'),
-    closingDay: 25,
-    dueDay: 5,
-  },
-];
+const december = period('dec', '2026-12-05', '2027-01-05');
+const november = period('nov', '2026-11-05', '2026-12-05');
+const october = period('oct', '2026-10-05', '2026-11-05');
+
+const account = (id: string, type: string, day: string | null, isActive = true) => {
+  let dataThrough: Date | null = null;
+  if (day) dataThrough = spMidnight(day);
+  return { id, type, dataThrough, isActive, closingDay: 25, dueDay: 5 };
+};
+const checking = (day: string | null) => account('chk', 'checking', day);
+const card = (day: string | null) => account('card', 'credit_card', day);
+
+type Row = readonly [periodId: string, date: string, accountId: string, total: number];
+let rows: Row[] = [];
+
+// Mesma regra da consulta: cada linha só entra se vier antes do corte da conta dela.
+const sumByCuts = (periodId: string, cuts: IAccountCut[]) =>
+  rows
+    .filter(([id, date, accountId]) =>
+      cuts.some(
+        (cut) => id === periodId && cut.accountId === accountId && spMidnight(date) < cut.before
+      )
+    )
+    .map(([, , accountId, total]) => ({
+      type: 'expense' as const,
+      accountType: accountId === 'chk' ? ('checking' as const) : ('credit_card' as const),
+      total,
+    }));
+
+const storedAccounts = (...accounts: ReturnType<typeof account>[]) =>
+  jest.mocked(accountRepository.findAllByUserId).mockResolvedValue(accounts as never);
 
 const storedPeriods = (...periods: ReturnType<typeof period>[]) =>
   jest
     .mocked(financialPeriodRepository.findAllByUserWithTransactionCount)
     .mockResolvedValue(periods as never);
 
+const samePointOf = async (periodId?: string) =>
+  (await getFinancialInsightsUseCase('u', periodId)).spending.samePoint;
+
 beforeEach(() => {
   jest.useFakeTimers({ now: spMidnight('2026-12-25') });
   jest.resetAllMocks();
-  jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue(accounts as never);
+  rows = [];
+  jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
+  storedAccounts(checking('2026-12-20'), card('2026-12-10'));
+  storedPeriods(december, november);
   jest.mocked(cardOpenBillRepository.findByUserId).mockResolvedValue([]);
   jest.mocked(projectedInstallments).mockResolvedValue([]);
   jest
@@ -62,57 +88,129 @@ beforeEach(() => {
   jest.mocked(transactionRepository.sumCardBillByDue).mockResolvedValue([]);
   jest.mocked(transactionRepository.sumByPeriodAndCategory).mockResolvedValue([]);
   jest
-    .mocked(transactionRepository.sumFlowsInPeriodBefore)
-    .mockImplementation(async (_userId, periodId) => {
-      if (periodId === 'dec') return [{ type: 'expense', accountType: 'checking', total: 98000 }];
-      return [{ type: 'expense', accountType: 'checking', total: 144000 }];
-    });
+    .mocked(transactionRepository.sumFlowsInPeriodByCuts)
+    .mockImplementation(async (_userId, periodId, cuts) => sumByCuts(periodId, cuts));
 });
 
 afterEach(() => jest.useRealTimers());
 
 describe('same point of the previous period in the insights', () => {
-  it('cuts both periods at the last day covered by the checking statement', async () => {
-    storedPeriods(december, november);
+  const cardBehind: Row[] = [
+    ['nov', '2026-11-08', 'card', 10000],
+    ['nov', '2026-11-12', 'chk', 30000],
+    ['nov', '2026-11-15', 'card', 10000],
+    ['dec', '2026-12-08', 'card', 10000],
+    ['dec', '2026-12-12', 'chk', 30000],
+  ];
 
-    const insights = await getFinancialInsightsUseCase('u');
+  it('shows no false drop when the card statement is behind the checking one', async () => {
+    rows = cardBehind;
 
-    expect(transactionRepository.sumFlowsInPeriodBefore).toHaveBeenCalledWith(
-      'u',
-      'dec',
-      spMidnight('2026-12-10')
-    );
-    expect(transactionRepository.sumFlowsInPeriodBefore).toHaveBeenCalledWith(
-      'u',
-      'nov',
-      spMidnight('2026-11-10')
-    );
-    expect(insights.spending.samePoint).toEqual({
-      through: '2026-12-09T03:00:00.000Z',
+    await expect(samePointOf()).resolves.toEqual({
+      through: '2026-12-20T03:00:00.000Z',
       incomeDeltaPct: null,
-      expenseDeltaPct: -31.9,
+      expenseDeltaPct: 0,
     });
   });
 
+  it('would show a drop with these rows if every account shared the checking cut', () => {
+    rows = cardBehind;
+    const shared = (day: string) => [
+      { accountId: 'chk', before: spMidnight(day) },
+      { accountId: 'card', before: spMidnight(day) },
+    ];
+
+    const result = toSamePoint(
+      spMidnight('2026-12-20'),
+      sumByCuts('dec', shared('2026-12-21')),
+      sumByCuts('nov', shared('2026-11-21'))
+    );
+
+    expect(result?.expenseDeltaPct).toBe(-20);
+  });
+
+  it('cuts an account without statement at today', async () => {
+    storedAccounts(checking('2026-12-09'), card(null));
+    rows = [
+      ['nov', '2026-11-25', 'card', 10000],
+      // Depois do corte dos dois lados: 26/11 para o cartão.
+      ['nov', '2026-11-26', 'card', 90000],
+      ['dec', '2026-12-25', 'card', 12000],
+    ];
+
+    await expect(samePointOf()).resolves.toMatchObject({
+      through: '2026-12-25T03:00:00.000Z',
+      expenseDeltaPct: 20,
+    });
+  });
+
+  it('counts card rows dated before the start on both sides', async () => {
+    storedAccounts(checking('2026-12-09'), card('2026-12-02'));
+    rows = [
+      ['nov', '2026-10-28', 'card', 10000],
+      ['nov', '2026-11-03', 'card', 7000],
+      ['dec', '2026-11-28', 'card', 12000],
+      ['dec', '2026-12-04', 'card', 5000],
+    ];
+
+    await expect(samePointOf()).resolves.toMatchObject({
+      through: '2026-12-09T03:00:00.000Z',
+      expenseDeltaPct: 20,
+    });
+  });
+
+  it('cuts a past period at its last day', async () => {
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(november as never);
+    storedPeriods(november, october);
+    storedAccounts(checking('2026-12-20'), card('2026-11-20'));
+    rows = [
+      ['oct', '2026-10-20', 'card', 10000],
+      ['oct', '2026-10-21', 'card', 90000],
+      ['oct', '2026-11-03', 'chk', 10000],
+      ['nov', '2026-11-20', 'card', 15000],
+      ['nov', '2026-12-04', 'chk', 15000],
+    ];
+
+    await expect(samePointOf('nov')).resolves.toMatchObject({
+      through: '2026-12-04T03:00:00.000Z',
+      expenseDeltaPct: 50,
+    });
+  });
+
+  it('counts the rows of a removed account', async () => {
+    storedAccounts(checking('2026-12-20'), account('old', 'credit_card', '2026-12-10', false));
+
+    await samePointOf();
+
+    expect(transactionRepository.sumFlowsInPeriodByCuts).toHaveBeenCalledWith('u', 'dec', [
+      { accountId: 'chk', before: spMidnight('2026-12-21') },
+      { accountId: 'old', before: spMidnight('2026-12-11') },
+    ]);
+  });
+
+  it('is null without rows on either side', async () => {
+    await expect(samePointOf()).resolves.toBeNull();
+  });
+
   it('takes the period right before, even without movement', async () => {
-    const empty = period('nov', '2026-11-05', '2026-12-05', 0);
-    storedPeriods(december, empty, period('oct', '2026-10-05', '2026-11-05', 5));
+    storedPeriods(december, period('nov', '2026-11-05', '2026-12-05', 0), october);
 
-    await getFinancialInsightsUseCase('u');
+    await samePointOf();
 
-    expect(transactionRepository.sumFlowsInPeriodBefore).toHaveBeenCalledWith(
+    expect(transactionRepository.sumFlowsInPeriodByCuts).toHaveBeenCalledWith(
       'u',
       'nov',
-      spMidnight('2026-11-10')
+      expect.any(Array)
     );
   });
 
-  it('is null without a previous period, without reading the sums', async () => {
-    storedPeriods(december);
+  it.each([
+    ['without a previous period', () => storedPeriods(december)],
+    ['when every statement stops before the period', () => storedAccounts(checking('2026-12-01'))],
+  ])('is null %s, without reading the sums', async (_, arrange) => {
+    arrange();
 
-    const insights = await getFinancialInsightsUseCase('u');
-
-    expect(insights.spending.samePoint).toBeNull();
-    expect(transactionRepository.sumFlowsInPeriodBefore).not.toHaveBeenCalled();
+    await expect(samePointOf()).resolves.toBeNull();
+    expect(transactionRepository.sumFlowsInPeriodByCuts).not.toHaveBeenCalled();
   });
 });

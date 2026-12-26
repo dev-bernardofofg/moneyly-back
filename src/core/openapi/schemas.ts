@@ -330,7 +330,8 @@ export const FinancialInsightsSchema = registry.register(
       deltaPct: z.number().nullable(),
       signal,
       periodsCompared: z.number().int(),
-      // Cortado em `through`, contra os mesmos dias do período anterior; null sem o que comparar.
+      // Cada conta cortada no próprio extrato, contra os mesmos dias do período anterior.
+      // `through` é o corte mais recente; null sem o que comparar.
       samePoint: z
         .object({
           through: isoDate,

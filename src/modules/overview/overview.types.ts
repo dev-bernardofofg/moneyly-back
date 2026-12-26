@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth';
 import type { FORECAST_CONFIDENCES } from '@infra/db/schema.constants';
 import type {
+  Account,
   CardBillPayment,
   Category,
   RecurringTransaction,
@@ -10,6 +11,7 @@ import type {
 import type { AccountFreshness } from '@modules/account';
 import type {
   CategoryChartData,
+  IAccountCut,
   InstallmentLine,
   InstallmentSeriesKey,
   PeriodCategoryTotal,
@@ -383,20 +385,20 @@ export interface CategoryPeriodAccumulator {
   previousTotal: number;
 }
 
-export interface ICutoffInput {
+export interface ISamePointCutsInput {
   start: Date;
   // Exclusivo, como o `endDate` do período.
   end: Date;
   previousStart: Date;
   today: Date;
-  coveredThrough: Date | null;
+  accounts: Pick<Account, 'id' | 'dataThrough'>[];
 }
 
-export interface ISamePointCutoff {
+export interface ISamePointCuts {
+  // O corte mais recente entre as contas.
   through: Date;
-  // Limites exclusivos das somas de cada lado.
-  before: Date;
-  previousBefore: Date;
+  current: IAccountCut[];
+  previous: IAccountCut[];
 }
 
 export interface ISamePoint {

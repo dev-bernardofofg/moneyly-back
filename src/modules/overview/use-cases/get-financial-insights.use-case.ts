@@ -6,7 +6,7 @@ import { financialPeriodService, periodLabelOf } from '@modules/financial-period
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { cardUnpostedByPeriod, transactionRepository } from '@modules/transaction';
 import { buildPeriodInsights, toUnpostedTotals } from '../helpers/period-insights';
-import { lastImportedDay, samePointCutoff, toSamePoint } from '../helpers/same-point';
+import { samePointCuts, toSamePoint } from '../helpers/same-point';
 import { HISTORY_SIZE } from '../overview.constants';
 import type { ISamePoint } from '../overview.types';
 import { getPeriodProjectionUseCase } from './get-period-projection.use-case';
@@ -17,21 +17,22 @@ const getSamePoint = async (
   previous?: FinancialPeriod
 ): Promise<ISamePoint | null> => {
   if (!previous) return null;
-  const accounts = await accountRepository.findActiveByUserId(userId);
-  const cutoff = samePointCutoff({
+  // Todas, inclusive as removidas: os lançamentos delas continuam no período.
+  const accounts = await accountRepository.findAllByUserId(userId);
+  const cuts = samePointCuts({
     start: period.startDate,
     end: period.endDate,
     previousStart: previous.startDate,
     today: parseTransactionDate(),
-    coveredThrough: lastImportedDay(accounts),
+    accounts,
   });
-  if (!cutoff) return null;
+  if (!cuts) return null;
 
   const [current, before] = await Promise.all([
-    transactionRepository.sumFlowsInPeriodBefore(userId, period.id, cutoff.before),
-    transactionRepository.sumFlowsInPeriodBefore(userId, previous.id, cutoff.previousBefore),
+    transactionRepository.sumFlowsInPeriodByCuts(userId, period.id, cuts.current),
+    transactionRepository.sumFlowsInPeriodByCuts(userId, previous.id, cuts.previous),
   ]);
-  return toSamePoint(cutoff.through, current, before);
+  return toSamePoint(cuts.through, current, before);
 };
 
 export const getFinancialInsightsUseCase = async (userId: string, periodId?: string) => {

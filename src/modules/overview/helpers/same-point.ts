@@ -1,46 +1,47 @@
 import { daysBetween, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
-import type { Account } from '@infra/db/schema.types';
 import { lastDayOf } from '@modules/financial-period';
 import type { IFlowRow } from '@modules/transaction';
-import type { ICutoffInput, ISamePoint, ISamePointCutoff } from '../overview.types';
+import type { ISamePoint, ISamePointCuts, ISamePointCutsInput } from '../overview.types';
 import { deltaOf } from './comparative-insights';
 import { nextDay } from './free-balance-dates';
 import { toFlow } from './period-insights';
 
-// Diferente de checkingCoverage: o saldo inicial não é extrato e sem dataThrough não vale hoje.
-export const lastImportedDay = (accounts: Pick<Account, 'type' | 'dataThrough'>[]): Date | null => {
-  const dates = accounts.flatMap(({ type, dataThrough }) => {
-    if (type !== 'checking' || !dataThrough) return [];
-    return [dataThrough.getTime()];
-  });
-  if (dates.length === 0) return null;
-  return new Date(Math.max(...dates));
-};
-
-export const samePointCutoff = ({
+// Cada conta é cortada no próprio extrato: com um corte só, a fatura atrasada vira queda de gasto.
+export const samePointCuts = ({
   start,
   end,
   previousStart,
   today,
-  coveredThrough,
-}: ICutoffInput): ISamePointCutoff | null => {
+  accounts,
+}: ISamePointCutsInput): ISamePointCuts | null => {
   const first = spMidnight(start);
-  let through = spMidnight(today);
+  let limit = spMidnight(today);
   const lastDay = lastDayOf(end);
-  if (lastDay < through) through = lastDay;
-  if (coveredThrough) {
-    const covered = spMidnight(coveredThrough);
-    if (covered < through) through = covered;
-  }
-  if (through < first) return null;
+  if (lastDay < limit) limit = lastDay;
 
-  const elapsed = daysBetween(first, through);
+  const covered = accounts.map(({ id, dataThrough }) => {
+    let through = limit;
+    if (dataThrough && spMidnight(dataThrough) < limit) through = spMidnight(dataThrough);
+    return { accountId: id, through };
+  });
+  const [latest] = covered.map(({ through }) => through).sort((a, b) => b.getTime() - a.getTime());
+  if (!latest || latest < first) return null;
+
   const previous = spParts(previousStart);
   return {
-    through,
-    before: nextDay(through),
+    through: latest,
+    current: covered.map(({ accountId, through }) => ({ accountId, before: nextDay(through) })),
+    // Deslocamento negativo vale: compra no cartão datada antes do início é do período.
     // Sem teto no fim do período anterior: a soma já filtra por periodId.
-    previousBefore: spMidnightPlusDays(previous.year, previous.month, previous.day, elapsed + 1),
+    previous: covered.map(({ accountId, through }) => ({
+      accountId,
+      before: spMidnightPlusDays(
+        previous.year,
+        previous.month,
+        previous.day,
+        daysBetween(first, through) + 1
+      ),
+    })),
   };
 };
 
