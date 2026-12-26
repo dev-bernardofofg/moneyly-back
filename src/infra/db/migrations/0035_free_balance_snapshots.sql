@@ -5,7 +5,8 @@ CREATE TABLE "free_balance_snapshots" (
 	"total" integer NOT NULL,
 	"confidence" text NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT now() NOT NULL
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "free_balance_snapshots_confidence_check" CHECK ("free_balance_snapshots"."confidence" in ('low', 'medium', 'high'))
 );
 --> statement-breakpoint
 ALTER TABLE "free_balance_snapshots" ADD CONSTRAINT "free_balance_snapshots_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

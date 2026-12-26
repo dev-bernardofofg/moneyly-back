@@ -1,5 +1,5 @@
 {
-  "id": "d09691e9-2029-47a8-b691-ad23002d6434",
+  "id": "c26edf61-0b2f-4507-bf08-de4eea64e921",
   "prevId": "a5c0b2a4-df04-49b1-b2cb-979856842dab",
   "version": "7",
   "dialect": "postgresql",
@@ -1154,7 +1154,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "free_balance_snapshots_confidence_check": {
+          "name": "free_balance_snapshots_confidence_check",
+          "value": "\"free_balance_snapshots\".\"confidence\" in ('low', 'medium', 'high')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.goal_milestones": {

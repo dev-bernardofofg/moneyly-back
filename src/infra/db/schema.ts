@@ -427,7 +427,13 @@ export const freeBalanceSnapshots = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
-  (table) => [uniqueIndex('free_balance_snapshots_user_day_unique').on(table.userId, table.day)]
+  (table) => [
+    uniqueIndex('free_balance_snapshots_user_day_unique').on(table.userId, table.day),
+    check(
+      'free_balance_snapshots_confidence_check',
+      inList(table.confidence, FORECAST_CONFIDENCES)
+    ),
+  ]
 );
 
 // Relacionamentos
