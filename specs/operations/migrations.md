@@ -36,7 +36,7 @@ maior que o das migrations 0025 e 0026 do PR de integridade de categorias (e da 
 
 ## Snapshots do drizzle-kit
 
-Existem `0000`-`0005`, `0024` e `0028`. As intermediárias nunca foram geradas (o schema foi aplicado
+Existem `0000`-`0005`, `0024` e de `0028` a `0035`. As intermediárias nunca foram geradas (o schema foi aplicado
 por `push` e SQL à mão). O `0024` é o schema atual como baseline; o `generate` compara com o último.
 Quando outro PR trouxer migrations 0025-0027 sem snapshot, regenere o snapshot do schema final
 depois do merge e confira com `pnpm db:check` e um `pnpm db:generate` que não gere nada.
@@ -105,3 +105,18 @@ de antes, então cliente antigo continua funcionando, mas sem proteção. A chav
 payload: reenviar a mesma chave com outros valores devolve a linha original. Duas conversões
 simultâneas da mesma assinatura de um cliente que não manda a chave ainda podem gravar duas
 recorrências.
+
+## 0035: Saldo Livre diário
+
+`0035_free_balance_snapshots` cria a tabela `free_balance_snapshots`, vazia, com a chave primária, a FK
+para `users` (cascata), o `CHECK` de `confidence` e o índice único
+`free_balance_snapshots_user_day_unique (user_id, day)`. Não toca em dado existente: não há limpeza, e o
+pré-check (`prechecks/0035_*`, somente leitura) só lista os índices depois de migrar. O SQL é o gerado
+pelo drizzle, sem `IF NOT EXISTS` nem guarda em `DO $$`: ao contrário da regra acima, **não é
+reexecutável**.
+
+`rollbacks/0035_*.down.sql` apaga a tabela e os valores gravados. Antes de rodar, volte o código do
+back; depois, apague a linha da 0035 em `drizzle.__drizzle_migrations`.
+
+Ordem em produção: `db:migrate`, merge do back, front. A migration vem antes do merge porque
+`GET /overview/forecast` e o cron diário usam a tabela.
