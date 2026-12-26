@@ -111,9 +111,9 @@ recorrências.
 `0035_free_balance_snapshots` cria a tabela `free_balance_snapshots`, vazia, com a chave primária, a FK
 para `users` (cascata), o `CHECK` de `confidence` e o índice único
 `free_balance_snapshots_user_day_unique (user_id, day)`. Não toca em dado existente: não há limpeza, e o
-pré-check (`prechecks/0035_*`, somente leitura) só lista os índices depois de migrar. O SQL é o gerado
-pelo drizzle, sem `IF NOT EXISTS` nem guarda em `DO $$`: ao contrário da regra acima, **não é
-reexecutável**.
+pré-check (`prechecks/0035_*`, somente leitura) só lista os índices depois de migrar. O SQL é
+reexecutável: tabela e índice com `IF NOT EXISTS`, FK guardada em `DO $$`. Se a tabela já existir, o
+`CREATE TABLE` é pulado inteiro, sem conferir colunas nem o `CHECK`.
 
 `rollbacks/0035_*.down.sql` apaga a tabela e os valores gravados. Antes de rodar, volte o código do
 back; depois, apague a linha da 0035 em `drizzle.__drizzle_migrations`.
