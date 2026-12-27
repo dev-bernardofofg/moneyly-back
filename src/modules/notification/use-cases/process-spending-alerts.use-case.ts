@@ -39,7 +39,8 @@ export const processUserSpendingAlert = async (
 
   const percentage =
     Math.round((totalExpense / monthlyIncome) * PERCENT_ROUNDING_FACTOR) / PERCENT_BASE;
-  const status = getBudgetStatus(percentage) as SpendingStatus;
+  const exactPercentage = (totalExpense / monthlyIncome) * PERCENT_BASE;
+  const status = getBudgetStatus(exactPercentage) as SpendingStatus;
 
   const staleKeys = statusesAbove(status).map((s) => spendingDedupeKey(userId, period.id, s));
   if (staleKeys.length > 0) {

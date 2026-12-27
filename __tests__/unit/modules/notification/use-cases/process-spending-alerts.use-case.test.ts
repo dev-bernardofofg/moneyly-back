@@ -182,3 +182,52 @@ describe('processUserSpendingAlert', () => {
     expect(arg.dedupeKey).toBe(key('warning'));
   });
 });
+
+describe('spending alert status near a threshold', () => {
+  beforeEach(() => {
+    mockedIncome.mockResolvedValue({ period: { ...PERIOD, ...PERIOD_DATES }, income: 500000 });
+  });
+
+  it('does not flag exceeded for 99.995% spent', async () => {
+    mockedTx.findByPeriodId.mockResolvedValue([expense('499975')]);
+
+    await processUserSpendingAlert(USER);
+
+    const arg = mockedRepo.create.mock.calls[0]![0];
+    expect(arg.dedupeKey).toBe(key('warning'));
+    expect(arg.severity).toBe('warning');
+    expect(mockedRepo.deleteByDedupeKeys).toHaveBeenCalledWith([key('exceeded')]);
+  });
+
+  it('flags exceeded at exactly 100% spent', async () => {
+    mockedTx.findByPeriodId.mockResolvedValue([expense('500000')]);
+
+    await processUserSpendingAlert(USER);
+
+    expect(mockedRepo.create.mock.calls[0]![0].dedupeKey).toBe(key('exceeded'));
+  });
+
+  it('keeps attention at 89.995% spent', async () => {
+    mockedTx.findByPeriodId.mockResolvedValue([expense('449975')]);
+
+    await processUserSpendingAlert(USER);
+
+    expect(mockedRepo.create.mock.calls[0]![0].dedupeKey).toBe(key('attention'));
+  });
+
+  it('stays safe at 74.995% spent', async () => {
+    mockedTx.findByPeriodId.mockResolvedValue([expense('374975')]);
+
+    await processUserSpendingAlert(USER);
+
+    expect(mockedRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('shows the percentage with two decimals in the message', async () => {
+    mockedTx.findByPeriodId.mockResolvedValue([expense('416667')]);
+
+    await processUserSpendingAlert(USER);
+
+    expect(mockedRepo.create.mock.calls[0]![0].message).toContain(' 83.33% ');
+  });
+});
