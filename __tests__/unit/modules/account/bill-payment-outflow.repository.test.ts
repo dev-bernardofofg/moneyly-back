@@ -25,3 +25,20 @@ describe('billPaymentOutflowRepository.findInRange', () => {
     expect(params).toEqual(['u', start.toISOString(), end.toISOString()]);
   });
 });
+
+describe('billPaymentOutflowRepository.findReconcileCandidates', () => {
+  it('reads only the payments that left the given account', async () => {
+    const query = { from: jest.fn(), where: jest.fn() };
+    query.from.mockReturnValue(query);
+    query.where.mockResolvedValue([]);
+    jest.mocked(db.select).mockReturnValue(query as never);
+    const start = spMidnight('2026-12-05');
+    const end = spMidnight('2026-12-12');
+
+    await billPaymentOutflowRepository.findReconcileCandidates('u', 'a', { start, end });
+
+    const { sql, params } = new PgDialect().sqlToQuery(query.where.mock.calls[0]![0] as SQL);
+    expect(sql).toContain('"bill_payment_outflows"."account_id" = ');
+    expect(params).toEqual(['u', 'a', start.toISOString(), end.toISOString()]);
+  });
+});

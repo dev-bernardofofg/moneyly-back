@@ -84,6 +84,8 @@ beforeEach(() => {
   mockedPeriods.findOrCreatePeriodForDate.mockResolvedValue('period' as never);
   mockedTransactions.createManyImported.mockResolvedValue([]);
   mockedTransactions.runInTransaction.mockImplementation((work) => work(TX));
+  jest.mocked(billPaymentOutflowRepository.findReconcileCandidates).mockResolvedValue([]);
+  jest.mocked(transferRepository.findInRange).mockResolvedValue([]);
 });
 
 describe('confirmTransactionImportUseCase period', () => {
@@ -281,6 +283,105 @@ describe('previewTransactionImportUseCase reconcile source', () => {
 
   it('flags a PDF line as imported when it came from OFX', async () => {
     expect(await preview(true, [stored('a', OFX_ID)])).toMatchObject({ status: 'imported' });
+  });
+
+  describe('bill payment already taken out of the account', () => {
+    const payment = { ...line, title: 'Pagamento de fatura' };
+    const outflow = (id: string, externalId: string, extra: object = {}) => ({
+      id,
+      amount: 2000,
+      date: spMidnight('2026-12-06'),
+      externalId,
+      ...extra,
+    });
+    const previewPayment = (fromPdf: boolean, outflows: ReturnType<typeof outflow>[]) => {
+      jest.mocked(billPaymentOutflowRepository.findReconcileCandidates).mockResolvedValue(outflows);
+      return preview(fromPdf, [], payment);
+    };
+
+    it('flags the PDF line as imported when the payment came from OFX', async () => {
+      expect(await previewPayment(true, [outflow('a', OFX_ID)])).toMatchObject({
+        status: 'imported',
+      });
+    });
+
+    it('flags the OFX line as imported when the payment came from PDF', async () => {
+      expect(await previewPayment(false, [outflow('a', PDF_IDS[0]!)])).toMatchObject({
+        status: 'imported',
+      });
+    });
+
+    it('keeps a payment of the same amount that came in the same format', async () => {
+      expect(await previewPayment(false, [outflow('a', OFX_ID)])).toMatchObject({
+        status: 'bill_payment',
+      });
+    });
+
+    it.each([
+      ['another amount', { amount: 2001 }],
+      ['another week', { date: spMidnight('2026-12-01') }],
+    ])('keeps the payment next to one of %s', async (_case, extra) => {
+      expect(await previewPayment(true, [outflow('a', OFX_ID, extra)])).toMatchObject({
+        status: 'bill_payment',
+      });
+    });
+
+    it('never takes a purchase of the same amount for the payment', async () => {
+      jest
+        .mocked(billPaymentOutflowRepository.findReconcileCandidates)
+        .mockResolvedValue([outflow('a', OFX_ID)]);
+
+      expect(await preview(true, [])).toMatchObject({ status: 'new' });
+    });
+  });
+
+  describe('line already turned into a transfer', () => {
+    const transfer = (extra: object = {}) => ({
+      id: 'transfer',
+      fromAccountId: 'checking',
+      toAccountId: 'other',
+      amount: 2000,
+      date: spMidnight('2026-12-07'),
+      fromExternalId: OFX_ID,
+      toExternalId: null,
+      ...extra,
+    });
+    const received = { fromAccountId: 'other', toAccountId: 'checking' };
+    const previewNextTo = (fromPdf: boolean, stored: object, row: object = line) => {
+      jest.mocked(transferRepository.findInRange).mockResolvedValue([stored] as never);
+      return preview(fromPdf, [], row as typeof line);
+    };
+
+    it('flags the sent side as imported in the other format', async () => {
+      expect(await previewNextTo(true, transfer())).toMatchObject({ status: 'imported' });
+    });
+
+    it('flags the received side as imported in the other format', async () => {
+      const stored = transfer({ ...received, fromExternalId: null, toExternalId: OFX_ID });
+
+      expect(await previewNextTo(true, stored, { ...line, type: 'income' })).toMatchObject({
+        status: 'imported',
+      });
+    });
+
+    it('flags money moved to savings as imported in the other format', async () => {
+      const row = { ...line, title: 'Dinheiro guardado' };
+
+      expect(await previewNextTo(true, transfer(), row)).toMatchObject({ status: 'imported' });
+    });
+
+    it.each([
+      ['the same format', false, transfer()],
+      ['the opposite direction', true, transfer({ ...received, toExternalId: OFX_ID })],
+      [
+        'only the other account imported',
+        true,
+        transfer({ fromExternalId: null, toExternalId: OFX_ID }),
+      ],
+      ['two other accounts', true, transfer({ fromAccountId: 'third' })],
+    ])('keeps the line as new next to a transfer of %s', async (_case, fromPdf, stored) => {
+      expect(await previewNextTo(fromPdf, stored)).toMatchObject({ status: 'new' });
+    });
   });
 
   describe('yield of overlapping statements', () => {

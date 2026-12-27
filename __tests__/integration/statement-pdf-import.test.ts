@@ -62,6 +62,60 @@ describe('Checking statement PDF import', () => {
     ]);
   });
 
+  it('takes the bill payment once when the same statement comes as OFX and then as PDF', async () => {
+    const bankAccountId = (
+      await request(app)
+        .post('/accounts')
+        .set(auth())
+        .send({ type: 'checking', name: 'Inter OFX' })
+        .expect(201)
+    ).body.data.id;
+    const ofx = [
+      'OFXHEADER:100',
+      '<OFX>',
+      '<BANKACCTFROM><BANKID>0077<ACCTID>7654321</BANKACCTFROM>',
+      '<BANKTRANLIST>',
+      '<STMTTRN>',
+      '<TRNTYPE>OTHER',
+      '<DTPOSTED>20261005',
+      '<TRNAMT>-150.00',
+      '<FITID>pay-1',
+      '<MEMO>PAGAMENTO FATURA CARTAO',
+      '</BANKTRANLIST>',
+      '</OFX>',
+    ].join('\n');
+    const previewOf = async (content: string) => {
+      const res = await request(app)
+        .post('/transactions/import/preview')
+        .set(auth())
+        .send({ file: content, accountId: bankAccountId })
+        .expect(200);
+      return res.body.data;
+    };
+
+    const fromOfx = await previewOf(Buffer.from(ofx, 'utf8').toString('base64url'));
+    expect(fromOfx.items).toHaveLength(1);
+    const { externalId, type, amount, date, status } = fromOfx.items[0];
+    expect(status).toBe('bill_payment');
+    await request(app)
+      .post('/transactions/import')
+      .set(auth())
+      .send({
+        accountId: bankAccountId,
+        accountKey: fromOfx.accountKey,
+        through: fromOfx.through,
+        items: [],
+        billPayments: [{ externalId, type, amount, date }],
+      })
+      .expect(201);
+
+    const fromPdf = await previewOf(file);
+    expect((fromPdf.items as PreviewItem[]).map((item) => item.status)).toEqual([
+      'new',
+      'imported',
+    ]);
+  });
+
   it('routes an Inter statement that mentions Nubank to the Inter parser', async () => {
     const { extractPdfText } = jest.requireMock('../../src/modules/transaction/helpers/pdf-text');
     (extractPdfText as jest.Mock).mockResolvedValueOnce(
