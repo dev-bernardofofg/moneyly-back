@@ -296,6 +296,12 @@ export interface StatementTransferRow extends StatementRow {
   transferOf: string;
 }
 
+export interface IStatementLinkRow {
+  duplicateOf: string;
+  type: TransactionType;
+  amount: number;
+}
+
 export interface StatementSavingsRow extends StatementRow {
   title: string;
   savingsAccountId: string;

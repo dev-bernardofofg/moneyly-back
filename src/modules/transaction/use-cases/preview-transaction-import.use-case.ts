@@ -268,11 +268,14 @@ export const previewTransactionImportUseCase = async (
   );
   const suggester = buildImportCategorySuggester(history, categories);
 
+  const transferIds = new Set(transfers.map(({ id }) => id));
   const statusOf = (transaction: OfxTransaction): ImportItemStatus => {
     const match = matches.get(transaction.externalId);
     if (importedIds.has(transaction.externalId) || match?.kind === 'imported') return 'imported';
     if (paidBills.has(transaction.externalId)) return 'imported';
     if (isBillMovement(transaction)) return 'bill_payment';
+    // Antes da caixinha: guardar de novo o que já foi digitado contaria em dobro.
+    if (match && transferIds.has(match.transactionId)) return 'possible_duplicate';
     if (isSavingsMove(transaction)) return 'savings';
     if (transferMatches.has(transaction.externalId)) return 'transfer';
     if (match?.kind === 'existing') return 'possible_duplicate';

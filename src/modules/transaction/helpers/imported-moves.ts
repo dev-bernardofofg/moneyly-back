@@ -5,10 +5,7 @@ import type { ReconcileCandidate } from '../transaction.types';
 export const outflowCandidates = (outflows: IImportedOutflow[]): ReconcileCandidate[] =>
   outflows.map((outflow) => ({ ...outflow, type: 'expense', recurringTransactionId: null }));
 
-/**
- * Pontas de transferência que vieram do extrato desta conta. A ponta sem id fica de fora: foi
- * digitada no app ou é a da outra conta, e nada garante que seja esta linha.
- */
+// Só a ponta desta conta. Sem id de extrato (digitada no app), a linha pode ser confirmada nela.
 export const transferCandidates = (
   transfers: Transfer[],
   accountId: string
@@ -16,10 +13,10 @@ export const transferCandidates = (
   const candidates: ReconcileCandidate[] = [];
   for (const { id, amount, date, ...transfer } of transfers) {
     const move = { id, amount, date, recurringTransactionId: null };
-    if (transfer.fromAccountId === accountId && transfer.fromExternalId) {
+    if (transfer.fromAccountId === accountId) {
       candidates.push({ ...move, type: 'expense', externalId: transfer.fromExternalId });
     }
-    if (transfer.toAccountId === accountId && transfer.toExternalId) {
+    if (transfer.toAccountId === accountId) {
       candidates.push({ ...move, type: 'income', externalId: transfer.toExternalId });
     }
   }
