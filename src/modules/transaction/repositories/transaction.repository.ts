@@ -280,7 +280,11 @@ export const transactionRepository = {
 
   async findRecentTitleCategories(userId: string, limit: number): Promise<TitleCategory[]> {
     return db
-      .select({ title: transactions.title, categoryId: transactions.categoryId })
+      .select({
+        title: transactions.title,
+        type: transactions.type,
+        categoryId: transactions.categoryId,
+      })
       .from(transactions)
       .where(eq(transactions.userId, userId))
       .orderBy(desc(transactions.date))

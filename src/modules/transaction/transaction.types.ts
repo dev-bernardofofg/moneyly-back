@@ -253,6 +253,12 @@ export interface ReconcileBest {
 
 export interface HistoryEntry {
   title: string;
+  type: TransactionType;
+  categoryId: string;
+}
+
+export interface IKnownTitle {
+  words: Set<string>;
   categoryId: string;
 }
 

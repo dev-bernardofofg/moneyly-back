@@ -2,9 +2,11 @@ import type {
   CategoryRef,
   HistoryEntry,
   ImportCategorySuggester,
+  IKnownTitle,
   SuggestionRule,
   TransactionType,
 } from '../transaction.types';
+import { MIN_SHARED_WORDS } from '../transaction.constants';
 
 // Ruído de descrição bancária: não diz nada sobre o que foi comprado.
 const NOISE = new Set([
@@ -45,6 +47,8 @@ const NOISE = new Set([
   'dos',
   'para',
   'por',
+  'pelo',
+  'estorno',
   'com',
   'ltda',
   'me',
@@ -276,9 +280,14 @@ const normalize = (text: string) =>
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z\s]/g, ' ');
 
+// "Transferência enviada pelo Pix FULANO - MERCADO PAGO IP LTDA. (0323)": depois do nome vem o banco
+// de quem recebe, igual para pessoas diferentes e às vezes com cara de loja ("mercado").
+const RECEIVER_BANK =
+  /^(transfer[êe]ncia (?:enviada|recebida)(?: pelo pix)?(?:\s-)?\s+.+?)\s-\s.*$/i;
+
 // Tokens significativos: sem números, datas, ruído bancário e palavras de 1-2 letras.
 export const significantTokens = (title: string): string[] =>
-  normalize(title)
+  normalize(title.replace(RECEIVER_BANK, '$1'))
     .split(/\s+/)
     .filter((token) => token.length > 2 && !NOISE.has(token));
 
@@ -319,11 +328,38 @@ export const isCarriedBalance = (
 ): boolean =>
   accountType === 'credit_card' && type === 'expense' && CARRIED_BALANCE.test(normalize(title));
 
+// Uma entrada por descrição. Histórico vem do mais recente: a primeira categoria vista vence.
+const knownTitles = (history: HistoryEntry[]): Map<string, IKnownTitle> => {
+  const known = new Map<string, IKnownTitle>();
+  for (const { title, categoryId } of history) {
+    const tokens = significantTokens(title);
+    const key = tokens.join(' ');
+    if (key && !known.has(key)) known.set(key, { words: new Set(tokens), categoryId });
+  }
+  return known;
+};
+
+// Uma palavra solta em comum não basta: sobrenome e "serviços" juntam quem não tem relação.
+const mostSimilar = (tokens: string[], known: Iterable<IKnownTitle>): string | null => {
+  const words = new Set(tokens);
+  let best: string | null = null;
+  let bestShare = MIN_SHARED_WORDS;
+  for (const entry of known) {
+    const shared = [...words].filter((word) => entry.words.has(word)).length;
+    const share = shared / Math.max(words.size, entry.words.size);
+    if (share <= bestShare) continue;
+    bestShare = share;
+    best = entry.categoryId;
+  }
+  return best;
+};
+
 /**
  * Ordem: (1) mesma descrição no histórico do usuário, (2) regra por palavra-chave,
- * (3) histórico com palavra em comum, (4) "Outros". A descrição idêntica vem antes porque
+ * (3) histórico com descrição parecida, (4) "Outros". A descrição idêntica vem antes porque
  * reflete a escolha do próprio usuário, inclusive em importações anteriores que ele corrigiu;
- * palavra solta em comum é mais fraca que uma regra explícita.
+ * descrição parecida é mais fraca que uma regra explícita. Saída só aprende com saída: quem me pagou
+ * não diz com o que eu gastei. Entrada olha as saídas depois das entradas: estorno repete a compra.
  */
 export function buildImportCategorySuggester(
   history: HistoryEntry[],
@@ -342,24 +378,21 @@ export function buildImportCategorySuggester(
   };
   const fallback = categoryId(fallbackName);
 
-  const byKey = new Map<string, string>();
-  const byToken = new Map<string, string>();
-  // Histórico vem do mais recente: a primeira categoria vista vence.
-  for (const { title, categoryId } of history) {
-    // "Outros" não ensina nada: são justamente as linhas que ficaram sem identificação.
-    if (categoryId === fallback) continue;
-    const tokens = significantTokens(title);
-    const key = tokens.join(' ');
-    if (key && !byKey.has(key)) byKey.set(key, categoryId);
-    for (const token of tokens) if (!byToken.has(token)) byToken.set(token, categoryId);
-  }
+  // "Outros" não ensina nada: são justamente as linhas que ficaram sem identificação.
+  const known = history.filter((entry) => entry.categoryId !== fallback);
+  const expenses = knownTitles(known.filter((entry) => entry.type === 'expense'));
+  const incomes = knownTitles(known.filter((entry) => entry.type === 'income'));
+  const sourcesOf = { expense: [expenses], income: [incomes, expenses] };
 
   return {
     suggest(title, type) {
       const tokens = significantTokens(title);
       const key = tokens.join(' ');
-      const exact = byKey.get(key);
-      if (exact) return { categoryId: exact, source: 'history' };
+      const sources = sourcesOf[type];
+      for (const source of sources) {
+        const exact = source.get(key);
+        if (exact) return { categoryId: exact.categoryId, source: 'history' };
+      }
 
       const text = ruleText(title);
       for (const rule of RULES) {
@@ -370,9 +403,9 @@ export function buildImportCategorySuggester(
         }
       }
 
-      for (const token of tokens) {
-        const fromHistory = byToken.get(token);
-        if (fromHistory) return { categoryId: fromHistory, source: 'history' };
+      for (const source of sources) {
+        const similar = mostSimilar(tokens, source.values());
+        if (similar) return { categoryId: similar, source: 'history' };
       }
 
       return { categoryId: fallback, source: 'fallback' };
