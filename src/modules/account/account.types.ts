@@ -35,3 +35,15 @@ export interface IBillPaymentOutflow {
   amount: number;
   date: Date;
 }
+
+export interface IOutflowRange {
+  start: Date;
+  end: Date;
+}
+
+export interface IImportedOutflow {
+  id: string;
+  amount: number;
+  date: Date;
+  externalId: string;
+}

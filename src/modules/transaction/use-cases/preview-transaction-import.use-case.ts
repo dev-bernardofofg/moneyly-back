@@ -26,6 +26,7 @@ import { parseInterStatement } from '../helpers/inter-statement-parser';
 import { parseNubankBill } from '../helpers/nubank-bill-parser';
 import { parseNubankStatement } from '../helpers/nubank-statement-parser';
 import { decodeOfxFile, OfxParseError, parseOfx } from '../helpers/ofx-parser';
+import { outflowCandidates, transferCandidates } from '../helpers/imported-moves';
 import { reconcile } from '../helpers/reconcile';
 import { qualifiedExternalId, scopeExternalIds } from '../helpers/statement-external-id';
 import { remainingYield } from '../helpers/yield-overlap';
@@ -44,6 +45,8 @@ import type {
   ImportItemStatus,
   OfxStatement,
   OfxTransaction,
+  ReconcileCandidate,
+  ReconcileRow,
   SalaryOf,
   TransferMatch,
 } from '../transaction.types';
@@ -182,25 +185,30 @@ export const previewTransactionImportUseCase = async (
   }
   let statementDue: Date | null = null;
   if (isBill(statement)) statementDue = statementDueOf(account, statement.dueDate);
+  const start = new Date(Math.min(...times) - RECONCILE_MARGIN_MS);
+  const end = spEndOfDay(new Date(Math.max(...times) + RECONCILE_MARGIN_MS));
+  let scope: ReconcileScope = { start, end };
   // Fatura no cartão: o que já está nela é candidato, venha de onde vier a data.
-  let scope: ReconcileScope;
-  if (statementDue) {
-    scope = { billDueDate: statementDue };
-  } else {
-    scope = {
-      start: new Date(Math.min(...times) - RECONCILE_MARGIN_MS),
-      end: spEndOfDay(new Date(Math.max(...times) + RECONCILE_MARGIN_MS)),
-    };
-  }
-  const [owners, importedAsTransfer, importedAsOutflow, candidates, history, categories] =
-    await Promise.all([
-      transactionRepository.findImportedOwners(userId, externalIds),
-      transferRepository.findExternalIds(userId, externalIds),
-      billPaymentOutflowRepository.findExternalIds(userId, externalIds),
-      transactionRepository.findReconcileCandidates(userId, account.id, scope),
-      transactionRepository.findRecentTitleCategories(userId, TITLE_HISTORY_LIMIT),
-      categoryRepository.findByUserId(userId),
-    ]);
+  if (statementDue) scope = { billDueDate: statementDue };
+  const [
+    owners,
+    importedAsTransfer,
+    importedAsOutflow,
+    candidates,
+    outflows,
+    transfers,
+    history,
+    categories,
+  ] = await Promise.all([
+    transactionRepository.findImportedOwners(userId, externalIds),
+    transferRepository.findExternalIds(userId, externalIds),
+    billPaymentOutflowRepository.findExternalIds(userId, externalIds),
+    transactionRepository.findReconcileCandidates(userId, account.id, scope),
+    billPaymentOutflowRepository.findReconcileCandidates(userId, account.id, { start, end }),
+    transferRepository.findInRange(userId, start, end),
+    transactionRepository.findRecentTitleCategories(userId, TITLE_HISTORY_LIMIT),
+    categoryRepository.findByUserId(userId),
+  ]);
 
   // Só extrato de conta corrente guarda dinheiro; com duas caixinhas não há como saber qual.
   let savingsAccountId: string | null = null;
@@ -235,14 +243,21 @@ export const previewTransactionImportUseCase = async (
     ...importedAsOutflow,
     ...countedYields,
   ]);
-  const pendingRows = statement.transactions.filter(
-    (transaction) => !importedIds.has(transaction.externalId) && !isBillMovement(transaction)
+  const unknownRows = statement.transactions.filter(
+    (transaction) => !importedIds.has(transaction.externalId)
   );
+  const pendingRows = unknownRows.filter((transaction) => !isBillMovement(transaction));
   // No mesmo formato quem reconhece a linha é o externalId: valor e data iguais são outra linha.
-  const matches = reconcile(pendingRows, candidates, {
-    samePeriod: 'billDueDate' in scope,
-    canMatch: (_row, { externalId }) =>
-      externalId === null || isPdfExternalId(externalId) !== fromPdf,
+  const canMatch = (_row: ReconcileRow, { externalId }: ReconcileCandidate) =>
+    externalId === null || isPdfExternalId(externalId) !== fromPdf;
+  const matches = reconcile(
+    pendingRows,
+    [...candidates, ...transferCandidates(transfers, account.id)],
+    { samePeriod: 'billDueDate' in scope, canMatch }
+  );
+  // À parte: compra do mesmo valor do pagamento não pode passar por ele, nem o contrário.
+  const paidBills = reconcile(unknownRows.filter(isBillMovement), outflowCandidates(outflows), {
+    canMatch,
   });
   const transferMatches = await findTransferMatches(
     userId,
@@ -256,6 +271,7 @@ export const previewTransactionImportUseCase = async (
   const statusOf = (transaction: OfxTransaction): ImportItemStatus => {
     const match = matches.get(transaction.externalId);
     if (importedIds.has(transaction.externalId) || match?.kind === 'imported') return 'imported';
+    if (paidBills.has(transaction.externalId)) return 'imported';
     if (isBillMovement(transaction)) return 'bill_payment';
     if (isSavingsMove(transaction)) return 'savings';
     if (transferMatches.has(transaction.externalId)) return 'transfer';

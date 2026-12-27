@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, gte, inArray, lt, sum } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, lt, lte, sum } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { billPaymentOutflows } from '@infra/db/schema';
 import type { IBillPaymentOutflowRepository } from './IBillPaymentOutflowRepository';
@@ -44,6 +44,25 @@ export const billPaymentOutflowRepository = {
         )
       )
       .orderBy(desc(billPaymentOutflows.date));
+  },
+
+  async findReconcileCandidates(userId, accountId, { start, end }) {
+    return db
+      .select({
+        id: billPaymentOutflows.id,
+        amount: billPaymentOutflows.amount,
+        date: billPaymentOutflows.date,
+        externalId: billPaymentOutflows.externalId,
+      })
+      .from(billPaymentOutflows)
+      .where(
+        and(
+          eq(billPaymentOutflows.userId, userId),
+          eq(billPaymentOutflows.accountId, accountId),
+          gte(billPaymentOutflows.date, start),
+          lte(billPaymentOutflows.date, end)
+        )
+      );
   },
 
   async sumAfter(userId, accountId, cutoff) {
