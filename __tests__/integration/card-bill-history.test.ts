@@ -21,6 +21,7 @@ describe('Card bill history', () => {
 
   let auth: Auth;
   let categoryId: string;
+  let categoryName: string;
   let checkingId: string;
 
   const signUp = async (name: string) => {
@@ -56,6 +57,7 @@ describe('Card bill history', () => {
       .set(auth)
       .send({ name: `Histórico ${Date.now()}` });
     categoryId = category.body.data.id;
+    categoryName = category.body.data.name;
   });
 
   it('shows only the open bill of a card with no entries', async () => {
@@ -84,6 +86,13 @@ describe('Card bill history', () => {
 
   it('lays out the paid bill, the open one and the installments still to come', async () => {
     const cardId = await createCard(auth, 'Cartão Parcelado');
+    const other = (
+      await request(app)
+        .post('/categories/create')
+        .set(auth)
+        .send({ name: `Farmácia ${Date.now()}` })
+        .expect(201)
+    ).body.data as { id: string; name: string };
     await request(app)
       .post('/transactions/import')
       .set(auth)
@@ -109,6 +118,22 @@ describe('Card bill history', () => {
             date: previousDue.toISOString(),
             categoryId,
           },
+          {
+            externalId: 'nubank-pdf:history:pharmacy',
+            type: 'expense',
+            title: 'Remédio',
+            amount: 4000,
+            date: today.toISOString(),
+            categoryId: other.id,
+          },
+          {
+            externalId: 'nubank-pdf:history:refund',
+            type: 'income',
+            title: 'Estorno do remédio',
+            amount: 1000,
+            date: today.toISOString(),
+            categoryId: other.id,
+          },
         ],
       })
       .expect(201);
@@ -124,13 +149,19 @@ describe('Card bill history', () => {
       {
         dueDate: previousDue.toISOString(),
         status: 'closed',
-        total: 12500,
+        total: 15500,
         installments: 10000,
-        other: 2500,
+        other: 5500,
+        projected: 0,
         payment: { source: 'manual' },
       },
       { dueDate: openDue.toISOString(), status: 'open', total: 10000, installments: 10000 },
       { dueDate: nextDue.toISOString(), status: 'projected', total: 10000, installments: 10000 },
+    ]);
+    // Duas compras na primeira categoria; na outra, a compra menos o estorno.
+    expect(bills[0].categories).toEqual([
+      { categoryId, name: categoryName, amount: 12500 },
+      { categoryId: other.id, name: other.name, amount: 3000 },
     ]);
     const shown = bills as {
       total: number;
