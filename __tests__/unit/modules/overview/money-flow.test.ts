@@ -1,6 +1,14 @@
 import { spMidnight as day } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
-import { identifyBill, settleableBills, sumTransfers } from '@modules/overview/helpers/money-flow';
+import {
+  compareBillPayments,
+  identifyBill,
+  settleableBills,
+  sumTransfers,
+  toFlowAccounts,
+  toFlowBillPayments,
+  toFlowCategories,
+} from '@modules/overview/helpers/money-flow';
 
 const card = (id: string) => ({ id, name: id, closingDay: 28, dueDay: 7 }) as Account;
 const due = day('2026-12-07');
@@ -101,5 +109,105 @@ describe('sumTransfers', () => {
       { fromAccountId: 'a', toAccountId: 'b', amount: 150, count: 2 },
       { fromAccountId: 'b', toAccountId: 'a', amount: 30, count: 1 },
     ]);
+  });
+});
+
+describe('order of the lists', () => {
+  it('orders the accounts by name, then id', () => {
+    const rows = [
+      { id: '3', name: 'Nubank' },
+      { id: '2', name: 'Inter' },
+      { id: '1', name: 'Nubank' },
+    ].map((row) => ({ ...row, type: 'checking', isActive: true }) as Account);
+
+    const result = toFlowAccounts(rows, new Set(['1', '2', '3']));
+
+    expect(result.map((row) => row.accountId)).toEqual(['2', '1', '3']);
+  });
+
+  it('orders the categories by amount, then account, then category', () => {
+    const row = (accountId: string, categoryId: string, total: number) => ({
+      accountId,
+      categoryId,
+      categoryName: categoryId,
+      type: 'expense' as const,
+      total,
+      count: 1,
+    });
+
+    const result = toFlowCategories(
+      [row('b', 'x', 10), row('a', 'y', 10), row('a', 'x', 10), row('c', 'z', 90)],
+      'expense'
+    );
+
+    expect(result.map(({ accountId, categoryId }) => accountId + categoryId)).toEqual([
+      'cz',
+      'ax',
+      'ay',
+      'bx',
+    ]);
+  });
+
+  it('orders the transfers by amount, then origin, then destination', () => {
+    const transfer = (fromAccountId: string, toAccountId: string, amount: number) => ({
+      fromAccountId,
+      toAccountId,
+      amount,
+    });
+
+    const result = sumTransfers([
+      transfer('b', 'a', 10),
+      transfer('a', 'c', 10),
+      transfer('a', 'b', 10),
+      transfer('c', 'a', 90),
+    ]);
+
+    expect(result.map((row) => row.fromAccountId + row.toAccountId)).toEqual([
+      'ca',
+      'ab',
+      'ac',
+      'ba',
+    ]);
+  });
+
+  it('orders the bill payments by date, then amount, then account', () => {
+    const outflow = (accountId: string, amount: number, date: string) => ({
+      accountId,
+      amount,
+      date: day(date),
+    });
+
+    const result = toFlowBillPayments(
+      [
+        outflow('a', 10, '2026-12-09'),
+        outflow('b', 10, '2026-12-04'),
+        outflow('a', 10, '2026-12-04'),
+        outflow('c', 90, '2026-12-04'),
+      ],
+      [],
+      []
+    );
+
+    expect(result.map((row) => [row.accountId, row.date])).toEqual([
+      ['c', day('2026-12-04')],
+      ['a', day('2026-12-04')],
+      ['b', day('2026-12-04')],
+      ['a', day('2026-12-09')],
+    ]);
+  });
+
+  it('leaves the payment without a card last among equal ones', () => {
+    const row = (cardId: string | null) => ({
+      accountId: 'a',
+      amount: 10,
+      date: due,
+      cardId,
+      cardName: cardId,
+      dueDate: null,
+    });
+
+    const result = [row(null), row('y'), row('x')].sort(compareBillPayments);
+
+    expect(result.map((payment) => payment.cardId)).toEqual(['x', 'y', null]);
   });
 });

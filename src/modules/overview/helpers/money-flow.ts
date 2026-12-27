@@ -85,7 +85,12 @@ export const sumTransfers = (
     total.amount += amount;
     total.count += 1;
   }
-  return [...totals.values()];
+  return [...totals.values()].sort(
+    (a, b) =>
+      b.amount - a.amount ||
+      a.fromAccountId.localeCompare(b.fromAccountId) ||
+      a.toAccountId.localeCompare(b.toAccountId)
+  );
 };
 
 export const toFlowCategories = (
@@ -100,14 +105,31 @@ export const toFlowCategories = (
       name: categoryName,
       amount: total,
       count,
-    }));
+    }))
+    .sort(
+      (a, b) =>
+        b.amount - a.amount ||
+        a.accountId.localeCompare(b.accountId) ||
+        a.categoryId.localeCompare(b.categoryId)
+    );
+
+export const compareBillPayments = (a: IMoneyFlowBillPayment, b: IMoneyFlowBillPayment) => {
+  const order =
+    a.date.getTime() - b.date.getTime() ||
+    b.amount - a.amount ||
+    a.accountId.localeCompare(b.accountId);
+  if (order !== 0 || a.cardId === b.cardId) return order;
+  if (a.cardId === null) return 1;
+  if (b.cardId === null) return -1;
+  return a.cardId.localeCompare(b.cardId);
+};
 
 export const toFlowBillPayments = (
   outflows: IBillPaymentOutflow[],
   cards: Account[],
   bills: BillAmount[]
-): IMoneyFlowBillPayment[] =>
-  outflows.map(({ accountId, date, amount }) => {
+): IMoneyFlowBillPayment[] => {
+  const payments = outflows.map(({ accountId, date, amount }) => {
     const payment: IMoneyFlowBillPayment = {
       accountId,
       date,
@@ -123,9 +145,13 @@ export const toFlowBillPayments = (
     payment.dueDate = bill.dueDate;
     return payment;
   });
+  return payments.sort(compareBillPayments);
+};
 
 export const toFlowAccounts = (accounts: Account[], movedIds: Set<string>): IMoneyFlowAccount[] =>
-  accounts.flatMap(({ id, name, type, isActive }) => {
-    if (type === 'credit_card' || !movedIds.has(id)) return [];
-    return [{ accountId: id, name, type, isActive }];
-  });
+  accounts
+    .flatMap(({ id, name, type, isActive }) => {
+      if (type === 'credit_card' || !movedIds.has(id)) return [];
+      return [{ accountId: id, name, type, isActive }];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name) || a.accountId.localeCompare(b.accountId));

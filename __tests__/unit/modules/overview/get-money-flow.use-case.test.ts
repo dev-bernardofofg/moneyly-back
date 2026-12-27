@@ -127,9 +127,9 @@ describe('getMoneyFlowUseCase', () => {
     const result = await getMoneyFlowUseCase('u');
 
     expect(result.accounts).toEqual([
+      { accountId: 'payer', name: 'payer', type: 'checking', isActive: true },
       { accountId: 'removed', name: 'removed', type: 'checking', isActive: false },
       { accountId: 'savings', name: 'savings', type: 'savings', isActive: true },
-      { accountId: 'payer', name: 'payer', type: 'checking', isActive: true },
     ]);
   });
 

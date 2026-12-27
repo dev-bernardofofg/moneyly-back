@@ -31,7 +31,7 @@ export const isChargeInformed = (
   return isCoveredByInformed(row, date);
 };
 
-// Cartão removido continua com linhas na tabela: só os ativos contam.
+// A tabela guarda linhas de qualquer cartão, inclusive removido: só contam os ids recebidos.
 export const toInformedBills = (rows: CardOpenBill[], cardIds: string[]): InformedBill[] =>
   rows.flatMap(({ accountId, dueDate, amount, informedAt }) =>
     cardIds.includes(accountId) ? [{ accountId, due: dueDate, amount, informedAt }] : []
