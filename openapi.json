@@ -1108,6 +1108,36 @@
                 },
                 "isSelected": {
                   "type": "boolean"
+                },
+                "categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "categoryId": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "unposted": {
+                        "type": "number"
+                      },
+                      "count": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "categoryId",
+                      "name",
+                      "amount",
+                      "unposted",
+                      "count"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -1118,7 +1148,8 @@
                 "income",
                 "expense",
                 "projectedExpense",
-                "isSelected"
+                "isSelected",
+                "categories"
               ]
             }
           },

@@ -336,13 +336,27 @@ export interface InsightPeriod {
 }
 
 export interface BuildPeriodInsightsInput {
-  /** Do mais antigo ao mais novo; o selecionado é o último. */
+  /** Janela exibida, do mais antigo ao mais novo. */
   periods: InsightPeriod[];
+  // Períodos da média, já escolhidos: podem estar fora da janela.
+  averageIds: string[];
   selectedId: string;
   totals: PeriodCategoryTotal[];
+  // Parte sem lançamento das faturas, fora de `totals`.
+  unposted: PeriodCategoryTotal[];
   /** Contas recorrentes ainda previstas no período selecionado. */
   upcomingExpense: number;
   isOpen: boolean;
+}
+
+export interface IHistoryCategory {
+  categoryId: string;
+  name: string;
+  // Inclui `unposted`.
+  amount: number;
+  unposted: number;
+  // Só saída lançada.
+  count: number;
 }
 
 export interface CategoryPeriodAccumulator {

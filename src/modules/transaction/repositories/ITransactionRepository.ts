@@ -150,6 +150,8 @@ export type PeriodCategoryTotal = {
   categoryId: string;
   categoryName: string;
   total: number;
+  /** Lançamentos somados em `total`. */
+  count: number;
 };
 export interface IPeriodAccount {
   periodId: string;

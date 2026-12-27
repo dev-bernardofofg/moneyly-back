@@ -104,6 +104,7 @@ beforeEach(() => {
       accountType: 'checking',
       categoryId: 'sal',
       categoryName: 'sal',
+      count: 1,
       total: 500000,
     },
     {
@@ -112,6 +113,7 @@ beforeEach(() => {
       accountType: 'checking',
       categoryId: 'mercado',
       categoryName: 'mercado',
+      count: 1,
       total: 78593,
     },
     {
@@ -120,6 +122,7 @@ beforeEach(() => {
       accountType: 'credit_card',
       categoryId: 'k',
       categoryName: 'k',
+      count: 1,
       total: 100000,
     },
     {
@@ -128,6 +131,7 @@ beforeEach(() => {
       accountType: 'credit_card',
       categoryId: 'k',
       categoryName: 'k',
+      count: 1,
       total: 10000,
     },
   ]);
@@ -184,6 +188,8 @@ describe('card part of the period spending', () => {
     expect(insights.history.map(({ periodId, expense }) => [periodId, expense])).toEqual([
       ['nov', 50000],
       ['dec', accountExpense + 90000],
+      // O atual entra na janela mesmo sem movimento.
+      ['feb', 0],
     ]);
     expect(insights.spending.averageExpense).toBe(50000);
     // Período inativo e sem lançamento também pode ter fatura.

@@ -327,7 +327,7 @@ export const FinancialInsightsSchema = registry.register(
       // Contas recorrentes que ainda vão cair no período (0 se encerrado).
       upcomingExpense: z.number(),
       projectedExpense: z.number(),
-      // Média dos períodos anteriores com movimento; null sem histórico.
+      // Média dos até 5 períodos anteriores com movimento; null sem histórico.
       averageExpense: z.number().nullable(),
       deltaPct: z.number().nullable(),
       signal,
@@ -352,6 +352,17 @@ export const FinancialInsightsSchema = registry.register(
         expense: z.number(),
         projectedExpense: z.number(),
         isSelected: z.boolean(),
+        // Da maior para a menor. `categoryId` não é uuid: "Não detalhado" usa `card-unposted`.
+        categories: z.array(
+          z.object({
+            categoryId: z.string(),
+            name: z.string(),
+            // Inclui `unposted`; `count` conta só saída lançada.
+            amount: z.number(),
+            unposted: z.number(),
+            count: z.number().int(),
+          })
+        ),
       })
     ),
     categories: z.array(

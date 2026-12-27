@@ -296,3 +296,35 @@ describe('same point of the previous period in the insights', () => {
     expect(transactionRepository.sumFlowsInPeriodByCuts).not.toHaveBeenCalled();
   });
 });
+
+describe('history window of the insights', () => {
+  const historyOf = async (periodId?: string) =>
+    (await getFinancialInsightsUseCase('u', periodId)).history.map((item) => item.periodId);
+
+  it('leaves out a future period that only has a projected installment', async () => {
+    const january = period('jan', '2027-01-05', '2027-02-05', 0);
+    storedPeriods(january, december, november);
+    storedAccounts(card('2026-12-10'));
+    jest
+      .mocked(accountRepository.findActiveByUserId)
+      .mockResolvedValue([card('2026-12-10')] as never);
+    jest.mocked(projectedInstallments).mockResolvedValue([
+      {
+        accountId: 'card',
+        due: spMidnight('2027-02-05'),
+        amount: 20000,
+        categoryId: 'k',
+        categoryName: 'k',
+      },
+    ] as never);
+
+    await expect(historyOf()).resolves.toEqual(['nov', 'dec']);
+  });
+
+  it('keeps the newer periods when an older one is selected', async () => {
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(october as never);
+    storedPeriods(december, november, october);
+
+    await expect(historyOf('oct')).resolves.toEqual(['oct', 'nov', 'dec']);
+  });
+});

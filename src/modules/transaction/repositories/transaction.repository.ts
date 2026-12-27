@@ -399,6 +399,7 @@ export const transactionRepository = {
         categoryId: categories.id,
         categoryName: categories.name,
         total: sum(transactions.amount),
+        count: count(),
       })
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))

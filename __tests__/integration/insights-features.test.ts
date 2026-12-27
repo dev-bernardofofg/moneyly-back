@@ -108,7 +108,13 @@ describe('Insights features (F1/F3/F4/F5)', () => {
         amount: 5000,
         share: 100,
       });
-      expect(r.body.data.history.at(-1)).toMatchObject({ isSelected: true, expense: 5000 });
+      // O atual fecha a janela, mesmo sem movimento.
+      expect(r.body.data.history).toHaveLength(2);
+      expect(r.body.data.history[0]).toMatchObject({
+        periodId: purchase.body.data.periodId,
+        isSelected: true,
+        expense: 5000,
+      });
     });
   });
 

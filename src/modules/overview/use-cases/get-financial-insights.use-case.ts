@@ -6,9 +6,9 @@ import { financialPeriodService, periodLabelOf } from '@modules/financial-period
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { getPeriodProjectionUseCase } from '@modules/period-projection';
 import { cardUnpostedByPeriod, transactionRepository } from '@modules/transaction';
+import { averagePeriods, insightsWindow } from '../helpers/insights-window';
 import { buildPeriodInsights, toUnpostedTotals } from '../helpers/period-insights';
 import { samePointCuts, toSamePoint } from '../helpers/same-point';
-import { HISTORY_SIZE } from '../overview.constants';
 import type { IInsightsOptions, ISamePoint } from '../overview.types';
 
 const getSamePoint = async (
@@ -42,39 +42,50 @@ export const getFinancialInsightsUseCase = async (
   periodId?: string,
   options?: IInsightsOptions
 ) => {
-  const period = periodId
-    ? await financialPeriodService.getPeriodById(periodId, userId)
-    : await financialPeriodService.ensureCurrentPeriodExists(userId);
+  const current = await financialPeriodService.ensureCurrentPeriodExists(userId);
+  let period: FinancialPeriod | undefined = current;
+  if (periodId) period = await financialPeriodService.getPeriodById(periodId, userId);
   if (!period) throw new NotFoundError('Período não encontrado');
 
-  const start = new Date(period.startDate);
   // Por movimento, não por is_active: mudar os dias desativa os períodos e o histórico sumiria.
   const stored = await financialPeriodRepository.findAllByUserWithTransactionCount(userId, true);
-  const candidates = stored.filter(
-    (candidate) => candidate.id !== period.id && new Date(candidate.startDate) < start
+  const today = parseTransactionDate();
+  const byId = new Map<string, FinancialPeriod>();
+  for (const item of stored) if (item.startDate <= today) byId.set(item.id, item);
+  byId.set(period.id, period);
+  byId.set(current.id, current);
+  const candidates = [...byId.values()].sort(
+    (a, b) => a.startDate.getTime() - b.startDate.getTime()
   );
   // Fatura informada e não importada também é movimento: o período entra no histórico.
-  const unposted = await cardUnpostedByPeriod(userId, [...candidates, period]);
-  const earlier = candidates
-    .filter((candidate) => candidate.transactionCount > 0 || unposted.get(candidate.id)!.length > 0)
-    .reverse();
-  const periods = [...earlier, period].slice(-HISTORY_SIZE).map((item) => ({
-    id: item.id,
-    startDate: new Date(item.startDate),
-    endDate: new Date(item.endDate),
-    label: periodLabelOf(item),
-  }));
+  const unposted = await cardUnpostedByPeriod(userId, candidates);
+  const used = new Set(stored.filter((item) => item.transactionCount > 0).map((item) => item.id));
+  const always = new Set([period.id, current.id]);
+  const listed = candidates.filter(
+    ({ id }) => always.has(id) || used.has(id) || unposted.get(id)!.length > 0
+  );
+
+  const ids = listed.map((item) => item.id);
+  const windowIds = new Set(insightsWindow(ids, period.id));
+  const averageIds = averagePeriods(ids, period.id, new Set(ids));
+  const fetchedIds = [...new Set([...windowIds, ...averageIds])];
+  const periods = listed
+    .filter((item) => windowIds.has(item.id))
+    .map((item) => ({
+      id: item.id,
+      startDate: item.startDate,
+      endDate: item.endDate,
+      label: periodLabelOf(item),
+    }));
+  // Do mais novo ao mais antigo: o primeiro é o anterior, com ou sem movimento.
+  const previous = stored.find((item) => item.startDate < period.startDate);
 
   // Em andamento: as contas recorrentes que ainda vão cair entram na previsão de gasto.
-  const isOpen = Date.now() < new Date(period.endDate).getTime();
+  const isOpen = Date.now() < period.endDate.getTime();
   const [totals, projection, samePoint] = await Promise.all([
-    transactionRepository.sumByPeriodAndCategory(
-      userId,
-      periods.map((item) => item.id)
-    ),
+    transactionRepository.sumByPeriodAndCategory(userId, fetchedIds),
     isOpen ? getPeriodProjectionUseCase(userId, period.id) : null,
-    // candidates vem do mais novo ao mais antigo: o primeiro é o anterior, com ou sem movimento.
-    getSamePoint(userId, period, candidates[0], options),
+    getSamePoint(userId, period, previous, options),
   ]);
 
   let upcomingExpense = 0;
@@ -82,8 +93,13 @@ export const getFinancialInsightsUseCase = async (
 
   const insights = buildPeriodInsights({
     periods,
+    averageIds,
     selectedId: period.id,
-    totals: [...totals, ...toUnpostedTotals(periods, unposted)],
+    totals,
+    unposted: toUnpostedTotals(
+      fetchedIds.map((id) => ({ id })),
+      unposted
+    ),
     upcomingExpense,
     isOpen,
   });
