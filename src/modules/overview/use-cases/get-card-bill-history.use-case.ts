@@ -1,5 +1,6 @@
 import { spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
 import {
+  accountRepository,
   cardBillPaymentRepository,
   cardOpenBillRepository,
   invoiceDueDate,
@@ -19,6 +20,7 @@ import {
   toInstallmentItems,
 } from '../helpers/card-bill-history';
 import { toDueBills } from '../helpers/card-bills';
+import { checkingCoverage } from '../helpers/free-balance-dates';
 import { openBillCandidates, pickOpenBill, previousDueOf } from '../helpers/open-bill';
 import { HISTORY_BILLS_BACK } from '../overview.constants';
 import type { CardBillHistory } from '../overview.types';
@@ -39,7 +41,8 @@ export const getCardBillHistoryUseCase = async (
   // Um mês de folga antes da primeira coluna possível.
   const knownFrom = spMidnightOf(year, month - HISTORY_BILLS_BACK - 1, card.dueDay!);
 
-  const [rows, dueTotals, categoryTotals, payments, openBillRows] = await Promise.all([
+  const [accounts, rows, dueTotals, categoryTotals, payments, openBillRows] = await Promise.all([
+    accountRepository.findActiveByUserId(userId),
     transactionRepository.findBillLines(userId, [card.id]),
     transactionRepository.sumCardBillByDue(userId, [card.id], knownFrom),
     transactionRepository.sumCardBillByDueAndCategory(userId, card.id, knownFrom),
@@ -61,6 +64,11 @@ export const getCardBillHistoryUseCase = async (
     dueRangeOf([...projected, ...informed, owed]).last
   );
 
+  const coverage = checkingCoverage(
+    accounts.filter((account) => account.type === 'checking'),
+    today
+  );
+
   return {
     accountId: card.id,
     bills: toHistoryBills({
@@ -78,7 +86,8 @@ export const getCardBillHistoryUseCase = async (
       projected,
       dues,
       payments.map(({ dueDate }) => dueDate),
-      previousDueOf(card, openDue)
+      previousDueOf(card, openDue),
+      { today, coverage }
     ),
   };
 };

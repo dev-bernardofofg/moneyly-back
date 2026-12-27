@@ -4,6 +4,7 @@ import type { Account } from '@infra/db/schema.types';
 import type { BillAmount } from '@modules/account';
 import { OPEN_BILL_LOOKAHEAD } from '../overview.constants';
 import type { OpenBillCandidate, PaidBillKey } from '../overview.types';
+import { isStillDue } from './free-balance-dates';
 
 export const previousDueOf = (card: Pick<Account, 'dueDay'>, due: Date): Date => {
   const { year, month } = spParts(due);
@@ -29,8 +30,7 @@ export const openBillCandidates = (
   });
 };
 
-// Fatura paga já saiu; vencida sem valor não tem o que marcar. Vencida só fica enquanto o extrato
-// da conta corrente não alcança o vencimento, a mesma regra do Saldo Livre. Todas puladas: vale a última.
+// Fatura paga já saiu; vencida sem valor não tem o que marcar. Todas puladas: vale a última.
 export const pickOpenBill = (
   candidates: OpenBillCandidate[],
   today: Date,
@@ -38,8 +38,7 @@ export const pickOpenBill = (
 ): OpenBillCandidate => {
   const open = candidates.find(
     ({ due, paid, total }) =>
-      !paid &&
-      (due.getTime() >= today.getTime() || (total > 0 && due.getTime() > coverage.getTime()))
+      !paid && isStillDue(due, today, coverage) && (due.getTime() >= today.getTime() || total > 0)
   );
   return open || candidates.at(-1)!;
 };

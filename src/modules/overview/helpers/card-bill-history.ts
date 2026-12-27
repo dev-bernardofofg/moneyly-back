@@ -9,12 +9,14 @@ import { HISTORY_BILLS_AHEAD, HISTORY_BILLS_BACK, MONTHS_PER_YEAR } from '../ove
 import type {
   CardBillHistoryBill,
   CardBillHistoryStatus,
+  CashCalendar,
   DueRange,
   HistoryBillsInput,
   InstallmentItem,
   InstallmentSeriesCell,
 } from '../overview.types';
 import { toCategories } from './card-bills';
+import { isStillDue } from './free-balance-dates';
 
 const monthsBetween = (from: Date, to: Date) => {
   const start = spParts(from);
@@ -116,14 +118,15 @@ const toCell = (
   projected,
 });
 
-// `pendingFrom`: vencimento a partir do qual fatura sem pagamento ainda é dívida. Antes dele o
-// histórico pode não ter marcação, e contaria compra antiga como devida.
+// `pendingFrom`: piso da dívida. Antes dele o histórico pode não ter marcação, e contaria compra
+// antiga como devida, mesmo com o extrato atrasado.
 export const toInstallmentItems = (
   posted: InstallmentLine[],
   projected: ProjectedInstallment[],
   dues: Date[],
   paidDues: Date[],
-  pendingFrom: Date
+  pendingFrom: Date,
+  { today, coverage }: CashCalendar
 ): InstallmentItem[] => {
   const [firstDue] = dues;
   if (!firstDue) return [];
@@ -133,7 +136,9 @@ export const toInstallmentItems = (
     ...projected.map((line) => toCell(line, true)),
   ].filter((cell) => cell.due.getTime() >= firstDue.getTime());
   const isOwed = (cell: InstallmentSeriesCell) =>
-    cell.due.getTime() >= pendingFrom.getTime() && !hasDue(paidDues, cell.due);
+    cell.due.getTime() >= pendingFrom.getTime() &&
+    isStillDue(cell.due, today, coverage) &&
+    !hasDue(paidDues, cell.due);
   const items = groupSeries(cells).flatMap((series): InstallmentItem[] => {
     const shown = series
       .filter((cell) => hasDue(dues, cell.due))

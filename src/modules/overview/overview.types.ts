@@ -399,3 +399,9 @@ export interface ISamePoint {
   incomeDeltaPct: number | null;
   expenseDeltaPct: number | null;
 }
+
+// Hoje e até onde o extrato da conta corrente alcança.
+export interface CashCalendar {
+  today: Date;
+  coverage: Date;
+}
