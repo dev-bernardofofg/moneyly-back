@@ -7,6 +7,7 @@ import {
   toInformedBills,
   validateActiveCard,
 } from '@modules/account';
+import { financialPeriodService } from '@modules/financial-period';
 import {
   projectCardInstallments,
   toBillLines,
@@ -21,7 +22,7 @@ import {
 } from '../helpers/card-bill-history';
 import { toDueBills } from '../helpers/card-bills';
 import { checkingCoverage } from '../helpers/free-balance-dates';
-import { openBillCandidates, pickOpenBill, previousDueOf } from '../helpers/open-bill';
+import { firstOwedDueOf, openBillCandidates, pickOpenBill } from '../helpers/open-bill';
 import { HISTORY_BILLS_BACK } from '../overview.constants';
 import type { CardBillHistory } from '../overview.types';
 
@@ -34,6 +35,7 @@ export const getCardBillHistoryUseCase = async (
   accountId: string
 ): Promise<CardBillHistory> => {
   const card = await validateActiveCard(accountId, userId);
+  const period = await financialPeriodService.ensureCurrentPeriodExists(userId);
   const cards = [card];
   const today = spMidnight(new Date());
   const openDue = invoiceDueDate(today, card.closingDay!, card.dueDay!);
@@ -86,7 +88,7 @@ export const getCardBillHistoryUseCase = async (
       projected,
       dues,
       payments.map(({ dueDate }) => dueDate),
-      previousDueOf(card, openDue),
+      firstOwedDueOf(card, period.startDate),
       { today, coverage }
     ),
   };

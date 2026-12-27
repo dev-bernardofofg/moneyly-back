@@ -622,8 +622,9 @@ export const CardBillHistorySchema = registry.register(
         title: z.string(),
         amount: money,
         count: z.number().int(),
-        // Parcelas em fatura sem pagamento, da anterior à aberta em diante, mesmo além da última
-        // coluna. A já vencida só conta enquanto o extrato da conta corrente não a alcança.
+        // Parcelas em fatura sem pagamento, da primeira que GET /overview/card-bills pode mostrar em
+        // diante, mesmo além da última coluna. A já vencida só conta enquanto o extrato da conta
+        // corrente não a alcança.
         remaining: money,
         installments: z.array(
           // amount é o desta parcela: a série tolera alguns centavos de diferença entre elas.

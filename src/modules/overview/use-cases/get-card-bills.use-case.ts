@@ -9,7 +9,6 @@ import {
   cardOpenBillRepository,
   closingDateOf,
   duesClosingIn,
-  nextDueDate,
   toInformedBills,
 } from '@modules/account';
 import type { BillAmount } from '@modules/account';
@@ -19,7 +18,12 @@ import { billTotal, projectedInstallments, transactionRepository } from '@module
 import { toCardBillAmounts, toDueBills } from '../helpers/card-bills';
 import { checkingCoverage } from '../helpers/free-balance-dates';
 import { toMoney } from '../helpers/free-balance';
-import { openBillCandidates, pickOpenBill, previousDueOf } from '../helpers/open-bill';
+import {
+  firstOwedDueOf,
+  openBillCandidates,
+  pickOpenBill,
+  previousDueOf,
+} from '../helpers/open-bill';
 import type { CardBillsMode, LastPaidBill } from '../overview.types';
 
 /**
@@ -100,9 +104,7 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
       return dues;
     }
     if (!card.dueDay) return [null];
-    // Começa na fatura anterior ao primeiro vencimento do período: sem pagamento e com valor, ainda
-    // é a devida.
-    const firstDue = previousDueOf(card, nextDueDate(card.dueDay, start));
+    const firstDue = firstOwedDueOf(card, start);
     return [
       pickOpenBill(openBillCandidates(card, firstDue, allBills, payments), today, coverage).due,
     ];

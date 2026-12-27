@@ -118,8 +118,8 @@ const toCell = (
   projected,
 });
 
-// `pendingFrom`: piso da dívida. Antes dele o histórico pode não ter marcação, e contaria compra
-// antiga como devida, mesmo com o extrato atrasado.
+// `pendingFrom`: piso da dívida, o mesmo do dashboard. Antes dele o histórico pode não ter marcação,
+// e contaria compra antiga como devida, mesmo com o extrato atrasado.
 export const toInstallmentItems = (
   posted: InstallmentLine[],
   projected: ProjectedInstallment[],

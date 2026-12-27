@@ -2,12 +2,14 @@ import { spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { cardBillPaymentRepository } from '@modules/account/repositories/card-bill-payment.repository';
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
+import { financialPeriodService } from '@modules/financial-period';
 import { getCardBillHistoryUseCase } from '@modules/overview/use-cases/get-card-bill-history.use-case';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 
 jest.mock('@modules/account/repositories/account.repository');
 jest.mock('@modules/account/repositories/card-bill-payment.repository');
 jest.mock('@modules/account/repositories/card-open-bill.repository');
+jest.mock('@modules/financial-period');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 
 // Fecha dia 26 e vence dia 4: em 27/12 a fatura que recebe compras já é a de fevereiro.
@@ -34,6 +36,11 @@ beforeEach(() => {
   jest.resetAllMocks();
   jest.mocked(accountRepository.findByIdAndUserId).mockResolvedValue(card as never);
   jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
+  jest.mocked(financialPeriodService.ensureCurrentPeriodExists).mockResolvedValue({
+    id: 'period',
+    startDate: spMidnight('2026-12-01'),
+    endDate: spMidnight('2027-01-01'),
+  } as never);
   jest.mocked(cardBillPaymentRepository.findByAccountIds).mockResolvedValue([]);
   jest.mocked(cardOpenBillRepository.findByUserId).mockResolvedValue([]);
   jest.mocked(transactionRepository.findBillLines).mockResolvedValue([]);
@@ -87,37 +94,63 @@ describe('getCardBillHistoryUseCase', () => {
     );
   });
 
-  // Fecha dia 5 e vence dia 12: em 27/12 a anterior à aberta (12/12) já venceu.
-  it.each([
-    ['covers', '2026-12-18', 10000],
-    ['has not reached', '2026-12-01', 20000],
-  ])('counts the past bill when the statement %s it', async (_, dataThrough, remaining) => {
-    jest
-      .mocked(accountRepository.findByIdAndUserId)
-      .mockResolvedValue({ ...card, closingDay: 5, dueDay: 12 } as never);
+  const checkingThrough = (dataThrough: string) =>
     jest
       .mocked(accountRepository.findActiveByUserId)
       .mockResolvedValue([
         { type: 'checking', dataThrough: spMidnight(dataThrough), openingBalanceDate: null },
       ] as never);
-    jest.mocked(transactionRepository.findBillLines).mockResolvedValue([
-      {
-        accountId: 'c',
-        title: 'Loja - Parcela 1/2',
-        amount: 10000,
-        externalId: 'nubank-pdf:installment',
-        due: spMidnight('2026-12-12'),
-        categoryId: 'k',
-        categoryName: 'Compras',
-      },
-    ] as never);
-
+  const postedOn = (title: string, due: string) => ({
+    accountId: 'c',
+    title,
+    amount: 10000,
+    externalId: 'nubank-pdf:installment',
+    due: spMidnight(due),
+    categoryId: 'k',
+    categoryName: 'Compras',
+  });
+  const postBills = (...lines: ReturnType<typeof postedOn>[]) => {
+    jest.mocked(transactionRepository.findBillLines).mockResolvedValue(lines as never);
     jest
       .mocked(transactionRepository.sumCardBillByDue)
-      .mockResolvedValue([{ accountId: 'c', due: spMidnight('2026-12-12'), total: 10000 }]);
+      .mockResolvedValue(lines.map(({ due }) => ({ accountId: 'c', due, total: 10000 })));
+  };
+  const remainingOf = async () =>
+    (await getCardBillHistoryUseCase('u', 'c')).installmentItems.map(({ remaining }) => remaining);
 
-    const { installmentItems } = await getCardBillHistoryUseCase('u', 'c');
+  // Fecha dia 5 e vence dia 12: em 27/12 a anterior à aberta (12/12) já venceu.
+  it.each([
+    ['leaves out the past bill the statement covers', '2026-12-18', 10000],
+    ['counts the past bill the statement has not reached', '2026-12-01', 20000],
+  ])('%s', async (_, dataThrough, remaining) => {
+    jest
+      .mocked(accountRepository.findByIdAndUserId)
+      .mockResolvedValue({ ...card, closingDay: 5, dueDay: 12 } as never);
+    checkingThrough(dataThrough);
+    postBills(postedOn('Loja - Parcela 1/2', '2026-12-12'));
 
-    expect(installmentItems).toMatchObject([{ remaining }]);
+    expect(await remainingOf()).toEqual([remaining]);
+  });
+
+  // Fechou em 26/12: a que recebe compras vence em 04/02, e a devida (04/12) está duas atrás.
+  it('counts the owed bill even when it is two bills before the open one', async () => {
+    checkingThrough('2026-12-03');
+    postBills(
+      postedOn('Loja - Parcela 1/3', '2026-12-04'),
+      postedOn('Loja - Parcela 2/3', '2027-01-04')
+    );
+
+    expect(await remainingOf()).toEqual([30000]);
+  });
+
+  it('does not count a bill older than the ones the dashboard can owe', async () => {
+    checkingThrough('2026-09-01');
+    postBills(
+      postedOn('Loja - Parcela 1/3', '2026-10-04'),
+      postedOn('Loja - Parcela 2/3', '2026-11-04'),
+      postedOn('Loja - Parcela 3/3', '2026-12-04')
+    );
+
+    expect(await remainingOf()).toEqual([20000]);
   });
 });

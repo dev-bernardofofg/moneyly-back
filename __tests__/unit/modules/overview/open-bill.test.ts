@@ -1,5 +1,6 @@
 import { spMidnight } from '@core/helpers/dates';
 import {
+  firstOwedDueOf,
   openBillCandidates,
   pickOpenBill,
   previousDueOf,
@@ -121,5 +122,12 @@ describe('previousDueOf', () => {
 
   it('uses the last day when the month before is too short for the due day', () => {
     expect(previousDueOf({ dueDay: 31 }, day('2027-03-31'))).toEqual(day('2027-02-28'));
+  });
+});
+
+describe('firstOwedDueOf', () => {
+  it('returns the bill before the first due date of the period', () => {
+    expect(firstOwedDueOf({ dueDay: 4 }, day('2026-12-01'))).toEqual(day('2026-11-04'));
+    expect(firstOwedDueOf({ dueDay: 4 }, day('2026-12-10'))).toEqual(day('2026-12-04'));
   });
 });
