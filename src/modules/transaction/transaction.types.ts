@@ -7,6 +7,7 @@ import type {
 import type { confirmImportSchema } from './schemas/transaction-import.schema';
 
 export type TransactionType = 'income' | 'expense';
+export type TransactionSort = 'date' | 'amount';
 
 // `before` é exclusivo e vale só para as linhas da conta.
 export interface IAccountCut {
@@ -114,6 +115,7 @@ export interface TransactionFiltersQuery {
   periodId?: string;
   type?: TransactionType;
   accountId?: string;
+  sort?: TransactionSort;
 }
 
 export interface MonthlySummaryEntry {
@@ -333,6 +335,7 @@ export interface TransactionFilters {
   periodId?: string;
   type?: 'income' | 'expense';
   accountId?: string;
+  sort?: TransactionSort;
 }
 
 export interface TransactionSummary {
@@ -359,4 +362,13 @@ export interface CategoryChartData {
   total: number;
   percentage: number;
   color?: string;
+}
+
+export interface IAccountCategoryFlow {
+  accountId: string;
+  type: TransactionType;
+  categoryId: string;
+  categoryName: string;
+  total: number;
+  count: number;
 }

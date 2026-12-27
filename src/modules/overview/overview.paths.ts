@@ -10,6 +10,7 @@ import {
   ForecastResponseSchema,
   CardBillHistorySchema,
   CardBillsSchema,
+  MoneyFlowSchema,
 } from '@core/openapi/schemas';
 import { ok, route } from '@core/openapi/route';
 import {
@@ -64,4 +65,12 @@ route({
   summary: 'Histórico mensal das faturas de um cartão e suas compras parceladas',
   query: cardBillHistoryQuerySchema,
   ok: ok(wrapSuccess(CardBillHistorySchema)),
+});
+route({
+  method: 'get',
+  path: '/overview/money-flow',
+  tag: 'Overview',
+  summary: 'De onde veio e para onde foi o dinheiro das contas no período',
+  query: z.object({ periodId: z.string().uuid().optional() }),
+  ok: ok(wrapSuccess(MoneyFlowSchema)),
 });

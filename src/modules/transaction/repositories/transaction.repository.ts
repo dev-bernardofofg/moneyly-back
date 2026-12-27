@@ -30,13 +30,17 @@ import {
 } from '../transaction.constants';
 import type {
   BillingData,
+  IAccountCategoryFlow,
   IAccountCut,
   LinkImportedData,
   ImportedOwner,
   PreviousYield,
   TransactionWithCategory,
 } from '../transaction.types';
-import { buildTransactionConditions } from '../helpers/transaction-conditions';
+import {
+  buildTransactionConditions,
+  buildTransactionOrder,
+} from '../helpers/transaction-conditions';
 import type {
   AccountCategoryTotal,
   BillLineRow,
@@ -103,7 +107,7 @@ export const transactionRepository = {
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
-      .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
+      .orderBy(...buildTransactionOrder(filters?.sort))
       .limit(pagination.limit)
       .offset(pagination.offset);
 
@@ -122,7 +126,7 @@ export const transactionRepository = {
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
-      .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id));
+      .orderBy(...buildTransactionOrder(filters?.sort));
   },
 
   async findByIdAndUserId(id: string, userId: string): Promise<Transaction | null> {
@@ -427,6 +431,34 @@ export const transactionRepository = {
         and(eq(transactions.userId, userId), eq(transactions.periodId, periodId), or(...beforeCut))
       )
       .groupBy(transactions.accountId, transactions.type, accounts.type);
+    return rows.map((row) => ({ ...row, total: Number(row.total) }));
+  },
+
+  // Cartão fica de fora: o gasto dele entra no fluxo como fatura paga.
+  async sumFlowByAccountAndCategory(
+    userId: string,
+    periodId: string
+  ): Promise<IAccountCategoryFlow[]> {
+    const rows = await db
+      .select({
+        accountId: transactions.accountId,
+        type: transactions.type,
+        categoryId: categories.id,
+        categoryName: categories.name,
+        total: sum(transactions.amount),
+        count: count(),
+      })
+      .from(transactions)
+      .innerJoin(categories, eq(transactions.categoryId, categories.id))
+      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.periodId, periodId),
+          ne(accounts.type, 'credit_card')
+        )
+      )
+      .groupBy(transactions.accountId, transactions.type, categories.id, categories.name);
     return rows.map((row) => ({ ...row, total: Number(row.total) }));
   },
 

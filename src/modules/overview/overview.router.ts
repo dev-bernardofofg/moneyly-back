@@ -6,6 +6,7 @@ import {
   getDashboardOverview,
   getFinancialInsights,
   getForecast,
+  getMoneyFlow,
 } from './overview.controller';
 import { authenticateUser } from '@modules/auth';
 import { ensurePeriodExists } from '@modules/financial-period';
@@ -45,5 +46,7 @@ OverviewRouter.get(
   validate({ query: cardBillHistoryQuerySchema }),
   getCardBillHistory
 );
+
+OverviewRouter.get('/money-flow', validate({ query: forecastQuerySchema }), getMoneyFlow);
 
 export { OverviewRouter };

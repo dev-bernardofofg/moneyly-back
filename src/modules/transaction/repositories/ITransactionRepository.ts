@@ -4,10 +4,12 @@ import type { DbExecutor, DbTransaction } from '@modules/financial-period';
 import type {
   BillingData,
   BillLine,
+  IAccountCategoryFlow,
   IAccountCut,
   ImportedOwner,
   LinkImportedData,
   PreviousYield,
+  TransactionSort,
   TransactionWithCategory,
 } from '../transaction.types';
 
@@ -18,6 +20,7 @@ export interface TransactionQueryFilters {
   periodId?: string;
   type?: 'income' | 'expense';
   accountId?: string;
+  sort?: TransactionSort;
 }
 
 export interface TransactionDateRange {
@@ -101,6 +104,7 @@ export interface ITransactionRepository {
     periodId: string,
     cuts: IAccountCut[]
   ): Promise<IAccountFlowRow[]>;
+  sumFlowByAccountAndCategory(userId: string, periodId: string): Promise<IAccountCategoryFlow[]>;
   sumSignedSince(userId: string, accountId: string, since: Date): Promise<number>;
   sumCardBillByDue(userId: string, accountIds: string[], from: Date): Promise<CardDueTotal[]>;
   sumCardBillByDueAndCategory(

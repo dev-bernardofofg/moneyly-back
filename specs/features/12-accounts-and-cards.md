@@ -163,6 +163,23 @@ da coluna nova.
   conta e guarda os dois `external_id` (reimportar qualquer extrato marca `imported`).
 - Pagamento de fatura não é transferência: as compras do cartão já contaram.
 
+## Caminho do dinheiro
+
+- `GET /overview/money-flow?periodId=` (ausente = período atual) devolve o período somado, em
+  centavos: `accounts`, `income`, `expenses`, `transfers` e `billPayments`. Período inexistente ou de
+  outro usuário: 404.
+- `income` e `expenses`: por conta e categoria, das contas que não são cartão, pelo `period_id` da
+  transação. O gasto do cartão aparece como fatura paga.
+- `transfers`: somadas por sentido, pela data em `[startDate, endDate)`.
+- `billPayments`: uma linha por registro de `bill_payment_outflows`, no mesmo intervalo. Fatura marcada
+  à mão não entra, porque não diz de qual conta saiu.
+- O cartão é deduzido na leitura, entre ativos e removidos: aquele cuja fatura fechada mais próxima da
+  data tem total igual ao valor (compras importadas ou valor informado; só parcelas previstas não
+  contam). Dois candidatos, nenhum ou pagamento parcial: `cardId`, `cardName` e `dueDate` `null`. Quem
+  só teve um cartão recebe o cartão sempre, e `dueDate` só com valor igual. Importar a fatura depois
+  pode identificar o pagamento.
+- `accounts`: só correntes e caixinhas com movimento no período, inclusive removidas (`isActive`).
+
 ## Fora do escopo (v1)
 
 - Juros.

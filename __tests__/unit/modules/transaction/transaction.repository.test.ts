@@ -123,11 +123,72 @@ describe('transactionRepository list order', () => {
     expect(orderOf(query)).toEqual(tieBreakers);
   });
 
+  it('orders the paginated list by amount when asked', async () => {
+    const query = mockQuery([{ value: 0 }]);
+
+    await transactionRepository.findByUserIdPaginated(
+      'u',
+      { limit: 10, offset: 0 },
+      { sort: 'amount' }
+    );
+
+    expect(orderOf(query)).toEqual([
+      '"transactions"."amount" desc',
+      '"transactions"."date" desc',
+      '"transactions"."id" desc',
+    ]);
+  });
+
+  it('orders the full list by amount when asked', async () => {
+    const query = mockQuery();
+
+    await transactionRepository.findByUserId('u', { sort: 'amount' });
+
+    expect(orderOf(query)).toEqual([
+      '"transactions"."amount" desc',
+      '"transactions"."date" desc',
+      '"transactions"."id" desc',
+    ]);
+  });
+
   it('breaks date ties by creation and id in the full list', async () => {
     const query = mockQuery();
 
     await transactionRepository.findByUserId('u');
 
     expect(orderOf(query)).toEqual(tieBreakers);
+  });
+});
+
+describe('transactionRepository money flow', () => {
+  it('sums the period by account and category, leaving the cards out', async () => {
+    const query = mockQuery([
+      {
+        accountId: 'a',
+        type: 'expense',
+        categoryId: 'k',
+        categoryName: 'Compras',
+        total: '1500',
+        count: 2,
+      },
+    ]);
+
+    const rows = await transactionRepository.sumFlowByAccountAndCategory('u', 'p');
+
+    expect(rows).toEqual([
+      {
+        accountId: 'a',
+        type: 'expense',
+        categoryId: 'k',
+        categoryName: 'Compras',
+        total: 1500,
+        count: 2,
+      },
+    ]);
+    const { sql, params } = whereOf(query);
+    expect(sql).toContain('"transactions"."user_id" = ');
+    expect(sql).toContain('"transactions"."period_id" = ');
+    expect(sql).toContain('"accounts"."type" <> ');
+    expect(params).toEqual(['u', 'p', 'credit_card']);
   });
 });

@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, sum } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, lt, sum } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { billPaymentOutflows } from '@infra/db/schema';
 import type { IBillPaymentOutflowRepository } from './IBillPaymentOutflowRepository';
@@ -26,6 +26,24 @@ export const billPaymentOutflowRepository = {
         )
       );
     return rows.map((row) => row.externalId);
+  },
+
+  async findInRange(userId, start, end) {
+    return db
+      .select({
+        accountId: billPaymentOutflows.accountId,
+        amount: billPaymentOutflows.amount,
+        date: billPaymentOutflows.date,
+      })
+      .from(billPaymentOutflows)
+      .where(
+        and(
+          eq(billPaymentOutflows.userId, userId),
+          gte(billPaymentOutflows.date, start),
+          lt(billPaymentOutflows.date, end)
+        )
+      )
+      .orderBy(desc(billPaymentOutflows.date));
   },
 
   async sumAfter(userId, accountId, cutoff) {

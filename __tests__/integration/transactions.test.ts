@@ -185,6 +185,85 @@ describe('Transaction Endpoints', () => {
     });
   });
 
+  describe('GET /transactions/?sort=amount', () => {
+    let sortCategoryId: string;
+
+    const list = (query: Record<string, string | number>) =>
+      request(app)
+        .get('/transactions/')
+        .set('Authorization', `Bearer ${authToken}`)
+        .query({ category: sortCategoryId, ...query });
+
+    beforeAll(async () => {
+      const categoryResponse = await request(app)
+        .post('/categories/create')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: `Sort Category ${Date.now()}` });
+
+      sortCategoryId = categoryResponse.body.data.id;
+
+      // Os maiores valores têm as datas mais antigas: a ordem por data daria outro resultado
+      const rows = [
+        { title: 'Maior', amount: 90000, date: '2026-03-01' },
+        { title: 'Média', amount: 50000, date: '2026-03-02' },
+        { title: 'Menor', amount: 1000, date: '2026-03-03' },
+      ];
+
+      for (const row of rows) {
+        await request(app)
+          .post('/transactions/create')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            type: 'expense',
+            title: row.title,
+            category: sortCategoryId,
+            description: 'Ordenação',
+            amount: row.amount,
+            date: row.date,
+          })
+          .expect(201);
+      }
+    });
+
+    it('returns the largest amounts of the filter first', async () => {
+      const response = await list({ sort: 'amount', limit: 2 }).expect(200);
+
+      const amounts = response.body.data.map((item: { amount: number }) => item.amount);
+      expect(amounts).toEqual([90000, 50000]);
+      expect(response.body.pagination).toHaveProperty('total', 3);
+    });
+
+    it('sorts by amount without pagination too', async () => {
+      const response = await list({ sort: 'amount' }).expect(200);
+
+      const amounts = response.body.data.data.map((item: { amount: number }) => item.amount);
+      expect(amounts).toEqual([90000, 50000, 1000]);
+    });
+
+    it('keeps the date order in the CSV export', async () => {
+      const response = await request(app)
+        .get('/transactions/export')
+        .set('Authorization', `Bearer ${authToken}`)
+        .query({ category: sortCategoryId, sort: 'amount' })
+        .expect(200);
+
+      const positions = ['Menor', 'Média', 'Maior'].map((title) => response.text.indexOf(title));
+      expect(positions).not.toContain(-1);
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    });
+
+    it('rejects an unknown sort', async () => {
+      await list({ sort: 'lixo', limit: 2 }).expect(400);
+    });
+
+    it('keeps the summary the same with and without sort', async () => {
+      const sorted = await list({ sort: 'amount', limit: 2 }).expect(200);
+      const byDate = await list({ limit: 2 }).expect(200);
+
+      expect(sorted.body.summary).toEqual(byDate.body.summary);
+    });
+  });
+
   describe('GET /transactions/export', () => {
     it('neutralizes spreadsheet formulas in free text cells', async () => {
       await request(app)

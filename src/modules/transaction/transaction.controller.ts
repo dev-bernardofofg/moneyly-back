@@ -3,7 +3,7 @@ import { ResponseHandler } from '@core/helpers/response-handler';
 import type { PaginationParams } from '@core/helpers/pagination.types';
 import { buildTransactionsCsv } from './helpers/transaction-csv';
 import { buildTransactionDateRange, buildTransactionFilters } from './helpers/transaction-filters';
-import type { UpdateTransactionData } from './transaction.types';
+import type { TransactionFiltersQuery, UpdateTransactionData } from './transaction.types';
 import { asyncHandler } from '@core/middlewares/async-handler';
 import type { AuthRequest } from '@modules/auth';
 import { BadRequestError } from '@core/errors';
@@ -38,6 +38,9 @@ export const createTransaction = asyncHandler<AuthRequest>(async (req, res) => {
 export const getTransactions = asyncHandler<AuthRequest>(async (req, res) => {
   const { page, limit } = req.query as PaginationParams;
   const filters = buildTransactionFilters(req.query);
+  // Só a lista ordena: a exportação não valida a query e mantém a ordem por data
+  const { sort } = req.query as TransactionFiltersQuery;
+  if (sort) filters.sort = sort;
 
   const pagination = await validatePagination(page, limit);
 

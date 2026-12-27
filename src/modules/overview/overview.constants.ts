@@ -1,5 +1,8 @@
 export const HISTORY_SIZE = 6;
 
+// Faturas lidas antes do período: o pagamento quita a fechada mais próxima da data dele.
+export const MONEY_FLOW_BILL_MONTHS_BACK = 2;
+
 export const OPEN_BILL_LOOKAHEAD = 12;
 
 export const MONTHS_PER_YEAR = 12;

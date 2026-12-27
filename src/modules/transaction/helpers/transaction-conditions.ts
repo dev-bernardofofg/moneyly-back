@@ -1,6 +1,7 @@
-import { eq, gte, lte } from 'drizzle-orm';
+import { desc, eq, gte, lte } from 'drizzle-orm';
 import { transactions } from '@infra/db/schema';
 import type { TransactionQueryFilters } from '../repositories/ITransactionRepository';
+import type { TransactionSort } from '../transaction.types';
 
 export const buildTransactionConditions = (userId: string, filters?: TransactionQueryFilters) => {
   const conditions = [eq(transactions.userId, userId)];
@@ -11,4 +12,11 @@ export const buildTransactionConditions = (userId: string, filters?: Transaction
   if (filters?.startDate) conditions.push(gte(transactions.date, filters.startDate));
   if (filters?.endDate) conditions.push(lte(transactions.date, filters.endDate));
   return conditions;
+};
+
+export const buildTransactionOrder = (sort?: TransactionSort) => {
+  if (sort === 'amount') {
+    return [desc(transactions.amount), desc(transactions.date), desc(transactions.id)];
+  }
+  return [desc(transactions.date), desc(transactions.createdAt), desc(transactions.id)];
 };

@@ -78,7 +78,7 @@ Cada módulo segue camadas: `routes/<x>.router.ts` → `controllers/<x>.controll
 ## Accounts (`/accounts`)
 
 - CRUD de contas e cartões. `PUT /accounts/:id/open-bill` informa quanto falta pagar da fatura aberta (`card_open_bills`). `POST /accounts/:id/bill-payment` marca a fatura que vence na data como paga e `DELETE /accounts/:id/bill-payment/:dueDate` volta para pendente (`card_bill_payments`).
-- `GET /overview/card-bills` lista as faturas (abertas do período atual e as do período nos demais) e `GET /overview/card-bills/history` devolve o histórico mensal de um cartão com as compras parceladas.
+- `GET /overview/card-bills` lista as faturas (abertas do período atual e as do período nos demais) e `GET /overview/card-bills/history` devolve o histórico mensal de um cartão com as compras parceladas. `GET /overview/money-flow?periodId=` devolve o caminho do dinheiro do período, com as faturas pagas por cartão.
 
 ## Transfers (`/transfers`)
 

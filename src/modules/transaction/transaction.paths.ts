@@ -35,6 +35,7 @@ const transactionsListQuery = z.object({
   periodId: z.string().uuid().optional(),
   type: transactionTypeQuery,
   accountId: z.string().uuid().optional(),
+  sort: z.enum(['date', 'amount']).optional(),
   page: intQuery,
   limit: intQuery,
 });

@@ -8,6 +8,7 @@ export type {
   CardUnpostedRow,
   CategorizedFlowItem,
   CategoryChartData,
+  IAccountCategoryFlow,
   IAccountCut,
   InstallmentLine,
   InstallmentSeriesKey,

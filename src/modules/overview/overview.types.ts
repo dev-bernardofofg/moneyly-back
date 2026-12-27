@@ -405,3 +405,48 @@ export interface CashCalendar {
   today: Date;
   coverage: Date;
 }
+
+export interface IMoneyFlowAccount {
+  accountId: string;
+  name: string;
+  type: 'checking' | 'savings';
+  isActive: boolean;
+}
+
+export interface IMoneyFlowCategory {
+  accountId: string;
+  categoryId: string;
+  name: string;
+  amount: number;
+  count: number;
+}
+
+export interface IMoneyFlowTransfer {
+  fromAccountId: string;
+  toAccountId: string;
+  amount: number;
+  count: number;
+}
+
+export interface IIdentifiedBill {
+  card: Account;
+  dueDate: Date | null;
+}
+
+export interface IMoneyFlowBillPayment {
+  accountId: string;
+  date: Date;
+  amount: number;
+  cardId: string | null;
+  cardName: string | null;
+  dueDate: Date | null;
+}
+
+export interface IMoneyFlow {
+  periodId: string;
+  accounts: IMoneyFlowAccount[];
+  income: IMoneyFlowCategory[];
+  expenses: IMoneyFlowCategory[];
+  transfers: IMoneyFlowTransfer[];
+  billPayments: IMoneyFlowBillPayment[];
+}

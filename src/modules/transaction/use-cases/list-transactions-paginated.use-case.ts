@@ -7,7 +7,7 @@ import type { TransactionFilters, TransactionWithCategory } from '../transaction
 export const listTransactionsPaginatedUseCase = async (
   userId: string,
   pagination: PaginationQuery,
-  filters: Pick<TransactionFilters, 'category' | 'startDate' | 'endDate'>
+  filters: TransactionFilters
 ) => {
   if (isUnpostedCategory(filters.category)) {
     const page = Math.floor(pagination.offset / pagination.limit) + 1;
