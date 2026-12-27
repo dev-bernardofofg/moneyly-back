@@ -626,7 +626,13 @@ export const CardBillHistorySchema = registry.register(
         // coluna.
         remaining: money,
         installments: z.array(
-          z.object({ number: z.number().int(), dueDate: isoDate, projected: z.boolean() })
+          // amount é o desta parcela: a série tolera alguns centavos de diferença entre elas.
+          z.object({
+            number: z.number().int(),
+            dueDate: isoDate,
+            projected: z.boolean(),
+            amount: money,
+          })
         ),
       })
     ),

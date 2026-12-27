@@ -2098,12 +2098,18 @@
                       },
                       "projected": {
                         "type": "boolean"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "description": "Valor em centavos",
+                        "example": 123450
                       }
                     },
                     "required": [
                       "number",
                       "dueDate",
-                      "projected"
+                      "projected",
+                      "amount"
                     ]
                   }
                 }

@@ -194,6 +194,7 @@ export interface InstallmentCell {
   number: number;
   dueDate: Date;
   projected: boolean;
+  amount: number;
 }
 
 export interface InstallmentItem {

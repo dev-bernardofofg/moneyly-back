@@ -259,14 +259,26 @@ describe('toInstallmentItems', () => {
         count: 5,
         remaining: 211776,
         installments: [
-          { number: 1, dueDate: day('2026-12-07'), projected: false },
-          { number: 2, dueDate: day('2027-01-07'), projected: true },
-          { number: 3, dueDate: day('2027-02-07'), projected: true },
-          { number: 4, dueDate: day('2027-03-07'), projected: true },
-          { number: 5, dueDate: day('2027-04-07'), projected: true },
+          { number: 1, dueDate: day('2026-12-07'), projected: false, amount: 52944 },
+          { number: 2, dueDate: day('2027-01-07'), projected: true, amount: 52944 },
+          { number: 3, dueDate: day('2027-02-07'), projected: true, amount: 52944 },
+          { number: 4, dueDate: day('2027-03-07'), projected: true, amount: 52944 },
+          { number: 5, dueDate: day('2027-04-07'), projected: true, amount: 52944 },
         ],
       },
     ]);
+  });
+
+  it('gives each installment its own amount when they differ by cents', () => {
+    const [item] = toInstallmentItems(
+      [posted('LG', 1, 3, '2026-12-07', 3334)],
+      [projected('LG', 2, 3, '2027-01-07', 3333), projected('LG', 3, 3, '2027-02-07', 3332)],
+      dues,
+      [],
+      pendingFrom
+    );
+
+    expect(item!.installments.map(({ amount }) => amount)).toEqual([3334, 3333, 3332]);
   });
 
   it('leaves out a purchase that ended before the first column', () => {

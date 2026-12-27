@@ -151,6 +151,7 @@ export const toInstallmentItems = (
           number: cell.number,
           dueDate: cell.due,
           projected: cell.projected,
+          amount: cell.amount,
         })),
       },
     ];

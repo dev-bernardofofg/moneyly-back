@@ -179,9 +179,9 @@ describe('Card bill history', () => {
         count: 3,
         remaining: 20000,
         installments: [
-          { number: 1, dueDate: previousDue.toISOString(), projected: false },
-          { number: 2, dueDate: openDue.toISOString(), projected: true },
-          { number: 3, dueDate: nextDue.toISOString(), projected: true },
+          { number: 1, dueDate: previousDue.toISOString(), projected: false, amount: 10000 },
+          { number: 2, dueDate: openDue.toISOString(), projected: true, amount: 10000 },
+          { number: 3, dueDate: nextDue.toISOString(), projected: true, amount: 10000 },
         ],
       },
     ]);
