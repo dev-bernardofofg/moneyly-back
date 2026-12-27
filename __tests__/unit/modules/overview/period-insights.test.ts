@@ -1,3 +1,4 @@
+import { spMidnight } from '@core/helpers/dates';
 import { buildPeriodInsights } from '@modules/overview/helpers/period-insights';
 import type { BuildPeriodInsightsInput } from '@modules/overview/overview.types';
 import type { PeriodCategoryTotal } from '@modules/transaction/repositories/ITransactionRepository';
@@ -196,7 +197,7 @@ describe('buildPeriodInsights', () => {
   const closedInput = { periods, selectedId: 'p3', totals, upcomingExpense: 0, isOpen: false };
 
   it('tells which periods of the history can be compared', () => {
-    const dataThrough = new Date(Date.UTC(2026, 7, 20, 3));
+    const dataThrough = spMidnight('2026-08-20');
     const r = build({
       ...closedInput,
       periods: [

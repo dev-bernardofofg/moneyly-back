@@ -85,7 +85,9 @@ describe('GET /overview/insights samePoint', () => {
     // Fora: 23º dia da fatura anterior, e a atual está coberta até o 19º.
     await create('expense', 4000, '2026-03-16', cardId);
     // Primeira saída perto do início: senão março seria um começo pela metade.
-    await create('expense', 60000, '2026-03-06');
+    await create('expense', 10000, '2026-03-06');
+    // Último dia dentro do corte anterior: um corte um dia mais curto perderia este valor.
+    await create('expense', 50000, '2026-03-14');
     await create('expense', 9000, '2026-03-15');
     await create('income', 40000, '2026-03-15');
 

@@ -416,4 +416,36 @@ describe('periods that cannot be compared in the insights', () => {
     await expect(samePointOf()).resolves.toBeNull();
     expect(transactionRepository.sumFlowsInPeriodByCuts).not.toHaveBeenCalled();
   });
+
+  it('reads and averages the periods of the average that are outside the window', async () => {
+    const older = [
+      period('may', '2026-05-05', '2026-06-05'),
+      period('jun', '2026-06-05', '2026-07-05'),
+      period('jul', '2026-07-05', '2026-08-05'),
+      period('aug', '2026-08-05', '2026-09-05'),
+      period('sep', '2026-09-05', '2026-10-05'),
+    ];
+    const july = older[2]!;
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(july as never);
+    storedPeriods(december, november, october, ...[...older].reverse());
+    const sums = [spent('may', 1000), spent('jun', 3000), spent('jul', 4000)];
+    // Como a consulta: só volta o que foi pedido.
+    jest
+      .mocked(transactionRepository.sumByPeriodAndCategory)
+      .mockImplementation(async (_userId, ids) => sums.filter((row) => ids.includes(row.periodId)));
+
+    const insights = await insightsOf('jul');
+
+    expect(insights.history.map((item) => item.periodId)).toEqual([
+      'jul',
+      'aug',
+      'sep',
+      'oct',
+      'nov',
+      'dec',
+    ]);
+    const [, ids] = jest.mocked(transactionRepository.sumByPeriodAndCategory).mock.calls[0]!;
+    expect([...ids].sort()).toEqual(['aug', 'dec', 'jul', 'jun', 'may', 'nov', 'oct', 'sep']);
+    expect(insights.spending).toMatchObject({ averageExpense: 2000, periodsCompared: 2 });
+  });
 });
