@@ -127,6 +127,9 @@ da coluna nova.
   recebe compras já paga, chega pelo menos à primeira sem pagamento.
 - `installmentItems[].installments[]` traz o `amount` de cada parcela, em centavos: a série tolera
   alguns centavos de diferença entre elas.
+- `installmentItems[].remaining` soma as parcelas em fatura sem pagamento, da anterior à aberta em
+  diante. A já vencida só conta enquanto o extrato da conta corrente não alcança o vencimento, a
+  mesma regra de `GET /overview/card-bills` e do Saldo Livre.
 - O histórico traz, por fatura, `categories` (compras menos estornos mais as
   parcelas previstas, na mesma regra de `GET /overview/card-bills`) e `projected` (parcelas
   previstas, já dentro de `total` e das categorias). Com valor informado maior que o conhecido,
