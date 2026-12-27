@@ -11,6 +11,11 @@ const idOf = (
   type: 'income' | 'expense'
 ) => suggester.suggest(title, type).categoryId;
 
+const expense = (title: string, categoryId: string) =>
+  ({ title, categoryId, type: 'expense' }) as const;
+const income = (title: string, categoryId: string) =>
+  ({ title, categoryId, type: 'income' }) as const;
+
 const CATEGORIES = [
   { id: 'outros', name: 'Outros' },
   { id: 'alimentacao', name: 'Alimentação' },
@@ -19,6 +24,7 @@ const CATEGORIES = [
   { id: 'salario', name: 'Salário' },
   { id: 'contas', name: 'Contas' },
   { id: 'pessoal', name: 'Café da firma' },
+  { id: 'recebido', name: 'Recebido' },
 ];
 
 describe('significantTokens', () => {
@@ -58,7 +64,7 @@ describe('buildImportCategorySuggester', () => {
 
   it('reuses the category the user chose for the same description', () => {
     const suggester = buildImportCategorySuggester(
-      [{ title: 'COMPRA CARTAO 05/10 PADARIA SAO JOAO', categoryId: 'pessoal' }],
+      [expense('COMPRA CARTAO 05/10 PADARIA SAO JOAO', 'pessoal')],
       CATEGORIES
     );
 
@@ -67,21 +73,113 @@ describe('buildImportCategorySuggester', () => {
 
   it('ignores history entries saved as the fallback category', () => {
     const suggester = buildImportCategorySuggester(
-      [{ title: 'PADARIA SAO JOAO', categoryId: 'outros' }],
+      [expense('PADARIA SAO JOAO', 'outros')],
       CATEGORIES
     );
 
     expect(idOf(suggester, 'PADARIA SAO JOAO', 'expense')).toBe('alimentacao');
   });
 
-  it('falls back to a shared word in history, then to Outros', () => {
+  it('falls back to a similar description in history, then to Outros', () => {
     const suggester = buildImportCategorySuggester(
-      [{ title: 'Academia Corpo Livre', categoryId: 'pessoal' }],
+      [expense('Academia Corpo Livre', 'pessoal')],
       CATEGORIES
     );
 
     expect(idOf(suggester, 'PIX ENVIADO CORPO LIVRE FITNESS', 'expense')).toBe('pessoal');
     expect(idOf(suggester, 'PIX ENVIADO FULANO DE TAL', 'expense')).toBe('outros');
+  });
+});
+
+describe('history of the other transaction type', () => {
+  it('does not give a sent Pix the category of a received one', () => {
+    const suggester = buildImportCategorySuggester(
+      [income('Pix recebido: Cp :00000000-ANA LIMA PRADO', 'recebido')],
+      CATEGORIES
+    );
+
+    expect(idOf(suggester, 'Pix enviado: Cp :00000000-ANA LIMA PRADO', 'expense')).toBe('outros');
+    expect(idOf(suggester, 'Pix enviado: Cp :00000000-ANA ROCHA', 'expense')).toBe('outros');
+  });
+
+  it('gives a refund the category of the purchase', () => {
+    const suggester = buildImportCategorySuggester(
+      [expense('Compra no débito HOTELARIA', 'pessoal')],
+      CATEGORIES
+    );
+
+    expect(idOf(suggester, 'Compra no débito HOTELARIA', 'income')).toBe('pessoal');
+    expect(idOf(suggester, 'Estorno - Compra no débito HOTELARIA', 'income')).toBe('pessoal');
+  });
+
+  it('prefers what an income was before to what an expense was', () => {
+    const suggester = buildImportCategorySuggester(
+      [
+        expense('Pix enviado: Cp :00000000-ANA LIMA PRADO', 'pessoal'),
+        income('Pix recebido: Cp :00000000-ANA LIMA PRADO', 'recebido'),
+      ],
+      CATEGORIES
+    );
+
+    expect(idOf(suggester, 'Pix recebido: Cp :00000000-ANA LIMA PRADO', 'income')).toBe('recebido');
+  });
+});
+
+describe('Pix statement descriptions', () => {
+  it('does not match two people by the words of the statement', () => {
+    const suggester = buildImportCategorySuggester(
+      [expense('Transferência enviada pelo Pix ANA LIMA - NU PAGAMENTOS - IP (0260)', 'pessoal')],
+      CATEGORIES
+    );
+
+    const title = 'Transferência enviada pelo Pix BRUNO ROCHA - NU PAGAMENTOS - IP (0260)';
+    expect(idOf(suggester, title, 'expense')).toBe('outros');
+  });
+
+  it.each([
+    'Transferência enviada pelo Pix ANA LIMA - MERCADO PAGO IP LTDA. (0323)',
+    'Transferência enviada pelo Pix - ANA LIMA - •••.000.000-•• - MERCADO PAGO IP LTDA. (0323)',
+  ])('does not read the bank of the receiver as a store: "%s"', (title) => {
+    const suggester = buildImportCategorySuggester([], CATEGORIES);
+
+    expect(idOf(suggester, title, 'expense')).toBe('outros');
+  });
+
+  it('recognizes the same receiver in another bank', () => {
+    const suggester = buildImportCategorySuggester(
+      [expense('Transferência enviada pelo Pix ANA LIMA - NU PAGAMENTOS - IP (0260)', 'pessoal')],
+      CATEGORIES
+    );
+
+    const title = 'Transferência enviada pelo Pix ANA LIMA - BCO DO BRASIL S.A. (0001)';
+    expect(suggester.suggest(title, 'expense')).toEqual({
+      categoryId: 'pessoal',
+      source: 'history',
+    });
+  });
+
+  it.each([
+    ['ANA SOUZA', 'CARLA SOUZA'],
+    ['LUIZ HENRIQUE DOS SANTOS PRADO', 'FLAVIA SANTOS DA COSTA'],
+    ['QUADRA PAY SERVICOS LTDA', 'CLINICA CENTRAL SERVICOS MEDICOS LTDA'],
+  ])('does not match "%s" and "%s" by one shared word', (known, title) => {
+    const suggester = buildImportCategorySuggester(
+      [expense(`Pix enviado: Cp :00000000-${known}`, 'pessoal')],
+      CATEGORIES
+    );
+
+    expect(suggester.suggest(`Pix enviado: Cp :00000000-${title}`, 'expense').source).not.toBe(
+      'history'
+    );
+  });
+
+  it('follows the most similar description, not the most recent one', () => {
+    const suggester = buildImportCategorySuggester(
+      [expense('ESTUDIO CORPO LIVRE CENTRO', 'contas'), expense('CORPO LIVRE FITNESS', 'pessoal')],
+      CATEGORIES
+    );
+
+    expect(idOf(suggester, 'CORPO LIVRE FITNESS RECIFE', 'expense')).toBe('pessoal');
   });
 });
 
@@ -107,7 +205,7 @@ describe('credit card statement descriptions', () => {
 describe('suggestion source', () => {
   it('reports where the suggestion came from', () => {
     const suggester = buildImportCategorySuggester(
-      [{ title: 'BOX CHINA', categoryId: 'alimentacao' }],
+      [expense('BOX CHINA', 'alimentacao')],
       CATEGORIES
     );
 

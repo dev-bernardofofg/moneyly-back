@@ -134,7 +134,7 @@ export type ReconcileCandidateRow = Pick<
   Transaction,
   'id' | 'type' | 'amount' | 'date' | 'externalId' | 'recurringTransactionId'
 >;
-export type TitleCategory = Pick<Transaction, 'title' | 'categoryId'>;
+export type TitleCategory = Pick<Transaction, 'title' | 'type' | 'categoryId'>;
 export type LinkedTransactionRow = Pick<Transaction, 'recurringTransactionId' | 'date'>;
 export type TransferCandidate = Pick<
   Transaction,

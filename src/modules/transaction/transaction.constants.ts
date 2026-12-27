@@ -2,6 +2,10 @@ import { DAY_MS } from '@core/helpers/dates.constants';
 import { categories, transactions } from '@infra/db/schema';
 
 export const TITLE_HISTORY_LIMIT = 2000;
+
+// Duas descrições são parecidas quando mais da metade das palavras é igual.
+export const MIN_SHARED_WORDS = 0.5;
+
 export const RECONCILE_MARGIN_MS = 3 * DAY_MS;
 export const LINK_NOT_IN_ACCOUNT_MESSAGE = 'O lançamento indicado não pertence a esta conta';
 export const TRANSFER_MATCH_WINDOW_MS = DAY_MS;
