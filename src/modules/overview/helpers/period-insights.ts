@@ -81,6 +81,7 @@ const historyCategoriesOf = (
   }
   return [...byCategory.values()]
     .filter((entry) => entry.amount > 0)
+    .map((entry) => ({ ...entry, unposted: Math.min(entry.unposted, entry.amount) }))
     .sort((a, b) => b.amount - a.amount);
 };
 

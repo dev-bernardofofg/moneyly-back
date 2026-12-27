@@ -287,6 +287,21 @@ describe('buildPeriodInsights', () => {
     expect(r.spending.expense).toBe(61000);
   });
 
+  it('keeps the unposted part within the category amount', () => {
+    const r = build({
+      ...closedInput,
+      totals: [
+        row('p3', 'expense', 'mercado', 3000, 'credit_card'),
+        row('p3', 'income', 'mercado', 8000, 'credit_card'),
+      ],
+      unposted: [unpostedRow('p3', 'mercado', 7000)],
+    });
+
+    expect(r.history.at(-1)!.categories).toEqual([
+      { categoryId: 'mercado', name: 'mercado', amount: 2000, unposted: 2000, count: 1 },
+    ]);
+  });
+
   it('leaves a category refunded beyond its spending out of the period', () => {
     const r = build({
       ...closedInput,
