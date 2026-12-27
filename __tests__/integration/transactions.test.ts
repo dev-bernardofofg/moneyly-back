@@ -185,6 +185,66 @@ describe('Transaction Endpoints', () => {
     });
   });
 
+  describe('GET /transactions/?sort=amount', () => {
+    let sortCategoryId: string;
+
+    const list = (query: Record<string, string | number>) =>
+      request(app)
+        .get('/transactions/')
+        .set('Authorization', `Bearer ${authToken}`)
+        .query({ category: sortCategoryId, ...query });
+
+    beforeAll(async () => {
+      const categoryResponse = await request(app)
+        .post('/categories/create')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: `Sort Category ${Date.now()}` });
+
+      sortCategoryId = categoryResponse.body.data.id;
+
+      // Os maiores valores têm as datas mais antigas: a ordem por data daria outro resultado
+      const rows = [
+        { amount: 90000, date: '2026-03-01' },
+        { amount: 50000, date: '2026-03-02' },
+        { amount: 1000, date: '2026-03-03' },
+      ];
+
+      for (const row of rows) {
+        await request(app)
+          .post('/transactions/create')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            type: 'expense',
+            title: 'Ordenação',
+            category: sortCategoryId,
+            description: 'Ordenação',
+            amount: row.amount,
+            date: row.date,
+          })
+          .expect(201);
+      }
+    });
+
+    it('returns the largest amounts of the filter first', async () => {
+      const response = await list({ sort: 'amount', limit: 2 }).expect(200);
+
+      const amounts = response.body.data.map((item: { amount: number }) => item.amount);
+      expect(amounts).toEqual([90000, 50000]);
+      expect(response.body.pagination).toHaveProperty('total', 3);
+    });
+
+    it('rejects an unknown sort', async () => {
+      await list({ sort: 'lixo', limit: 2 }).expect(400);
+    });
+
+    it('keeps the summary the same with and without sort', async () => {
+      const sorted = await list({ sort: 'amount', limit: 2 }).expect(200);
+      const byDate = await list({ limit: 2 }).expect(200);
+
+      expect(sorted.body.summary).toEqual(byDate.body.summary);
+    });
+  });
+
   describe('GET /transactions/export', () => {
     it('neutralizes spreadsheet formulas in free text cells', async () => {
       await request(app)

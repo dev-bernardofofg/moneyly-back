@@ -123,6 +123,22 @@ describe('transactionRepository list order', () => {
     expect(orderOf(query)).toEqual(tieBreakers);
   });
 
+  it('orders the paginated list by amount when asked', async () => {
+    const query = mockQuery([{ value: 0 }]);
+
+    await transactionRepository.findByUserIdPaginated(
+      'u',
+      { limit: 10, offset: 0 },
+      { sort: 'amount' }
+    );
+
+    expect(orderOf(query)).toEqual([
+      '"transactions"."amount" desc',
+      '"transactions"."date" desc',
+      '"transactions"."id" desc',
+    ]);
+  });
+
   it('breaks date ties by creation and id in the full list', async () => {
     const query = mockQuery();
 

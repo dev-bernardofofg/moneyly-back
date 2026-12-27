@@ -99,12 +99,16 @@ export const transactionRepository = {
     let total = 0;
     const totalRow = totalResult[0];
     if (totalRow) total = totalRow.value;
+    let order = [desc(transactions.date), desc(transactions.createdAt), desc(transactions.id)];
+    if (filters?.sort === 'amount') {
+      order = [desc(transactions.amount), desc(transactions.date), desc(transactions.id)];
+    }
     const data = await db
       .select(TRANSACTION_BASE_SELECT)
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
-      .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
+      .orderBy(...order)
       .limit(pagination.limit)
       .offset(pagination.offset);
 

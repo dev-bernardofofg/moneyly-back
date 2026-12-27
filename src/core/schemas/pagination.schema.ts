@@ -27,4 +27,6 @@ export const paginationBodySchema = z.object({
 
 export const categoryQuerySchema = paginationQuerySchema;
 
-export const transactionListQuerySchema = baseFilterSchema.merge(paginationQuerySchema);
+export const transactionListQuerySchema = baseFilterSchema
+  .merge(paginationQuerySchema)
+  .extend({ sort: z.enum(['date', 'amount']).optional() });

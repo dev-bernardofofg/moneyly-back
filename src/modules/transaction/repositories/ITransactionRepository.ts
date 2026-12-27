@@ -9,6 +9,7 @@ import type {
   ImportedOwner,
   LinkImportedData,
   PreviousYield,
+  TransactionSort,
   TransactionWithCategory,
 } from '../transaction.types';
 
@@ -19,6 +20,7 @@ export interface TransactionQueryFilters {
   periodId?: string;
   type?: 'income' | 'expense';
   accountId?: string;
+  sort?: TransactionSort;
 }
 
 export interface TransactionDateRange {

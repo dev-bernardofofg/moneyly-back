@@ -13045,6 +13045,18 @@
           },
           {
             "schema": {
+              "type": "string",
+              "enum": [
+                "date",
+                "amount"
+              ]
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "integer",
               "minimum": 0,
               "exclusiveMinimum": true
