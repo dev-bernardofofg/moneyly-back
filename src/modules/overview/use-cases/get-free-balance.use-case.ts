@@ -24,7 +24,7 @@ import { projectedInstallments, transactionRepository } from '@modules/transacti
 import { requireUser } from '@modules/user';
 import { carryCreditToNextBill, toDueBills } from '../helpers/card-bills';
 import { calculateFreeBalance, getFreeBalanceConfidence } from '../helpers/free-balance';
-import { checkingCoverage, predictedAfter } from '../helpers/free-balance-dates';
+import { checkingCoverage, isStillDue, predictedAfter } from '../helpers/free-balance-dates';
 import { buildFreeBalanceEvents } from '../helpers/free-balance-events';
 import { getNextPayment, getWindow } from '../helpers/free-balance-window';
 import type { FreeBalance, ICountedEntry } from '../overview.types';
@@ -123,11 +123,8 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const isPaid = (accountId: string, due: Date) =>
     payments.some((row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime());
 
-  // Vencida conta até o extrato alcançar o vencimento: antes disso o dinheiro ainda está no saldo.
-  // Depois fica fora, porque o histórico pode não ter marcação de pagamento.
-  const isOpen = (due: Date) =>
-    due.getTime() >= today.getTime() || due.getTime() > coverage.getTime();
-  const isPending = ({ accountId, due }: BillAmount) => isOpen(due) && !isPaid(accountId, due);
+  const isPending = ({ accountId, due }: BillAmount) =>
+    isStillDue(due, today, coverage) && !isPaid(accountId, due);
   const { bills, informedUsed } = applyInformedBills(imported, onCard, informed);
   const openBills = bills.filter(isPending);
   const isInWindow = ({ due }: BillAmount) => due.getTime() < windowEnd.getTime();

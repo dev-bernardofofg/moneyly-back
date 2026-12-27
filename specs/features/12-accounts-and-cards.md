@@ -120,7 +120,21 @@ da coluna nova.
   `source` `manual` | `import`.
 - `POST /accounts/:id/bill-payment {dueDate}` marca; `DELETE /accounts/:id/bill-payment/:dueDate`
   volta para pendente. A data vira o vencimento real mais próximo do cartão.
-- `GET /overview/card-bills` traz `dueDate` (vencimento dentro do período) e `payment`.
+- `GET /overview/card-bills` traz `dueDate` (vencimento dentro do período), `closingDate` (fechamento
+  dessa fatura; `null` sem vencimento) e `payment`.
+- `GET /overview/card-bills/history` vai da fatura mais antiga com lançamento ou valor informado até
+  a última com parcela prevista ou valor informado (12 para trás, 12 para frente). Com a fatura que
+  recebe compras já paga, chega pelo menos à primeira sem pagamento.
+- `installmentItems[].installments[]` traz o `amount` de cada parcela, em centavos: a série tolera
+  alguns centavos de diferença entre elas.
+- `installmentItems[].remaining` soma as parcelas em fatura sem pagamento, a partir da anterior ao
+  primeiro vencimento do período atual, a mesma de onde `GET /overview/card-bills` procura a devida.
+  A já vencida só conta enquanto o extrato da conta corrente não alcança o vencimento, a mesma regra
+  de `GET /overview/card-bills` e do Saldo Livre.
+- O histórico traz, por fatura, `categories` (compras menos estornos mais as
+  parcelas previstas, na mesma regra de `GET /overview/card-bills`) e `projected` (parcelas
+  previstas, já dentro de `total` e das categorias). Com valor informado maior que o conhecido,
+  `categories` soma menos que `total`.
 - Import: o front manda as linhas `bill_payment` do preview em `billPayments` (importadas ou não).
   Extrato do cartão (crédito) quita a fatura do próprio cartão; extrato da conta (débito) só marca
   com um cartão ativo ou com valor igual ao total de uma fatura. Sem certeza, não marca.

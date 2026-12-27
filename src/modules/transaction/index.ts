@@ -18,6 +18,7 @@ export type {
 export type {
   AccountCategoryTotal,
   CardDueTotal,
+  IBillCategoryTotal,
   IAccountFlowRow,
   IFlowRow,
   PeriodCategoryTotal,

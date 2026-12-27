@@ -544,6 +544,12 @@ export const CardOpenBillSchema = registry.register(
   z.object({ dueDate: isoDate, amount: money, informedAt: isoDate })
 );
 
+const cardBillCategory = z.object({
+  categoryId: z.string().uuid(),
+  name: z.string(),
+  amount: z.number(),
+});
+
 export const CardBillsSchema = registry.register(
   'CardBills',
   z.object({
@@ -560,6 +566,8 @@ export const CardBillsSchema = registry.register(
         // Vencimento da fatura mostrada; em open pode cair fora do período (null se o período
         // não tiver o dia).
         dueDate: isoDate.nullable(),
+        // Fechamento da fatura mostrada; null sem vencimento.
+        closingDate: isoDate.nullable(),
         payment: z.object({ paidAt: isoDate, source: z.enum(['manual', 'import']) }).nullable(),
         // Fatura anterior à mostrada, quando paga; sempre null em period.
         lastPaid: z
@@ -576,9 +584,7 @@ export const CardBillsSchema = registry.register(
         projected: money,
         // Valor informado para este vencimento; total é o maior entre ele e as categorias.
         informed: z.object({ amount: money, informedAt: isoDate }).nullable(),
-        categories: z.array(
-          z.object({ categoryId: z.string().uuid(), name: z.string(), amount: z.number() })
-        ),
+        categories: z.array(cardBillCategory),
       })
     ),
   })
@@ -590,12 +596,13 @@ export const CardBillHistorySchema = registry.register(
   'CardBillHistory',
   z.object({
     accountId: z.string().uuid(),
-    // Uma fatura por mês, da mais antiga com lançamento até a última parcela prevista.
+    // Uma fatura por mês, da mais antiga com lançamento ou valor informado até a última com parcela
+    // prevista, valor informado ou a primeira sem pagamento.
     bills: z.array(
       z.object({
         dueDate: isoDate,
         // Pelo fechamento do cartão: closed já fechou (paga ou não), open ainda recebe compras,
-        // projected vem depois da aberta e só tem parcelas previstas.
+        // projected vem depois da aberta: parcelas previstas e, se houver, o valor informado.
         status: z.enum(['closed', 'open', 'projected']),
         total: money,
         // Parcelas lançadas mais as previstas; other é o resto do total.
@@ -604,6 +611,10 @@ export const CardBillHistorySchema = registry.register(
         // Valor informado para este vencimento; total é o maior entre ele e o que se conhece.
         informed: money.nullable(),
         payment: cardBillPayment.nullable(),
+        // Parcelas previstas, já dentro de total e das categorias.
+        projected: money,
+        // Compras menos estornos mais as previstas; com informado maior, somam menos que total.
+        categories: z.array(cardBillCategory),
       })
     ),
     installmentItems: z.array(
@@ -611,11 +622,18 @@ export const CardBillHistorySchema = registry.register(
         title: z.string(),
         amount: money,
         count: z.number().int(),
-        // Parcelas em fatura sem pagamento, da anterior à aberta em diante, mesmo além da última
-        // coluna.
+        // Parcelas em fatura sem pagamento, da primeira que GET /overview/card-bills pode mostrar em
+        // diante, mesmo além da última coluna. A já vencida só conta enquanto o extrato da conta
+        // corrente não a alcança.
         remaining: money,
         installments: z.array(
-          z.object({ number: z.number().int(), dueDate: isoDate, projected: z.boolean() })
+          // amount é o desta parcela: a série tolera alguns centavos de diferença entre elas.
+          z.object({
+            number: z.number().int(),
+            dueDate: isoDate,
+            projected: z.boolean(),
+            amount: money,
+          })
         ),
       })
     ),

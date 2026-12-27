@@ -1793,6 +1793,11 @@
                   "nullable": true,
                   "example": "2026-05-17T00:00:00.000Z"
                 },
+                "closingDate": {
+                  "type": "string",
+                  "nullable": true,
+                  "example": "2026-05-17T00:00:00.000Z"
+                },
                 "payment": {
                   "type": "object",
                   "nullable": true,
@@ -1931,6 +1936,7 @@
                 "closingDay",
                 "dueDay",
                 "dueDate",
+                "closingDate",
                 "payment",
                 "lastPaid",
                 "limit",
@@ -2014,6 +2020,34 @@
                     "paidAt",
                     "source"
                   ]
+                },
+                "projected": {
+                  "type": "integer",
+                  "description": "Valor em centavos",
+                  "example": 123450
+                },
+                "categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "categoryId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "categoryId",
+                      "name",
+                      "amount"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -2023,7 +2057,9 @@
                 "installments",
                 "other",
                 "informed",
-                "payment"
+                "payment",
+                "projected",
+                "categories"
               ]
             }
           },
@@ -2062,12 +2098,18 @@
                       },
                       "projected": {
                         "type": "boolean"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "description": "Valor em centavos",
+                        "example": 123450
                       }
                     },
                     "required": [
                       "number",
                       "dueDate",
-                      "projected"
+                      "projected",
+                      "amount"
                     ]
                   }
                 }

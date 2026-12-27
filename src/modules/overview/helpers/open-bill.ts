@@ -1,14 +1,21 @@
 import { sumAmounts } from '@core/helpers/amount';
 import { spMidnightOf, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
+import { nextDueDate } from '@modules/account';
 import type { BillAmount } from '@modules/account';
 import { OPEN_BILL_LOOKAHEAD } from '../overview.constants';
 import type { OpenBillCandidate, PaidBillKey } from '../overview.types';
+import { isStillDue } from './free-balance-dates';
 
 export const previousDueOf = (card: Pick<Account, 'dueDay'>, due: Date): Date => {
   const { year, month } = spParts(due);
   return spMidnightOf(year, month - 1, card.dueDay!);
 };
+
+// A fatura anterior ao primeiro vencimento do período: sem pagamento e com valor, ainda é a devida.
+// Antes dela o histórico pode não ter marcação.
+export const firstOwedDueOf = (card: Pick<Account, 'dueDay'>, periodStart: Date): Date =>
+  previousDueOf(card, nextDueDate(card.dueDay!, periodStart));
 
 export const openBillCandidates = (
   card: Pick<Account, 'id' | 'dueDay'>,
@@ -29,8 +36,7 @@ export const openBillCandidates = (
   });
 };
 
-// Fatura paga já saiu; vencida sem valor não tem o que marcar. Vencida só fica enquanto o extrato
-// da conta corrente não alcança o vencimento, a mesma regra do Saldo Livre. Todas puladas: vale a última.
+// Fatura paga já saiu; vencida sem valor não tem o que marcar. Todas puladas: vale a última.
 export const pickOpenBill = (
   candidates: OpenBillCandidate[],
   today: Date,
@@ -38,8 +44,7 @@ export const pickOpenBill = (
 ): OpenBillCandidate => {
   const open = candidates.find(
     ({ due, paid, total }) =>
-      !paid &&
-      (due.getTime() >= today.getTime() || (total > 0 && due.getTime() > coverage.getTime()))
+      !paid && isStillDue(due, today, coverage) && (due.getTime() >= today.getTime() || total > 0)
   );
   return open || candidates.at(-1)!;
 };

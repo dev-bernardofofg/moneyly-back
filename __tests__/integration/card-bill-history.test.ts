@@ -5,6 +5,7 @@
 import request from 'supertest';
 import { spDayString, spMidnight, spMidnightOf, spParts } from '@core/helpers/dates';
 import { invoiceDueDate } from '@modules/account/helpers/billing-date';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { app } from '../../src/server';
 
 const CLOSING_DAY = 25;
@@ -21,6 +22,7 @@ describe('Card bill history', () => {
 
   let auth: Auth;
   let categoryId: string;
+  let categoryName: string;
   let checkingId: string;
 
   const signUp = async (name: string) => {
@@ -56,6 +58,7 @@ describe('Card bill history', () => {
       .set(auth)
       .send({ name: `Histórico ${Date.now()}` });
     categoryId = category.body.data.id;
+    categoryName = category.body.data.name;
   });
 
   it('shows only the open bill of a card with no entries', async () => {
@@ -74,6 +77,8 @@ describe('Card bill history', () => {
           other: 0,
           informed: null,
           payment: null,
+          projected: 0,
+          categories: [],
         },
       ],
       installmentItems: [],
@@ -82,6 +87,13 @@ describe('Card bill history', () => {
 
   it('lays out the paid bill, the open one and the installments still to come', async () => {
     const cardId = await createCard(auth, 'Cartão Parcelado');
+    const other = (
+      await request(app)
+        .post('/categories/create')
+        .set(auth)
+        .send({ name: `Farmácia ${Date.now()}` })
+        .expect(200)
+    ).body.data as { id: string; name: string };
     await request(app)
       .post('/transactions/import')
       .set(auth)
@@ -107,6 +119,22 @@ describe('Card bill history', () => {
             date: previousDue.toISOString(),
             categoryId,
           },
+          {
+            externalId: 'nubank-pdf:history:pharmacy',
+            type: 'expense',
+            title: 'Remédio',
+            amount: 4000,
+            date: today.toISOString(),
+            categoryId: other.id,
+          },
+          {
+            externalId: 'nubank-pdf:history:refund',
+            type: 'income',
+            title: 'Estorno do remédio',
+            amount: 1000,
+            date: today.toISOString(),
+            categoryId: other.id,
+          },
         ],
       })
       .expect(201);
@@ -122,14 +150,28 @@ describe('Card bill history', () => {
       {
         dueDate: previousDue.toISOString(),
         status: 'closed',
-        total: 12500,
+        total: 15500,
         installments: 10000,
-        other: 2500,
+        other: 5500,
+        projected: 0,
         payment: { source: 'manual' },
       },
       { dueDate: openDue.toISOString(), status: 'open', total: 10000, installments: 10000 },
       { dueDate: nextDue.toISOString(), status: 'projected', total: 10000, installments: 10000 },
     ]);
+    // Duas compras na primeira categoria; na outra, a compra menos o estorno.
+    expect(bills[0].categories).toEqual([
+      { categoryId, name: categoryName, amount: 12500 },
+      { categoryId: other.id, name: other.name, amount: 3000 },
+    ]);
+    const shown = bills as {
+      total: number;
+      informed: number | null;
+      categories: { amount: number }[];
+    }[];
+    for (const bill of shown.filter(({ informed }) => informed === null)) {
+      expect(bill.categories.reduce((sum, { amount }) => sum + amount, 0)).toBe(bill.total);
+    }
     expect(installmentItems).toEqual([
       {
         title: 'Loja',
@@ -137,9 +179,9 @@ describe('Card bill history', () => {
         count: 3,
         remaining: 20000,
         installments: [
-          { number: 1, dueDate: previousDue.toISOString(), projected: false },
-          { number: 2, dueDate: openDue.toISOString(), projected: true },
-          { number: 3, dueDate: nextDue.toISOString(), projected: true },
+          { number: 1, dueDate: previousDue.toISOString(), projected: false, amount: 10000 },
+          { number: 2, dueDate: openDue.toISOString(), projected: true, amount: 10000 },
+          { number: 3, dueDate: nextDue.toISOString(), projected: true, amount: 10000 },
         ],
       },
     ]);
@@ -163,6 +205,41 @@ describe('Card bill history', () => {
     expect(
       (bills as { dueDate: string; total: number }[]).find((bill) => bill.dueDate === shown.dueDate)
     ).toMatchObject({ total: 80000, informed: 80000 });
+  });
+
+  it('keeps the owed bill that only has an informed amount', async () => {
+    // Fechamento hoje e vencimento na véspera do dia: a fatura fechada vence daqui a um mês e a
+    // que recebe compras é a seguinte. No dia 1, vence no dia 28 do próprio mês.
+    const { day } = spParts(today);
+    const dueDay = day === 1 ? 28 : day - 1;
+    const card = (
+      await request(app)
+        .post('/accounts')
+        .set(auth)
+        .send({ type: 'credit_card', name: 'Cartão Informado', closingDay: day, dueDay })
+        .expect(201)
+    ).body.data as { id: string; userId: string };
+    const open = spParts(invoiceDueDate(today, day, dueDay));
+    const owedDue = spMidnightOf(open.year, open.month - 1, dueDay);
+    // A API só informa a fatura que ainda recebe compras: a fechada vai direto ao banco.
+    await cardOpenBillRepository.upsert({
+      userId: card.userId,
+      accountId: card.id,
+      dueDate: owedDue,
+      amount: 49446,
+      informedAt: today,
+    });
+
+    const dashboard = (await request(app).get('/overview/card-bills').set(auth).expect(200)).body
+      .data.bills as { accountId: string; dueDate: string; total: number }[];
+    const shown = dashboard.find((bill) => bill.accountId === card.id)!;
+    const bills = (await history(auth, card.id).expect(200)).body.data.bills as {
+      dueDate: string;
+      total: number;
+    }[];
+
+    expect(shown).toMatchObject({ dueDate: owedDue.toISOString(), total: 49446 });
+    expect(bills.find((bill) => bill.dueDate === shown.dueDate)).toMatchObject({ total: 49446 });
   });
 
   it('refuses an account that is not a card', async () => {

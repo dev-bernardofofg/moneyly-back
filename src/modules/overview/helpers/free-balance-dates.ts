@@ -17,6 +17,11 @@ export const checkingCoverage = (
   return dates.length > 0 ? new Date(Math.max(...dates)) : today;
 };
 
+// Vencida conta até o extrato alcançar o vencimento: antes disso o dinheiro ainda está no saldo.
+// Depois fica fora, porque o histórico pode não ter marcação de pagamento.
+export const isStillDue = (due: Date, today: Date, coverage: Date) =>
+  due.getTime() >= today.getTime() || due.getTime() > coverage.getTime();
+
 // Saldo informado já contém o que aconteceu até a data dele, mesmo além do extrato importado.
 export const predictedAfter = (
   account: Pick<Account, 'type' | 'dataThrough' | 'openingBalanceDate'> | undefined,

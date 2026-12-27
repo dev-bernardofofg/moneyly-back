@@ -2,7 +2,7 @@ import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { spMidnight } from '@core/helpers/dates';
 import { db } from '@infra/db';
-import { financialPeriods, transactions } from '@infra/db/schema';
+import { categories, financialPeriods, transactions } from '@infra/db/schema';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 
 jest.mock('@infra/db', () => ({ db: { select: jest.fn() } }));
@@ -65,6 +65,24 @@ describe('transactionRepository bill reads', () => {
     expect(whereOf(query).sql).toContain('"transactions"."bill_due_date" >= ');
     expect(query.groupBy).toHaveBeenCalledWith(transactions.accountId, transactions.billDueDate);
     expect(joinedTables(query)).not.toContain(financialPeriods);
+  });
+
+  it('splits the bills of one card from a due date on by category', async () => {
+    const query = mockQuery([{ due, categoryId: 'k', categoryName: 'Compras', total: '1500' }]);
+
+    const rows = await transactionRepository.sumCardBillByDueAndCategory('u', 'c', due);
+
+    expect(rows).toEqual([{ due, categoryId: 'k', categoryName: 'Compras', total: 1500 }]);
+    const { sql, params } = whereOf(query);
+    expect(sql).toContain('"transactions"."user_id" = ');
+    expect(sql).toContain('"transactions"."account_id" = ');
+    expect(sql).toContain('"transactions"."bill_due_date" >= ');
+    expect(params).toEqual(['u', 'c', due.toISOString()]);
+    expect(query.groupBy).toHaveBeenCalledWith(
+      transactions.billDueDate,
+      categories.id,
+      categories.name
+    );
   });
 
   it('reads the bill lines that have a bill, without reading the period', async () => {

@@ -33,8 +33,8 @@ export const carryCreditToNextBill = (bills: BillAmount[]): BillAmount[] => {
   });
 };
 
-const toCategories = (
-  billed: AccountCategoryTotal[],
+export const toCategories = (
+  billed: Pick<AccountCategoryTotal, 'categoryId' | 'categoryName' | 'total'>[],
   projected: CardBillProjection[]
 ): CardBillCategory[] => {
   const rows = [

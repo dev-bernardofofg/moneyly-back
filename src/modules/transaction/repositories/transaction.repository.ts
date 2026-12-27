@@ -41,6 +41,7 @@ import type {
   AccountCategoryTotal,
   BillLineRow,
   CardDueTotal,
+  IBillCategoryTotal,
   IAccountFlowRow,
   ITransactionRepository,
   LinkedTransactionRow,
@@ -467,6 +468,31 @@ export const transactionRepository = {
         )
       )
       .groupBy(transactions.accountId, transactions.billDueDate);
+    return rows.map((row) => ({ ...row, due: row.due!, total: Number(row.total) }));
+  },
+
+  async sumCardBillByDueAndCategory(
+    userId: string,
+    accountId: string,
+    from: Date
+  ): Promise<IBillCategoryTotal[]> {
+    const rows = await db
+      .select({
+        due: transactions.billDueDate,
+        categoryId: categories.id,
+        categoryName: categories.name,
+        total: sql<string>`sum(case when ${transactions.type} = 'expense' then ${transactions.amount} else -${transactions.amount} end)`,
+      })
+      .from(transactions)
+      .innerJoin(categories, eq(transactions.categoryId, categories.id))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.accountId, accountId),
+          gte(transactions.billDueDate, from)
+        )
+      )
+      .groupBy(transactions.billDueDate, categories.id, categories.name);
     return rows.map((row) => ({ ...row, due: row.due!, total: Number(row.total) }));
   },
 
