@@ -37,7 +37,10 @@ import type {
   PreviousYield,
   TransactionWithCategory,
 } from '../transaction.types';
-import { buildTransactionConditions } from '../helpers/transaction-conditions';
+import {
+  buildTransactionConditions,
+  buildTransactionOrder,
+} from '../helpers/transaction-conditions';
 import type {
   AccountCategoryTotal,
   BillLineRow,
@@ -99,16 +102,12 @@ export const transactionRepository = {
     let total = 0;
     const totalRow = totalResult[0];
     if (totalRow) total = totalRow.value;
-    let order = [desc(transactions.date), desc(transactions.createdAt), desc(transactions.id)];
-    if (filters?.sort === 'amount') {
-      order = [desc(transactions.amount), desc(transactions.date), desc(transactions.id)];
-    }
     const data = await db
       .select(TRANSACTION_BASE_SELECT)
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
-      .orderBy(...order)
+      .orderBy(...buildTransactionOrder(filters?.sort))
       .limit(pagination.limit)
       .offset(pagination.offset);
 
@@ -127,7 +126,7 @@ export const transactionRepository = {
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
-      .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id));
+      .orderBy(...buildTransactionOrder(filters?.sort));
   },
 
   async findByIdAndUserId(id: string, userId: string): Promise<Transaction | null> {

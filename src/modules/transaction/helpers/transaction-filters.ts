@@ -25,6 +25,5 @@ export const buildTransactionFilters = (query: TransactionFiltersQuery): Transac
   if (query.periodId) filters.periodId = query.periodId;
   if (query.type) filters.type = query.type;
   if (query.accountId) filters.accountId = query.accountId;
-  if (query.sort) filters.sort = query.sort;
   return filters;
 };

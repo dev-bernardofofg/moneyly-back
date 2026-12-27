@@ -139,6 +139,18 @@ describe('transactionRepository list order', () => {
     ]);
   });
 
+  it('orders the full list by amount when asked', async () => {
+    const query = mockQuery();
+
+    await transactionRepository.findByUserId('u', { sort: 'amount' });
+
+    expect(orderOf(query)).toEqual([
+      '"transactions"."amount" desc',
+      '"transactions"."date" desc',
+      '"transactions"."id" desc',
+    ]);
+  });
+
   it('breaks date ties by creation and id in the full list', async () => {
     const query = mockQuery();
 

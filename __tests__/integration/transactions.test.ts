@@ -204,9 +204,9 @@ describe('Transaction Endpoints', () => {
 
       // Os maiores valores têm as datas mais antigas: a ordem por data daria outro resultado
       const rows = [
-        { amount: 90000, date: '2026-03-01' },
-        { amount: 50000, date: '2026-03-02' },
-        { amount: 1000, date: '2026-03-03' },
+        { title: 'Maior', amount: 90000, date: '2026-03-01' },
+        { title: 'Média', amount: 50000, date: '2026-03-02' },
+        { title: 'Menor', amount: 1000, date: '2026-03-03' },
       ];
 
       for (const row of rows) {
@@ -215,7 +215,7 @@ describe('Transaction Endpoints', () => {
           .set('Authorization', `Bearer ${authToken}`)
           .send({
             type: 'expense',
-            title: 'Ordenação',
+            title: row.title,
             category: sortCategoryId,
             description: 'Ordenação',
             amount: row.amount,
@@ -231,6 +231,25 @@ describe('Transaction Endpoints', () => {
       const amounts = response.body.data.map((item: { amount: number }) => item.amount);
       expect(amounts).toEqual([90000, 50000]);
       expect(response.body.pagination).toHaveProperty('total', 3);
+    });
+
+    it('sorts by amount without pagination too', async () => {
+      const response = await list({ sort: 'amount' }).expect(200);
+
+      const amounts = response.body.data.data.map((item: { amount: number }) => item.amount);
+      expect(amounts).toEqual([90000, 50000, 1000]);
+    });
+
+    it('keeps the date order in the CSV export', async () => {
+      const response = await request(app)
+        .get('/transactions/export')
+        .set('Authorization', `Bearer ${authToken}`)
+        .query({ category: sortCategoryId, sort: 'amount' })
+        .expect(200);
+
+      const positions = ['Menor', 'Média', 'Maior'].map((title) => response.text.indexOf(title));
+      expect(positions).not.toContain(-1);
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
     });
 
     it('rejects an unknown sort', async () => {

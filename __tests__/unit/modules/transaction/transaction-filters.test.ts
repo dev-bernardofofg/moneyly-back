@@ -48,10 +48,10 @@ describe('buildTransactionFilters', () => {
     expect(filters.endDate).toEqual(new Date('2027-01-01T02:59:59.999Z'));
   });
 
-  it('carries the sort to the list filters', async () => {
+  it('leaves the sort out, so the export never receives it', async () => {
     const { buildTransactionFilters } =
       await import('@modules/transaction/helpers/transaction-filters');
 
-    expect(buildTransactionFilters({ sort: 'amount' })).toEqual({ sort: 'amount' });
+    expect(buildTransactionFilters({ sort: 'amount' })).toEqual({});
   });
 });
