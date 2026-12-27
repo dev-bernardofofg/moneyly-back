@@ -31,6 +31,7 @@ export type {
   AccountFreshness,
   AppliedInformedBills,
   BillAmount,
+  IBillPaymentOutflow,
   InformedBill,
   InformedBillsSummary,
   PredictedBillAmount,

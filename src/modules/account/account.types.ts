@@ -29,3 +29,9 @@ export interface InformedBillsSummary {
   amount: number;
   informedAt: string;
 }
+
+export interface IBillPaymentOutflow {
+  accountId: string;
+  amount: number;
+  date: Date;
+}

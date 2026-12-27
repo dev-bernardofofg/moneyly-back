@@ -640,6 +640,53 @@ export const CardBillHistorySchema = registry.register(
   })
 );
 
+const moneyFlowCategory = z.object({
+  accountId: z.string().uuid(),
+  categoryId: z.string().uuid(),
+  name: z.string(),
+  amount: money,
+  count: z.number().int(),
+});
+
+export const MoneyFlowSchema = registry.register(
+  'MoneyFlow',
+  z.object({
+    periodId: z.string().uuid(),
+    // Só correntes e caixinhas com movimento no período, inclusive removidas.
+    accounts: z.array(
+      z.object({
+        accountId: z.string().uuid(),
+        name: z.string(),
+        type: z.enum(['checking', 'savings']),
+        isActive: z.boolean(),
+      })
+    ),
+    // Transações das contas que não são cartão, pelo período gravado nelas.
+    income: z.array(moneyFlowCategory),
+    expenses: z.array(moneyFlowCategory),
+    // Pela data no período, uma linha por sentido.
+    transfers: z.array(
+      z.object({
+        fromAccountId: z.string().uuid(),
+        toAccountId: z.string().uuid(),
+        amount: money,
+        count: z.number().int(),
+      })
+    ),
+    // Faturas pagas por extrato importado. Cartão null = não identificado.
+    billPayments: z.array(
+      z.object({
+        accountId: z.string().uuid(),
+        date: isoDate,
+        amount: money,
+        cardId: z.string().uuid().nullable(),
+        cardName: z.string().nullable(),
+        dueDate: isoDate.nullable(),
+      })
+    ),
+  })
+);
+
 export const ForecastResponseSchema = registry.register(
   'ForecastResponse',
   z.object({

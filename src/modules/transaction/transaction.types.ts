@@ -360,3 +360,12 @@ export interface CategoryChartData {
   percentage: number;
   color?: string;
 }
+
+export interface IAccountCategoryFlow {
+  accountId: string;
+  type: TransactionType;
+  categoryId: string;
+  categoryName: string;
+  total: number;
+  count: number;
+}

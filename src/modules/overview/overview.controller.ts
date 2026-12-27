@@ -15,6 +15,7 @@ import { getDashboardOverviewUseCase } from './use-cases/get-dashboard-overview.
 import { getDashboardPreviewsUseCase } from './use-cases/get-dashboard-previews.use-case';
 import { getFinancialInsightsUseCase } from './use-cases/get-financial-insights.use-case';
 import { getFreeBalanceUseCase } from './use-cases/get-free-balance.use-case';
+import { getMoneyFlowUseCase } from './use-cases/get-money-flow.use-case';
 import { getPeriodTransactionsUseCase } from './use-cases/get-period-transactions.use-case';
 
 export const getDashboardOverview = asyncHandler<DashboardOverviewRequest>(async (req, res) => {
@@ -90,4 +91,10 @@ export const getCardBillHistory = asyncHandler<AuthRequest>(async (req, res) => 
   const { accountId } = req.query as unknown as CardBillHistoryQuery;
   const history = await getCardBillHistoryUseCase(req.user.id, accountId);
   return ResponseHandler.success(res, history, 'Histórico de faturas recuperado com sucesso');
+});
+
+export const getMoneyFlow = asyncHandler<AuthRequest>(async (req, res) => {
+  const { periodId } = req.query as PeriodIdQuery;
+  const flow = await getMoneyFlowUseCase(req.user.id, periodId);
+  return ResponseHandler.success(res, flow, 'Caminho do dinheiro recuperado com sucesso');
 });

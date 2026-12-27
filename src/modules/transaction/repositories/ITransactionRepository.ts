@@ -4,6 +4,7 @@ import type { DbExecutor, DbTransaction } from '@modules/financial-period';
 import type {
   BillingData,
   BillLine,
+  IAccountCategoryFlow,
   IAccountCut,
   ImportedOwner,
   LinkImportedData,
@@ -101,6 +102,7 @@ export interface ITransactionRepository {
     periodId: string,
     cuts: IAccountCut[]
   ): Promise<IAccountFlowRow[]>;
+  sumFlowByAccountAndCategory(userId: string, periodId: string): Promise<IAccountCategoryFlow[]>;
   sumSignedSince(userId: string, accountId: string, since: Date): Promise<number>;
   sumCardBillByDue(userId: string, accountIds: string[], from: Date): Promise<CardDueTotal[]>;
   sumCardBillByDueAndCategory(
