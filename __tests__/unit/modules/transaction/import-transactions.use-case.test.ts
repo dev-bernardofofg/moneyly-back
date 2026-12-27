@@ -14,6 +14,7 @@ import { previewTransactionImportUseCase } from '@modules/transaction/use-cases/
 import { BadRequestError } from '@core/errors';
 import { registerImportedBillPayments } from '@modules/transaction/use-cases/import-bill-payments.use-case';
 import {
+  assertTransferLink,
   assertTransferTarget,
   convertToTransfer,
   findTransferMatches,
@@ -246,7 +247,12 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     date: spMidnight('2026-12-08'),
   };
 
-  const preview = async (fromPdf: boolean, candidates: ReturnType<typeof stored>[], row = line) => {
+  const preview = async (
+    fromPdf: boolean,
+    candidates: ReturnType<typeof stored>[],
+    row = line,
+    activeAccounts: object[] = []
+  ) => {
     const statement = {
       accountKey: 'nubank:conta:1',
       through: row.date,
@@ -257,7 +263,7 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     jest.mocked(parseNubankStatement).mockReturnValue(statement);
     jest.mocked(parseOfx).mockReturnValue(statement);
     mockedResolveAccount.mockResolvedValue({ id: 'checking', type: 'checking' } as never);
-    jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue([]);
+    jest.mocked(accountRepository.findActiveByUserId).mockResolvedValue(activeAccounts as never);
     mockedTransactions.findImportedOwners.mockResolvedValue([]);
     mockedTransactions.findReconcileCandidates.mockResolvedValue(candidates as never);
     mockedTransactions.findRecentTitleCategories.mockResolvedValue([]);
@@ -373,14 +379,41 @@ describe('previewTransactionImportUseCase reconcile source', () => {
     it.each([
       ['the same format', false, transfer()],
       ['the opposite direction', true, transfer({ ...received, toExternalId: OFX_ID })],
-      [
-        'only the other account imported',
-        true,
-        transfer({ fromExternalId: null, toExternalId: OFX_ID }),
-      ],
       ['two other accounts', true, transfer({ fromAccountId: 'third' })],
     ])('keeps the line as new next to a transfer of %s', async (_case, fromPdf, stored) => {
       expect(await previewNextTo(fromPdf, stored)).toMatchObject({ status: 'new' });
+    });
+
+    describe('typed by hand in the app', () => {
+      const typed = { fromExternalId: null, toExternalId: null };
+
+      it.each([
+        ['sent', 'expense', transfer(typed)],
+        ['received', 'income', transfer({ ...typed, ...received })],
+        [
+          'sent, with the other account imported',
+          'expense',
+          transfer({ ...typed, toExternalId: OFX_ID }),
+        ],
+      ])('offers to link the %s side', async (_case, type, stored) => {
+        expect(await previewNextTo(false, stored, { ...line, type })).toMatchObject({
+          status: 'possible_duplicate',
+          duplicateOf: 'transfer',
+          transferOf: null,
+        });
+      });
+
+      it('offers to link money moved to savings instead of moving it again', async () => {
+        const row = { ...line, title: 'Dinheiro guardado' };
+        const savings = { id: 'other', type: 'savings' };
+        jest.mocked(transferRepository.findInRange).mockResolvedValue([transfer(typed)] as never);
+
+        expect(await preview(true, [], row, [savings])).toMatchObject({
+          status: 'possible_duplicate',
+          duplicateOf: 'transfer',
+          savingsAccountId: null,
+        });
+      });
     });
   });
 
@@ -594,6 +627,34 @@ describe('confirmTransactionImportUseCase atomic write', () => {
     expect(mockedTransactions.runInTransaction).not.toHaveBeenCalled();
     expect(mockedTransactions.createManyImported).not.toHaveBeenCalled();
     expect(accountRepository.recordImport).not.toHaveBeenCalled();
+  });
+
+  describe('link to a transfer typed in the app', () => {
+    beforeEach(() => mockedTransactions.findByIdAndUserId.mockResolvedValue(null as never));
+
+    it('gives the line id to the transfer with the same transaction', async () => {
+      jest.mocked(transferRepository.linkImported).mockResolvedValue(true);
+
+      const result = await run([link]);
+
+      expect(assertTransferLink).toHaveBeenCalledWith(USER_ID, CHECKING, expect.any(Object));
+      expect(transferRepository.linkImported).toHaveBeenCalledWith(
+        'manual',
+        USER_ID,
+        { type: 'expense', externalId: 'link' },
+        TX
+      );
+      expect(mockedTransactions.linkImported).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ linked: 1, transfers: 0 });
+    });
+
+    it('refuses a transfer that is not this line before writing anything', async () => {
+      jest.mocked(assertTransferLink).mockRejectedValue(new BadRequestError('não pertence'));
+
+      await expect(run([fresh, link])).rejects.toThrow('não pertence');
+
+      expect(mockedTransactions.runInTransaction).not.toHaveBeenCalled();
+    });
   });
 
   it('refuses a transfer whose other side is invalid before writing anything', async () => {

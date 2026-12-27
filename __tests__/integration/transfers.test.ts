@@ -191,4 +191,48 @@ describe('Transfers', () => {
       .expect(200);
     expect(list.body.data).toHaveLength(2);
   });
+
+  it('links both statements to a transfer typed in the app instead of repeating it', async () => {
+    await request(app)
+      .post('/transfers')
+      .set(auth())
+      .send({ fromAccountId: otherId, toAccountId: mainId, amount: 33300, date: '2026-10-20' })
+      .expect(201);
+    const before = await balances();
+
+    const importLine = async (accountId: string, amount: string, fitId: string) => {
+      const file = Buffer.from(
+        ofx([{ fitId, date: '20261021', amount, memo: 'PIX' }]),
+        'utf8'
+      ).toString('base64url');
+      const previewLine = async () => {
+        const res = await request(app)
+          .post('/transactions/import/preview')
+          .set(auth())
+          .send({ file, accountId })
+          .expect(200);
+        return res.body.data;
+      };
+      const data = await previewLine();
+      const { externalId, type, amount: cents, date, title, status, duplicateOf } = data.items[0];
+      expect(status).toBe('possible_duplicate');
+      const confirm = await request(app)
+        .post('/transactions/import')
+        .set(auth())
+        .send({
+          accountId,
+          accountKey: data.accountKey,
+          through: data.through,
+          items: [{ externalId, type, amount: cents, date, title, duplicateOf }],
+        })
+        .expect(201);
+      expect(confirm.body.data).toMatchObject({ created: 0, transfers: 0, linked: 1 });
+      expect((await previewLine()).items[0].status).toBe('imported');
+    };
+
+    await importLine(otherId, '-333.00', 'typed-out');
+    await importLine(mainId, '333.00', 'typed-in');
+
+    expect(await balances()).toEqual(before);
+  });
 });
