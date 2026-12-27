@@ -15,4 +15,18 @@ describe('computeSpendingStats', () => {
     expect(computeSpendingStats(800, 1000, 'alerta').alert).toBe('alerta');
     expect(computeSpendingStats(799, 1000, 'alerta').alert).toBeNull();
   });
+
+  it('does not alert for 79.996% spent, shown as 80%', () => {
+    expect(computeSpendingStats(399980, 500000, 'alerta')).toEqual({
+      percentUsed: 80,
+      alert: null,
+    });
+  });
+
+  it('alerts at exactly 80% spent', () => {
+    expect(computeSpendingStats(400000, 500000, 'alerta')).toEqual({
+      percentUsed: 80,
+      alert: 'alerta',
+    });
+  });
 });

@@ -6,8 +6,10 @@ export const computeSpendingStats = (
   totalIncome: number,
   alertMsg: string
 ) => {
-  const percentUsed =
-    totalIncome > 0 ? Number(((totalExpense / totalIncome) * PERCENT_BASE).toFixed(2)) : null;
-  const alert = percentUsed !== null && percentUsed >= SPENDING_ALERT_PERCENT ? alertMsg : null;
-  return { percentUsed, alert };
+  if (!totalIncome || totalIncome <= 0) return { percentUsed: null, alert: null };
+
+  const exactPercentUsed = (totalExpense / totalIncome) * PERCENT_BASE;
+  let alert: string | null = null;
+  if (exactPercentUsed >= SPENDING_ALERT_PERCENT) alert = alertMsg;
+  return { percentUsed: Number(exactPercentUsed.toFixed(2)), alert };
 };
