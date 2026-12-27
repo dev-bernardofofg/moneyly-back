@@ -99,6 +99,8 @@ export interface ITransactionRepository {
     executor?: DbExecutor
   ): Promise<TransferCandidateWithAccountType | null>;
   sumByPeriodAndCategory(userId: string, periodIds: string[]): Promise<PeriodCategoryTotal[]>;
+  findFirstCheckingExpenseDate(userId: string, periodId: string): Promise<Date | null>;
+  findUsedAccounts(userId: string, periodIds: string[]): Promise<IPeriodAccount[]>;
   sumFlowsInPeriodByCuts(
     userId: string,
     periodId: string,
@@ -149,6 +151,10 @@ export type PeriodCategoryTotal = {
   categoryName: string;
   total: number;
 };
+export interface IPeriodAccount {
+  periodId: string;
+  accountId: string;
+}
 export interface IFlowRow {
   type: 'income' | 'expense';
   accountType: PeriodCategoryTotal['accountType'];

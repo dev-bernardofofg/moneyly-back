@@ -370,6 +370,17 @@ export type ISamePointAccount = Pick<
   'id' | 'type' | 'closingDay' | 'dueDay' | 'dataThrough'
 >;
 
+export type IStatementAccount = Pick<
+  Account,
+  'id' | 'type' | 'isActive' | 'closingDay' | 'dueDay' | 'dataThrough' | 'lastImportDueDate'
+>;
+
+export interface ILateStatementInput {
+  period: PeriodRange;
+  accounts: IStatementAccount[];
+  usedAccountIds: Set<string>;
+}
+
 export interface ISamePointRangesInput {
   account: ISamePointAccount;
   period: PeriodRange;

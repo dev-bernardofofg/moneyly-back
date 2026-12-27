@@ -12,6 +12,7 @@ import {
   like,
   lt,
   lte,
+  min,
   ne,
   or,
   sql,
@@ -47,6 +48,7 @@ import type {
   CardDueTotal,
   IBillCategoryTotal,
   IAccountFlowRow,
+  IPeriodAccount,
   ITransactionRepository,
   LinkedTransactionRow,
   PeriodCategoryTotal,
@@ -410,6 +412,32 @@ export const transactionRepository = {
         categories.name
       );
     return rows.map((row) => ({ ...row, periodId: row.periodId!, total: Number(row.total) }));
+  },
+
+  async findFirstCheckingExpenseDate(userId: string, periodId: string): Promise<Date | null> {
+    const [row] = await db
+      .select({ date: min(transactions.date) })
+      .from(transactions)
+      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.periodId, periodId),
+          eq(transactions.type, 'expense'),
+          eq(accounts.type, 'checking')
+        )
+      );
+    if (!row) return null;
+    return row.date;
+  },
+
+  async findUsedAccounts(userId: string, periodIds: string[]): Promise<IPeriodAccount[]> {
+    if (periodIds.length === 0) return [];
+    const rows = await db
+      .selectDistinct({ periodId: transactions.periodId, accountId: transactions.accountId })
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), inArray(transactions.periodId, periodIds)));
+    return rows.map((row) => ({ ...row, periodId: row.periodId! }));
   },
 
   async sumFlowsInPeriodByCuts(

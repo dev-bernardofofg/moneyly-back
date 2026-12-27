@@ -22,6 +22,7 @@ export type {
   IBillCategoryTotal,
   IAccountFlowRow,
   IFlowRow,
+  IPeriodAccount,
   PeriodCategoryTotal,
 } from './repositories/ITransactionRepository';
 export {
