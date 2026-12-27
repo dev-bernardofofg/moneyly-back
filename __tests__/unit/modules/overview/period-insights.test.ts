@@ -7,6 +7,9 @@ const period = (id: string, month: number) => ({
   startDate: new Date(Date.UTC(2026, month, 5, 3)),
   endDate: new Date(Date.UTC(2026, month + 1, 5, 2, 59, 59)),
   label: id,
+  comparable: true,
+  dataThrough: null,
+  isOpen: false,
 });
 
 const row = (
@@ -191,6 +194,30 @@ describe('buildPeriodInsights', () => {
   });
 
   const closedInput = { periods, selectedId: 'p3', totals, upcomingExpense: 0, isOpen: false };
+
+  it('tells which periods of the history can be compared', () => {
+    const dataThrough = new Date(Date.UTC(2026, 7, 20, 3));
+    const r = build({
+      ...closedInput,
+      periods: [
+        { ...period('p2', 7), comparable: false, dataThrough },
+        { ...period('p3', 8), comparable: false, isOpen: true },
+      ],
+      isOpen: true,
+    });
+
+    expect(r.history).toMatchObject([
+      { periodId: 'p2', comparable: false, dataThrough, isOpen: false },
+      { periodId: 'p3', comparable: false, dataThrough: null, isOpen: true },
+    ]);
+    expect(r.period).toEqual({
+      id: 'p3',
+      label: 'p3',
+      startDate: period('p3', 8).startDate,
+      endDate: period('p3', 8).endDate,
+      isOpen: true,
+    });
+  });
 
   it('shows a period left out of the average without counting it', () => {
     const r = build({ ...closedInput, averageIds: ['p2'] });

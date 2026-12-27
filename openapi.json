@@ -1109,6 +1109,17 @@
                 "isSelected": {
                   "type": "boolean"
                 },
+                "comparable": {
+                  "type": "boolean"
+                },
+                "dataThrough": {
+                  "type": "string",
+                  "nullable": true,
+                  "example": "2026-05-17T00:00:00.000Z"
+                },
+                "isOpen": {
+                  "type": "boolean"
+                },
                 "categories": {
                   "type": "array",
                   "items": {
@@ -1149,6 +1160,9 @@
                 "expense",
                 "projectedExpense",
                 "isSelected",
+                "comparable",
+                "dataThrough",
+                "isOpen",
                 "categories"
               ]
             }

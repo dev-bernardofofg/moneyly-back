@@ -42,7 +42,8 @@ describe('GET /overview/insights samePoint', () => {
     return spDayString(period!.startDate);
   };
 
-  beforeAll(async () => {
+  // Um usuário por caso: os lançamentos de um mudariam os períodos do outro.
+  beforeEach(async () => {
     const signUp = await request(app)
       .post('/auth/sign-up')
       .send({
@@ -83,7 +84,8 @@ describe('GET /overview/insights samePoint', () => {
     await create('expense', 15000, '2026-03-13', cardId);
     // Fora: 23º dia da fatura anterior, e a atual está coberta até o 19º.
     await create('expense', 4000, '2026-03-16', cardId);
-    await create('expense', 60000, '2026-03-14');
+    // Primeira saída perto do início: senão março seria um começo pela metade.
+    await create('expense', 60000, '2026-03-06');
     await create('expense', 9000, '2026-03-15');
     await create('income', 40000, '2026-03-15');
 
@@ -120,5 +122,22 @@ describe('GET /overview/insights samePoint', () => {
       incomeDeltaPct: 25,
       expenseDeltaPct: -50,
     });
+  });
+
+  it('has no same point when the previous period started late', async () => {
+    await create('income', 160000, '2026-03-05');
+    // 9 dias depois do início.
+    const previousId = await create('expense', 60000, '2026-03-14');
+    const periodId = await create('expense', 30000, '2026-04-14');
+    await setDataThrough(checkingId, '2026-04-14');
+
+    const res = await request(app)
+      .get('/overview/insights')
+      .set(auth)
+      .query({ periodId })
+      .expect(200);
+
+    expect(res.body.data.history[0]).toMatchObject({ periodId: previousId, comparable: false });
+    expect(res.body.data.spending.samePoint).toBeNull();
   });
 });

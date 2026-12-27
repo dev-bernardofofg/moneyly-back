@@ -87,6 +87,8 @@ beforeEach(() => {
   jest.mocked(transactionRepository.findByPeriodId).mockResolvedValue(periodRows as never);
   jest.mocked(transactionRepository.findByUserId).mockResolvedValue(periodRows as never);
   jest.mocked(transactionRepository.sumFlowsInPeriodByCuts).mockResolvedValue([]);
+  jest.mocked(transactionRepository.findFirstCheckingExpenseDate).mockResolvedValue(null);
+  jest.mocked(transactionRepository.findUsedAccounts).mockResolvedValue([]);
   jest
     .mocked(transactionRepository.sumCardBillByDue)
     .mockResolvedValue([{ accountId: 'a', due: dueA, total: 90000 }]);

@@ -90,6 +90,8 @@ beforeEach(() => {
     .mockResolvedValue({ projected: { recurringExpense: 0 } } as never);
   jest.mocked(transactionRepository.sumCardBillByDue).mockResolvedValue([]);
   jest.mocked(transactionRepository.sumByPeriodAndCategory).mockResolvedValue([]);
+  jest.mocked(transactionRepository.findFirstCheckingExpenseDate).mockResolvedValue(null);
+  jest.mocked(transactionRepository.findUsedAccounts).mockResolvedValue([]);
   jest
     .mocked(transactionRepository.sumFlowsInPeriodByCuts)
     .mockImplementation(async (_userId, periodId, cuts) => sumByCuts(periodId, cuts));
@@ -277,11 +279,10 @@ describe('same point of the previous period in the insights', () => {
     );
   });
 
-  it('reads neither accounts nor sums when asked to skip the same point', async () => {
+  it('reads no sums when asked to skip the same point', async () => {
     const insights = await getFinancialInsightsUseCase('u', undefined, { skipSamePoint: true });
 
     expect(insights.spending.samePoint).toBeNull();
-    expect(accountRepository.findAllByUserId).not.toHaveBeenCalled();
     expect(transactionRepository.sumFlowsInPeriodByCuts).not.toHaveBeenCalled();
   });
 
@@ -326,5 +327,93 @@ describe('history window of the insights', () => {
     storedPeriods(december, november, october);
 
     await expect(historyOf('oct')).resolves.toEqual(['oct', 'nov', 'dec']);
+  });
+});
+
+describe('periods that cannot be compared in the insights', () => {
+  const spent = (periodId: string, total: number) => ({
+    periodId,
+    type: 'expense' as const,
+    accountType: 'checking' as const,
+    categoryId: 'mercado',
+    categoryName: 'mercado',
+    total,
+    count: 1,
+  });
+  // Saídas dos dois lados: sem a regra, o mesmo ponto teria o que comparar.
+  const bothSides: Row[] = [
+    ['nov', '2026-11-12', 'chk', 30000],
+    ['dec', '2026-12-12', 'chk', 30000],
+  ];
+  const insightsOf = (periodId?: string, skipSamePoint?: boolean) =>
+    getFinancialInsightsUseCase('u', periodId, { skipSamePoint });
+  const statusOf = async (periodId?: string) =>
+    (await insightsOf(periodId)).history.map(
+      ({ periodId: id, comparable, dataThrough, isOpen }) => [id, comparable, dataThrough, isOpen]
+    );
+  const firstExpense = (day: string) =>
+    jest
+      .mocked(transactionRepository.findFirstCheckingExpenseDate)
+      .mockResolvedValue(spMidnight(day));
+  const used = (...periodIds: string[]) =>
+    jest
+      .mocked(transactionRepository.findUsedAccounts)
+      .mockResolvedValue(periodIds.map((periodId) => ({ periodId, accountId: 'chk' })));
+
+  it('leaves the open period and a partial first one out of the average', async () => {
+    storedPeriods(december, november, october);
+    firstExpense('2026-10-25');
+    jest
+      .mocked(transactionRepository.sumByPeriodAndCategory)
+      .mockResolvedValue([spent('oct', 1000), spent('nov', 5000), spent('dec', 6000)]);
+
+    await expect(statusOf()).resolves.toEqual([
+      ['oct', false, null, false],
+      ['nov', true, null, false],
+      ['dec', false, null, true],
+    ]);
+    // Vale também para a prévia do Início, que pula o mesmo ponto.
+    await expect(insightsOf(undefined, true)).resolves.toMatchObject({
+      spending: { averageExpense: 5000, periodsCompared: 1, deltaPct: 20 },
+      categories: [{ categoryId: 'mercado', averageAmount: 5000 }],
+    });
+    expect(transactionRepository.findFirstCheckingExpenseDate).toHaveBeenCalledWith('u', 'oct');
+  });
+
+  it('dates the closed period whose statement is behind', async () => {
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(november as never);
+    storedPeriods(december, november, october);
+    storedAccounts(checking('2026-11-20'));
+    used('oct', 'nov', 'dec');
+
+    await expect(statusOf('nov')).resolves.toEqual([
+      ['oct', true, null, false],
+      ['nov', false, spMidnight('2026-11-20'), false],
+      ['dec', false, null, true],
+    ]);
+  });
+
+  it('reads the status of all periods at once', async () => {
+    storedPeriods(december, november, october);
+
+    await insightsOf();
+
+    expect(transactionRepository.findFirstCheckingExpenseDate).toHaveBeenCalledTimes(1);
+    expect(transactionRepository.findUsedAccounts).toHaveBeenCalledTimes(1);
+    expect(transactionRepository.findUsedAccounts).toHaveBeenCalledWith('u', ['oct', 'nov']);
+    expect(accountRepository.findAllByUserId).toHaveBeenCalledTimes(1);
+    expect(transactionRepository.sumByPeriodAndCategory).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['partial', () => firstExpense('2026-11-25')],
+    // Fatura que fecha em 25/11 não importada: os dados do cartão param em 10/11.
+    ['behind', () => storedAccounts(checking('2026-12-20'), card('2026-11-10'))],
+  ])('has no same point when the previous period is %s', async (_, arrange) => {
+    rows = bothSides;
+    arrange();
+
+    await expect(samePointOf()).resolves.toBeNull();
+    expect(transactionRepository.sumFlowsInPeriodByCuts).not.toHaveBeenCalled();
   });
 });

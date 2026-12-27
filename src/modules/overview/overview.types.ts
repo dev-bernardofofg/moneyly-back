@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth';
 import type { FORECAST_CONFIDENCES } from '@infra/db/schema.constants';
-import type { Account, CardBillPayment, Category } from '@infra/db/schema.types';
+import type { Account, CardBillPayment, Category, FinancialPeriod } from '@infra/db/schema.types';
 import type {
   AccountFreshness,
   BillAmount,
@@ -328,7 +328,15 @@ export interface PeriodFlow {
   expense: number;
 }
 
-export interface InsightPeriod {
+export interface IPeriodStatus {
+  // Vale para a média: fechado, inteiro e com extrato em dia.
+  comparable: boolean;
+  // Corte do extrato quando ele está atrasado.
+  dataThrough: Date | null;
+  isOpen: boolean;
+}
+
+export interface InsightPeriod extends IPeriodStatus {
   id: string;
   startDate: Date;
   endDate: Date;
@@ -367,6 +375,21 @@ export interface CategoryPeriodAccumulator {
 
 export interface IInsightsOptions {
   skipSamePoint?: boolean;
+}
+
+export interface IPeriodStatusInput {
+  userId: string;
+  periods: FinancialPeriod[];
+  // O mais antigo com movimento: o único que pode ter começado pela metade.
+  oldest?: FinancialPeriod;
+  accounts: IStatementAccount[];
+}
+
+export interface ISamePointRequest {
+  userId: string;
+  period: FinancialPeriod;
+  previous?: FinancialPeriod;
+  accounts: ISamePointAccount[];
 }
 
 export interface ISamePointCutsInput {

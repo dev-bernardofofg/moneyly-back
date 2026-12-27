@@ -148,7 +148,13 @@ export function buildPeriodInsights({
     .sort((a, b) => b.amount - a.amount);
 
   return {
-    period: { ...selected, isOpen },
+    period: {
+      id: selected.id,
+      startDate: selected.startDate,
+      endDate: selected.endDate,
+      label: selected.label,
+      isOpen,
+    },
     spending: {
       income: own.income,
       expense: own.expense,
@@ -171,6 +177,9 @@ export function buildPeriodInsights({
         expense: flow.expense,
         projectedExpense: isSelected ? projectedExpense : flow.expense,
         isSelected,
+        comparable: period.comparable,
+        dataThrough: period.dataThrough,
+        isOpen: period.isOpen,
         categories: historyCategoriesOf(
           postedByPeriod.get(period.id) || [],
           unpostedByPeriod.get(period.id) || []

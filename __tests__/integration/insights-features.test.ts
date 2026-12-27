@@ -118,6 +118,107 @@ describe('Insights features (F1/F3/F4/F5)', () => {
     });
   });
 
+  // Períodos passados de 5 a 5, num usuário só destes casos.
+  describe('GET /overview/insights history', () => {
+    let auth: { Authorization: string };
+    let categoryId: string;
+    let partialId: string;
+    let middleId: string;
+    let lastId: string;
+
+    const create = async (body: Record<string, unknown>) =>
+      (
+        await request(app)
+          .post('/transactions/create')
+          .set(auth)
+          .send({ type: 'expense', title: 'Gasto', category: categoryId, ...body })
+          .expect(201)
+      ).body.data.periodId as string;
+
+    const insightsOf = async (periodId?: string) =>
+      (await request(app).get('/overview/insights').set(auth).query({ periodId }).expect(200)).body
+        .data;
+
+    const historyIds = (data: { history: { periodId: string }[] }) =>
+      data.history.map((item) => item.periodId);
+
+    beforeAll(async () => {
+      const signUp = await request(app)
+        .post('/auth/sign-up')
+        .send({
+          name: 'Insights History',
+          email: `insights-history${Date.now()}@test.com`,
+          password: 'password123',
+        });
+      auth = { Authorization: `Bearer ${signUp.body.data.accessToken as string}` };
+      await request(app)
+        .put('/user/financial-period')
+        .set(auth)
+        .send({ financialDayStart: 5, financialDayEnd: 5 })
+        .expect(200);
+      const category = await request(app)
+        .post('/categories/create')
+        .set(auth)
+        .send({ name: `Historico ${Date.now()}` });
+      categoryId = category.body.data.id;
+      const card = await request(app)
+        .post('/accounts')
+        .set(auth)
+        .send({ type: 'credit_card', name: 'Cartão Histórico', closingDay: 25, dueDay: 5 })
+        .expect(201);
+
+      // Primeira saída 20 dias depois do início: começo do uso, pela metade.
+      partialId = await create({ amount: 9000, date: '2026-03-25' });
+      middleId = await create({ amount: 2000, date: '2026-04-06' });
+      lastId = await create({ amount: 3000, date: '2026-05-06' });
+      await create({ type: 'income', amount: 10000, date: '2026-05-06' });
+      await create({ amount: 4000, date: '2026-05-10', accountId: card.body.data.id });
+      await create({
+        type: 'income',
+        amount: 500,
+        date: '2026-05-12',
+        accountId: card.body.data.id,
+      });
+    });
+
+    it('leaves a first period that started late out of the average', async () => {
+      const data = await insightsOf(lastId);
+
+      expect(data.history.slice(0, 3)).toMatchObject([
+        { periodId: partialId, comparable: false, dataThrough: null, isOpen: false },
+        { periodId: middleId, comparable: true },
+        { periodId: lastId, comparable: true },
+      ]);
+      expect(data.spending).toMatchObject({ averageExpense: 2000, periodsCompared: 1 });
+      expect(data.history[2].categories).toEqual([
+        { categoryId, name: expect.any(String), amount: 6500, unposted: 0, count: 2 },
+      ]);
+    });
+
+    it('keeps the same history when a period in the middle is selected', async () => {
+      const latest = await insightsOf();
+      const middle = await insightsOf(middleId);
+
+      expect(latest.history).toHaveLength(4);
+      expect(historyIds(middle)).toEqual(historyIds(latest));
+    });
+
+    it('shows the same income and expense as the dashboard', async () => {
+      const { spending } = await insightsOf(lastId);
+      const dashboard = await request(app)
+        .get('/overview/dashboard')
+        .set(auth)
+        .query({ periodId: lastId })
+        .expect(200);
+
+      expect(spending).toMatchObject({ income: 10000, expense: 6500 });
+      expect(dashboard.body.data.stats).toMatchObject({
+        totalIncome: spending.income,
+        totalExpense: spending.expense,
+      });
+    });
+  });
+
   describe('GET /overview/dashboard previews (F5)', () => {
     it('additive data.previews present', async () => {
       const r = await request(app)

@@ -327,13 +327,13 @@ export const FinancialInsightsSchema = registry.register(
       // Contas recorrentes que ainda vão cair no período (0 se encerrado).
       upcomingExpense: z.number(),
       projectedExpense: z.number(),
-      // Média dos até 5 períodos anteriores com movimento; null sem histórico.
+      // Média dos até 5 períodos anteriores com `comparable`; null sem nenhum.
       averageExpense: z.number().nullable(),
       deltaPct: z.number().nullable(),
       signal,
       periodsCompared: z.number().int(),
       // Cada conta cortada no próprio extrato, contra os mesmos dias do período anterior.
-      // `through` é o corte mais recente; null sem o que comparar.
+      // `through` é o corte mais recente; null sem o que comparar ou com o anterior não `comparable`.
       samePoint: z
         .object({
           through: isoDate,
@@ -352,6 +352,11 @@ export const FinancialInsightsSchema = registry.register(
         expense: z.number(),
         projectedExpense: z.number(),
         isSelected: z.boolean(),
+        // Vale para a média: fechado, inteiro e com extrato em dia.
+        comparable: z.boolean(),
+        // Corte do extrato quando está atrasado.
+        dataThrough: isoDate.nullable(),
+        isOpen: z.boolean(),
         // Da maior para a menor. `categoryId` não é uuid: "Não detalhado" usa `card-unposted`.
         categories: z.array(
           z.object({

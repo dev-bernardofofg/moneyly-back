@@ -6,20 +6,57 @@ import { financialPeriodService, periodLabelOf } from '@modules/financial-period
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
 import { getPeriodProjectionUseCase } from '@modules/period-projection';
 import { cardUnpostedByPeriod, transactionRepository } from '@modules/transaction';
+import { isPartialStart, lateStatementThrough } from '../helpers/comparable-periods';
 import { averagePeriods, insightsWindow } from '../helpers/insights-window';
 import { buildPeriodInsights, toUnpostedTotals } from '../helpers/period-insights';
 import { samePointCuts, toSamePoint } from '../helpers/same-point';
-import type { IInsightsOptions, ISamePoint } from '../overview.types';
+import type {
+  IInsightsOptions,
+  IPeriodStatus,
+  IPeriodStatusInput,
+  ISamePoint,
+  ISamePointRequest,
+} from '../overview.types';
 
-const getSamePoint = async (
-  userId: string,
-  period: FinancialPeriod,
-  previous?: FinancialPeriod,
-  { skipSamePoint }: IInsightsOptions = {}
-): Promise<ISamePoint | null> => {
-  if (skipSamePoint || !previous) return null;
-  // Todas, inclusive as removidas: os lançamentos delas continuam no período.
-  const accounts = await accountRepository.findAllByUserId(userId);
+// Uma leitura por regra para todos os períodos: nada de consulta dentro do laço.
+const getPeriodStatuses = async ({
+  userId,
+  periods,
+  oldest,
+  accounts,
+}: IPeriodStatusInput): Promise<Map<string, IPeriodStatus>> => {
+  const now = Date.now();
+  const isOpen = ({ endDate }: FinancialPeriod) => now < endDate.getTime();
+  const closedIds = periods.filter((period) => !isOpen(period)).map(({ id }) => id);
+  const [firstExpense, used] = await Promise.all([
+    oldest ? transactionRepository.findFirstCheckingExpenseDate(userId, oldest.id) : null,
+    transactionRepository.findUsedAccounts(userId, closedIds),
+  ]);
+
+  return new Map(
+    periods.map((period) => {
+      const open = isOpen(period);
+      let dataThrough: Date | null = null;
+      // Só período fechado: no aberto toda conta pareceria atrasada.
+      if (!open) {
+        const rows = used.filter((row) => row.periodId === period.id);
+        const usedAccountIds = new Set(rows.map((row) => row.accountId));
+        dataThrough = lateStatementThrough({ period, accounts, usedAccountIds });
+      }
+      const partial = period.id === oldest?.id && isPartialStart(period.startDate, firstExpense);
+      const comparable = !open && !partial && dataThrough === null;
+      return [period.id, { comparable, dataThrough, isOpen: open }];
+    })
+  );
+};
+
+const getSamePoint = async ({
+  userId,
+  period,
+  previous,
+  accounts,
+}: ISamePointRequest): Promise<ISamePoint | null> => {
+  if (!previous) return null;
   const cuts = samePointCuts({
     start: period.startDate,
     end: period.endDate,
@@ -58,16 +95,30 @@ export const getFinancialInsightsUseCase = async (
     (a, b) => a.startDate.getTime() - b.startDate.getTime()
   );
   // Fatura informada e não importada também é movimento: o período entra no histórico.
-  const unposted = await cardUnpostedByPeriod(userId, candidates);
+  const [unposted, accounts] = await Promise.all([
+    cardUnpostedByPeriod(userId, candidates),
+    // Todas, inclusive as removidas: os lançamentos delas continuam no período.
+    accountRepository.findAllByUserId(userId),
+  ]);
   const used = new Set(stored.filter((item) => item.transactionCount > 0).map((item) => item.id));
   const always = new Set([period.id, current.id]);
-  const listed = candidates.filter(
-    ({ id }) => always.has(id) || used.has(id) || unposted.get(id)!.length > 0
-  );
+  const hasMovement = ({ id }: FinancialPeriod) => used.has(id) || unposted.get(id)!.length > 0;
+  const listed = candidates.filter((item) => always.has(item.id) || hasMovement(item));
+  // Do mais novo ao mais antigo: o primeiro é o anterior, com ou sem movimento.
+  const previous = stored.find((item) => item.startDate < period.startDate);
+  const evaluated = [...listed];
+  if (previous && !listed.some((item) => item.id === previous.id)) evaluated.push(previous);
+  const statuses = await getPeriodStatuses({
+    userId,
+    periods: evaluated,
+    oldest: listed.find(hasMovement),
+    accounts,
+  });
 
   const ids = listed.map((item) => item.id);
   const windowIds = new Set(insightsWindow(ids, period.id));
-  const averageIds = averagePeriods(ids, period.id, new Set(ids));
+  const comparableIds = new Set(ids.filter((id) => statuses.get(id)!.comparable));
+  const averageIds = averagePeriods(ids, period.id, comparableIds);
   const fetchedIds = [...new Set([...windowIds, ...averageIds])];
   const periods = listed
     .filter((item) => windowIds.has(item.id))
@@ -76,16 +127,19 @@ export const getFinancialInsightsUseCase = async (
       startDate: item.startDate,
       endDate: item.endDate,
       label: periodLabelOf(item),
+      ...statuses.get(item.id)!,
     }));
-  // Do mais novo ao mais antigo: o primeiro é o anterior, com ou sem movimento.
-  const previous = stored.find((item) => item.startDate < period.startDate);
+  // O mesmo ponto só vale contra um anterior que também vale para a média.
+  let samePointPrevious: FinancialPeriod | undefined;
+  if (!options?.skipSamePoint && previous && statuses.get(previous.id)!.comparable)
+    samePointPrevious = previous;
 
   // Em andamento: as contas recorrentes que ainda vão cair entram na previsão de gasto.
-  const isOpen = Date.now() < period.endDate.getTime();
+  const { isOpen } = statuses.get(period.id)!;
   const [totals, projection, samePoint] = await Promise.all([
     transactionRepository.sumByPeriodAndCategory(userId, fetchedIds),
     isOpen ? getPeriodProjectionUseCase(userId, period.id) : null,
-    getSamePoint(userId, period, previous, options),
+    getSamePoint({ userId, period, previous: samePointPrevious, accounts }),
   ]);
 
   let upcomingExpense = 0;
