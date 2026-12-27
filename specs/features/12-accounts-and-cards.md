@@ -122,7 +122,10 @@ da coluna nova.
   volta para pendente. A data vira o vencimento real mais próximo do cartão.
 - `GET /overview/card-bills` traz `dueDate` (vencimento dentro do período), `closingDate` (fechamento
   dessa fatura; `null` sem vencimento) e `payment`.
-- `GET /overview/card-bills/history` traz, por fatura, `categories` (compras menos estornos mais as
+- `GET /overview/card-bills/history` vai da fatura mais antiga com lançamento ou valor informado até
+  a última com parcela prevista ou valor informado (12 para trás, 12 para frente). Com a fatura que
+  recebe compras já paga, chega pelo menos à primeira sem pagamento.
+- O histórico traz, por fatura, `categories` (compras menos estornos mais as
   parcelas previstas, na mesma regra de `GET /overview/card-bills`) e `projected` (parcelas
   previstas, já dentro de `total` e das categorias). Com valor informado maior que o conhecido,
   `categories` soma menos que `total`.
