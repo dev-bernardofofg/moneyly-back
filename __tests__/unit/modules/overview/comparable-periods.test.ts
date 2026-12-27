@@ -126,3 +126,27 @@ describe('lateStatementThrough', () => {
     expect(lateThrough(accounts, ['checking', 'other'])).toEqual(day('2026-11-20'));
   });
 });
+
+describe('lateStatementThrough with two closings in the period', () => {
+  // Fecha no dia 5: o período pega os fechamentos de 05/11 e 05/12.
+  const longPeriod = { startDate: day('2026-11-05'), endDate: day('2026-12-07') };
+
+  const lateInLong = (through: string, lastDue: string | null) =>
+    lateStatementThrough({
+      period: longPeriod,
+      accounts: [{ ...card(through, lastDue), closingDay: 5, dueDay: 15 }],
+      usedAccountIds: new Set<string>(),
+    });
+
+  it('flags a card with no bill imported', () => {
+    expect(lateInLong('2026-10-10', null)).toEqual(day('2026-10-10'));
+  });
+
+  it('flags a card with only the first bill imported', () => {
+    expect(lateInLong('2026-11-04', '2026-11-15')).toEqual(day('2026-11-04'));
+  });
+
+  it('accepts a card with the last bill imported', () => {
+    expect(lateInLong('2026-12-04', '2026-12-15')).toBeNull();
+  });
+});

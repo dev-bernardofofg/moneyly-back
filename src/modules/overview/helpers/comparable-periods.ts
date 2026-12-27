@@ -1,5 +1,5 @@
 import { daysBetween, spMidnight } from '@core/helpers/dates';
-import { billCycleIn, duesClosingIn } from '@modules/account';
+import { closingDateOf, duesClosingIn } from '@modules/account';
 import { lastDayOf } from '@modules/financial-period';
 import type { PeriodRange } from '@modules/financial-period';
 import { LATE_STATEMENT_DAYS, PARTIAL_START_DAYS } from '../overview.constants';
@@ -10,13 +10,14 @@ export const isPartialStart = (startDate: Date, firstExpense: Date | null): bool
   return daysBetween(startDate, firstExpense) > PARTIAL_START_DAYS;
 };
 
+// Vale a última fatura que fecha no período: período longo pode ter dois fechamentos.
 const isCardBehind = (card: IStatementAccount, dataThrough: Date, period: PeriodRange) => {
-  const cycle = billCycleIn(card, period);
-  if (!cycle) return false;
+  const due = duesClosingIn(card, period).at(-1);
+  if (!due) return false;
   const { lastImportDueDate } = card;
-  const due = duesClosingIn(card, period)[0]!;
   if (lastImportDueDate && spMidnight(lastImportDueDate) >= due) return false;
-  return daysBetween(dataThrough, cycle.endDate) > LATE_STATEMENT_DAYS;
+  const closing = closingDateOf(due, card.closingDay!, card.dueDay!);
+  return daysBetween(dataThrough, closing) > LATE_STATEMENT_DAYS;
 };
 
 export const lateStatementThrough = ({
