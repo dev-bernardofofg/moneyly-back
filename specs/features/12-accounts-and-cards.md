@@ -125,6 +125,8 @@ da coluna nova.
 - `GET /overview/card-bills/history` vai da fatura mais antiga com lançamento ou valor informado até
   a última com parcela prevista ou valor informado (12 para trás, 12 para frente). Com a fatura que
   recebe compras já paga, chega pelo menos à primeira sem pagamento.
+- `installmentItems[].installments[]` traz o `amount` de cada parcela, em centavos: a série tolera
+  alguns centavos de diferença entre elas.
 - O histórico traz, por fatura, `categories` (compras menos estornos mais as
   parcelas previstas, na mesma regra de `GET /overview/card-bills`) e `projected` (parcelas
   previstas, já dentro de `total` e das categorias). Com valor informado maior que o conhecido,
