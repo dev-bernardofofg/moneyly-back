@@ -72,6 +72,21 @@ describe('getCardBillsUseCase', () => {
     expect(financialPeriodService.findOrCreatePeriodForDate).not.toHaveBeenCalled();
   });
 
+  it('returns the day the shown bill closes', async () => {
+    jest
+      .mocked(accountRepository.findActiveByUserId)
+      .mockResolvedValue([{ ...card('a', 7), closingDay: 28 }] as never);
+    jest
+      .mocked(transactionRepository.sumCardBillByDue)
+      .mockResolvedValue([{ accountId: 'a', due: spMidnight('2027-01-07'), total: 1000 }]);
+    jest.mocked(transactionRepository.sumCardBillByAccountAndCategory).mockResolvedValue([]);
+
+    const [bill] = (await getCardBillsUseCase('u')).bills;
+
+    expect(bill!.dueDate).toEqual(spMidnight('2027-01-07'));
+    expect(bill!.closingDate).toEqual(spMidnight('2026-12-28'));
+  });
+
   it('shows the bills that close in another period', async () => {
     jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue({
       id: 'previous',
@@ -125,6 +140,7 @@ describe('getCardBillsUseCase', () => {
     expect(result.bills.map((bill) => [bill.accountId, bill.dueDate, bill.total])).toEqual([
       ['a', null, 0],
     ]);
+    expect(result.bills[0]!.closingDate).toBeNull();
     expect(transactionRepository.sumCardBillByAccountAndCategory).not.toHaveBeenCalled();
   });
 });

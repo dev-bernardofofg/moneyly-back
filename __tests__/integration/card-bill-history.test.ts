@@ -74,6 +74,8 @@ describe('Card bill history', () => {
           other: 0,
           informed: null,
           payment: null,
+          projected: 0,
+          categories: [],
         },
       ],
       installmentItems: [],
@@ -130,6 +132,14 @@ describe('Card bill history', () => {
       { dueDate: openDue.toISOString(), status: 'open', total: 10000, installments: 10000 },
       { dueDate: nextDue.toISOString(), status: 'projected', total: 10000, installments: 10000 },
     ]);
+    const shown = bills as {
+      total: number;
+      informed: number | null;
+      categories: { amount: number }[];
+    }[];
+    for (const bill of shown.filter(({ informed }) => informed === null)) {
+      expect(bill.categories.reduce((sum, { amount }) => sum + amount, 0)).toBe(bill.total);
+    }
     expect(installmentItems).toEqual([
       {
         title: 'Loja',

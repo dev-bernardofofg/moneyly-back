@@ -38,9 +38,10 @@ export const getCardBillHistoryUseCase = async (
   // Um mês de folga antes da primeira coluna possível.
   const knownFrom = spMidnightOf(year, month - HISTORY_BILLS_BACK - 1, card.dueDay!);
 
-  const [rows, dueTotals, payments, openBillRows] = await Promise.all([
+  const [rows, dueTotals, categoryTotals, payments, openBillRows] = await Promise.all([
     transactionRepository.findBillLines(userId, [card.id]),
     transactionRepository.sumCardBillByDue(userId, [card.id], knownFrom),
+    transactionRepository.sumCardBillByDueAndCategory(userId, card.id, knownFrom),
     cardBillPaymentRepository.findByAccountIds(userId, [card.id]),
     cardOpenBillRepository.findByUserId(userId),
   ]);
@@ -60,6 +61,7 @@ export const getCardBillHistoryUseCase = async (
       projected,
       informed: toInformedBills(openBillRows, [card.id]),
       payments,
+      categoryTotals,
     }),
     installmentItems: toInstallmentItems(
       posted,

@@ -14,6 +14,7 @@ import type {
   InstallmentItem,
   InstallmentSeriesCell,
 } from '../overview.types';
+import { toCategories } from './card-bills';
 
 const monthsBetween = (from: Date, to: Date) => {
   const start = spParts(from);
@@ -69,6 +70,7 @@ export const toHistoryBills = ({
   projected,
   informed,
   payments,
+  categoryTotals,
 }: HistoryBillsInput): CardBillHistoryBill[] =>
   dues.map((due) => {
     const isDue = (item: { due: Date }) => item.due.getTime() === due.getTime();
@@ -96,6 +98,8 @@ export const toHistoryBills = ({
       other: Math.max(0, total - installments),
       informed: informedAmount,
       payment,
+      projected: forecast,
+      categories: toCategories(categoryTotals.filter(isDue), projected.filter(isDue)),
     };
   });
 

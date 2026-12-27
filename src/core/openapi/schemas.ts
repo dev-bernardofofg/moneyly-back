@@ -544,6 +544,12 @@ export const CardOpenBillSchema = registry.register(
   z.object({ dueDate: isoDate, amount: money, informedAt: isoDate })
 );
 
+const cardBillCategory = z.object({
+  categoryId: z.string().uuid(),
+  name: z.string(),
+  amount: z.number(),
+});
+
 export const CardBillsSchema = registry.register(
   'CardBills',
   z.object({
@@ -560,6 +566,8 @@ export const CardBillsSchema = registry.register(
         // Vencimento da fatura mostrada; em open pode cair fora do período (null se o período
         // não tiver o dia).
         dueDate: isoDate.nullable(),
+        // Fechamento da fatura mostrada; null sem vencimento.
+        closingDate: isoDate.nullable(),
         payment: z.object({ paidAt: isoDate, source: z.enum(['manual', 'import']) }).nullable(),
         // Fatura anterior à mostrada, quando paga; sempre null em period.
         lastPaid: z
@@ -576,9 +584,7 @@ export const CardBillsSchema = registry.register(
         projected: money,
         // Valor informado para este vencimento; total é o maior entre ele e as categorias.
         informed: z.object({ amount: money, informedAt: isoDate }).nullable(),
-        categories: z.array(
-          z.object({ categoryId: z.string().uuid(), name: z.string(), amount: z.number() })
-        ),
+        categories: z.array(cardBillCategory),
       })
     ),
   })
@@ -604,6 +610,10 @@ export const CardBillHistorySchema = registry.register(
         // Valor informado para este vencimento; total é o maior entre ele e o que se conhece.
         informed: money.nullable(),
         payment: cardBillPayment.nullable(),
+        // Parcelas previstas, já dentro de total e das categorias.
+        projected: money,
+        // Compras menos estornos mais as previstas; com informado maior, somam menos que total.
+        categories: z.array(cardBillCategory),
       })
     ),
     installmentItems: z.array(

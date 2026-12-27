@@ -103,6 +103,11 @@ export interface ITransactionRepository {
   ): Promise<IAccountFlowRow[]>;
   sumSignedSince(userId: string, accountId: string, since: Date): Promise<number>;
   sumCardBillByDue(userId: string, accountIds: string[], from: Date): Promise<CardDueTotal[]>;
+  sumCardBillByDueAndCategory(
+    userId: string,
+    accountId: string,
+    from: Date
+  ): Promise<IBillCategoryTotal[]>;
   findBillLines(userId: string, accountIds: string[]): Promise<BillLineRow[]>;
   findDatesByAccountId(
     userId: string,
@@ -159,4 +164,10 @@ export type AccountCategoryTotal = {
   categoryName: string;
   total: number;
 };
+export interface IBillCategoryTotal {
+  due: Date;
+  categoryId: string;
+  categoryName: string;
+  total: number;
+}
 export type TransferCandidateWithAccountType = TransferCandidate & { accountType: string };

@@ -13,6 +13,7 @@ import type {
   CategoryChartData,
   IAccountCut,
   InstallmentLine,
+  IBillCategoryTotal,
   InstallmentSeriesKey,
   PeriodCategoryTotal,
   ProjectedInstallment,
@@ -185,6 +186,8 @@ export interface CardBillHistoryBill {
   other: number;
   informed: number | null;
   payment: LastPaidBill['payment'] | null;
+  projected: number;
+  categories: CardBillCategory[];
 }
 
 export interface InstallmentCell {
@@ -231,6 +234,7 @@ export interface HistoryBillsInput {
   projected: ProjectedInstallment[];
   informed: InformedBill[];
   payments: CardBillPayment[];
+  categoryTotals: IBillCategoryTotal[];
 }
 
 export type CardBillProjection = Pick<

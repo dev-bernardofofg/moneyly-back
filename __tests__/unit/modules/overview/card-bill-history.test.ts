@@ -47,6 +47,13 @@ const informed = (due: string, amount: number) => ({
   informedAt: day('2026-12-13'),
 });
 
+const category = (due: string, categoryId: string, total: number) => ({
+  due: day(due),
+  categoryId,
+  categoryName: categoryId,
+  total,
+});
+
 describe('historyDueDates', () => {
   it('lists one due date a month from the first known bill to the last projected one', () => {
     expect(historyDueDates(card, openDue, day('2026-11-07'), day('2027-03-07'))).toEqual(
@@ -80,7 +87,37 @@ describe('historyDueDates', () => {
 });
 
 describe('toHistoryBills', () => {
-  const base = { openDue, known: [], posted: [], projected: [], informed: [], payments: [] };
+  const base = {
+    openDue,
+    known: [],
+    posted: [],
+    projected: [],
+    informed: [],
+    payments: [],
+    categoryTotals: [],
+  };
+
+  it('splits each bill by category, projected installments included', () => {
+    const [bill] = toHistoryBills({
+      ...base,
+      dues: [day('2027-01-07')],
+      known: [known('2027-01-07', 30000)],
+      projected: [projected('LG', 2, 5, '2027-01-07', 52944)],
+      categoryTotals: [
+        category('2027-01-07', 'food', 35000),
+        category('2027-01-07', 'fun', -5000),
+        category('2026-12-07', 'food', 99),
+      ],
+    });
+
+    expect(bill!.projected).toBe(52944);
+    expect(bill!.categories).toEqual([
+      { categoryId: 'k', name: 'Compras', amount: 52944 },
+      { categoryId: 'food', name: 'food', amount: 35000 },
+      { categoryId: 'fun', name: 'fun', amount: -5000 },
+    ]);
+    expect(bill!.categories.reduce((sum, { amount }) => sum + amount, 0)).toBe(bill!.total);
+  });
 
   it('reports a paid bill with its entries', () => {
     const [bill] = toHistoryBills({
@@ -99,6 +136,8 @@ describe('toHistoryBills', () => {
       other: 454846,
       informed: null,
       payment: { paidAt: day('2026-12-07'), source: 'manual' },
+      projected: 0,
+      categories: [],
     });
   });
 
@@ -146,6 +185,8 @@ describe('toHistoryBills', () => {
       other: 137703,
       informed: 233637,
       payment: null,
+      projected: 95934,
+      categories: [{ categoryId: 'k', name: 'Compras', amount: 95934 }],
     });
   });
 
@@ -186,6 +227,8 @@ describe('toHistoryBills', () => {
       other: 0,
       informed: null,
       payment: null,
+      projected: 0,
+      categories: [],
     });
   });
 });

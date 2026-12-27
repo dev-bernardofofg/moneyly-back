@@ -7,6 +7,7 @@ import {
   applyInformedBills,
   cardBillPaymentRepository,
   cardOpenBillRepository,
+  closingDateOf,
   duesClosingIn,
   nextDueDate,
   toInformedBills,
@@ -125,7 +126,9 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
 
     let payment: LastPaidBill['payment'] | null = null;
     let lastPaid: LastPaidBill | null = null;
+    let closingDate: Date | null = null;
     if (dueDate) {
+      closingDate = closingDateOf(dueDate, card.closingDay!, card.dueDay!);
       const paid = paymentOf(card.id, dueDate);
       if (paid) payment = { paidAt: paid.paidAt, source: paid.source };
       if (mode === 'open') lastPaid = await lastPaidOf(card, dueDate);
@@ -136,6 +139,7 @@ export const getCardBillsUseCase = async (userId: string, periodId?: string) => 
       closingDay: card.closingDay!,
       dueDay: card.dueDay!,
       dueDate,
+      closingDate,
       payment,
       lastPaid,
       limit: card.creditLimit ? limitOf(card.creditLimit, limitUsed(card.id)) : null,
