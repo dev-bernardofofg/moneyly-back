@@ -89,6 +89,21 @@ describe('lateStatementThrough', () => {
     expect(lateThrough([card('2026-11-24', null)], [])).toBeNull();
   });
 
+  it('accepts a card whose data stops 3 days before the closing', () => {
+    expect(lateThrough([card('2026-11-22', null)], [])).toBeNull();
+  });
+
+  it('flags a card whose data stops 4 days before the closing', () => {
+    expect(lateThrough([card('2026-11-21', null)], [])).toEqual(day('2026-11-21'));
+  });
+
+  it('reads an instant late at night as the São Paulo day before', () => {
+    // 02:00 UTC de 01/12 ainda é 30/11 em São Paulo.
+    const account = { ...checking(null), dataThrough: new Date('2026-12-01T02:00:00.000Z') };
+
+    expect(lateThrough([account])).toEqual(day('2026-11-30'));
+  });
+
   it('ignores a card without a closing day', () => {
     const account = { ...card('2026-10-25', null), closingDay: null };
 

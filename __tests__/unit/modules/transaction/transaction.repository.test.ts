@@ -203,6 +203,9 @@ describe('transactionRepository period completeness', () => {
     const date = await transactionRepository.findFirstCheckingExpenseDate('u', 'p');
 
     expect(date).toEqual(first);
+    const columns = jest.mocked(db.select).mock.calls[0]![0] as unknown as { date: SQL };
+    expect(Object.keys(columns)).toEqual(['date']);
+    expect(new PgDialect().sqlToQuery(columns.date).sql).toBe('min("transactions"."date")');
     const { sql, params } = whereOf(query);
     expect(sql).toContain('"transactions"."user_id" = ');
     expect(sql).toContain('"transactions"."period_id" = ');
@@ -225,6 +228,10 @@ describe('transactionRepository period completeness', () => {
 
     expect(rows).toEqual([{ periodId: 'p', accountId: 'a' }]);
     expect(db.selectDistinct).toHaveBeenCalledTimes(1);
+    expect(db.selectDistinct).toHaveBeenCalledWith({
+      periodId: transactions.periodId,
+      accountId: transactions.accountId,
+    });
     const { sql, params } = whereOf(query);
     expect(sql).toContain('"transactions"."user_id" = ');
     expect(sql).toContain('"transactions"."period_id" in ');
