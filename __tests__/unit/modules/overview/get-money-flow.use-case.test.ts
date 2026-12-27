@@ -122,7 +122,18 @@ describe('getMoneyFlowUseCase', () => {
         account('payer', 'checking'),
         account('idle', 'checking'),
         account('card', 'credit_card'),
+        account('spender', 'checking'),
       ] as never);
+    jest.mocked(transactionRepository.sumFlowByAccountAndCategory).mockResolvedValue([
+      {
+        accountId: 'spender',
+        type: 'expense',
+        categoryId: 'm',
+        categoryName: 'Mercado',
+        total: 300,
+        count: 1,
+      },
+    ]);
     jest
       .mocked(transferRepository.findInRange)
       .mockResolvedValue([
@@ -138,6 +149,7 @@ describe('getMoneyFlowUseCase', () => {
       { accountId: 'payer', name: 'payer', type: 'checking', isActive: true },
       { accountId: 'removed', name: 'removed', type: 'checking', isActive: false },
       { accountId: 'savings', name: 'savings', type: 'savings', isActive: true },
+      { accountId: 'spender', name: 'spender', type: 'checking', isActive: true },
     ]);
   });
 
@@ -167,6 +179,61 @@ describe('getMoneyFlowUseCase', () => {
       ['old', 'new'],
       spMidnight('2026-10-05')
     );
+  });
+
+  describe('bill of a removed card that only matches with what was not purchased', () => {
+    const due = spMidnight('2026-12-07');
+
+    beforeEach(() => {
+      jest
+        .mocked(accountRepository.findAllByUserId)
+        .mockResolvedValue([
+          account('main', 'checking'),
+          account('old', 'credit_card', false),
+          account('new', 'credit_card'),
+        ] as never);
+      jest
+        .mocked(billPaymentOutflowRepository.findInRange)
+        .mockResolvedValue([{ accountId: 'main', amount: 500, date: due }]);
+      jest
+        .mocked(transactionRepository.sumCardBillByDue)
+        .mockResolvedValue([{ accountId: 'old', due, total: 300 }]);
+    });
+
+    const identified = {
+      accountId: 'main',
+      amount: 500,
+      date: due,
+      cardId: 'old',
+      cardName: 'old',
+      dueDate: due,
+    };
+
+    it('matches by the informed amount', async () => {
+      jest
+        .mocked(cardOpenBillRepository.findByUserId)
+        .mockResolvedValue([
+          { accountId: 'old', dueDate: due, amount: 500, informedAt: due },
+        ] as never);
+
+      const result = await getMoneyFlowUseCase('u');
+
+      expect(result.billPayments).toEqual([identified]);
+    });
+
+    it('matches by the purchases plus a predicted installment', async () => {
+      jest
+        .mocked(projectedInstallments)
+        .mockResolvedValue([{ accountId: 'old', due, amount: 200 }] as never);
+
+      const result = await getMoneyFlowUseCase('u');
+
+      expect(result.billPayments).toEqual([identified]);
+      expect(projectedInstallments).toHaveBeenCalledWith('u', [
+        expect.objectContaining({ id: 'old' }),
+        expect.objectContaining({ id: 'new' }),
+      ]);
+    });
   });
 
   it('leaves the card empty when the payment cannot be identified', async () => {

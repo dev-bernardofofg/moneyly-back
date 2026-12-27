@@ -53,6 +53,19 @@ describe('identifyBill', () => {
     });
   });
 
+  it('takes the nearest of two closed bills with the same total', () => {
+    const months = ['2026-11-07', '2026-12-07'].map((date) => ({
+      accountId: 'a',
+      due: day(date),
+      amount: 500,
+    }));
+
+    expect(identifyBill(payment(500), [card('a'), card('b')], months)).toEqual({
+      card: card('a'),
+      dueDate: due,
+    });
+  });
+
   it('keeps a card without closing and due days out of the candidates', () => {
     const bare = { id: 'a', name: 'a', closingDay: null, dueDay: null } as Account;
 
