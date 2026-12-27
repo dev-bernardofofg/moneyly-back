@@ -1,8 +1,9 @@
-import { and, desc, eq, gte, inArray, lt, or } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { transfers } from '@infra/db/schema';
 import type { NewTransfer, Transfer } from '@infra/db/schema.types';
 import type { DbExecutor } from '@modules/financial-period';
+import type { ILinkImportedTransfer } from '../transfer.types';
 import type { ITransferRepository } from './ITransferRepository';
 
 export const transferRepository = {
@@ -77,6 +78,26 @@ export const transferRepository = {
         )
       );
     return rows.flatMap((row) => [row.from, row.to]).filter((id): id is string => Boolean(id));
+  },
+
+  async linkImported(
+    id: string,
+    userId: string,
+    { type, externalId }: ILinkImportedTransfer,
+    executor: DbExecutor = db
+  ): Promise<boolean> {
+    let isUnlinked = isNull(transfers.toExternalId);
+    let data: Partial<NewTransfer> = { toExternalId: externalId };
+    if (type === 'expense') {
+      isUnlinked = isNull(transfers.fromExternalId);
+      data = { fromExternalId: externalId };
+    }
+    const rows = await executor
+      .update(transfers)
+      .set(data)
+      .where(and(eq(transfers.id, id), eq(transfers.userId, userId), isUnlinked))
+      .returning({ id: transfers.id });
+    return rows.length > 0;
   },
 
   async delete(id: string, userId: string): Promise<boolean> {

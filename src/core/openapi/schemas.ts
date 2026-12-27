@@ -416,6 +416,7 @@ export const TransactionImportPreviewSchema = registry.register(
           'transfer',
           'savings',
         ]),
+        // Id do lançamento ou da transferência digitada no app que a linha confirma.
         duplicateOf: z.string().uuid().nullable(),
         // Outra ponta já lançada noutra conta corrente: confirmar com transferOf vira transferência.
         transferOf: z

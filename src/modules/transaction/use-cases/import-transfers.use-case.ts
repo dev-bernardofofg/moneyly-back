@@ -4,9 +4,10 @@ import type { Account } from '@infra/db/schema.types';
 import { validateActiveAccount } from '@modules/account';
 import { transferRepository } from '@modules/transfer';
 import { transactionRepository } from '../repositories/transaction.repository';
-import { TRANSFER_MATCH_WINDOW_MS } from '../transaction.constants';
+import { LINK_NOT_IN_ACCOUNT_MESSAGE, TRANSFER_MATCH_WINDOW_MS } from '../transaction.constants';
 import { savingsDirectionOf } from '../helpers/savings-move';
 import type {
+  IStatementLinkRow,
   StatementRow,
   StatementSavingsRow,
   StatementTransferRow,
@@ -106,6 +107,22 @@ export const convertToTransfer = async (
   );
   await transactionRepository.delete(other.id, userId, executor);
   return transfer;
+};
+
+/**
+ * Confere, sem gravar, que a linha é a ponta desta conta numa transferência já lançada no app.
+ */
+export const assertTransferLink = async (
+  userId: string,
+  account: Account,
+  row: IStatementLinkRow
+) => {
+  const transfer = await transferRepository.findByIdAndUserId(row.duplicateOf, userId);
+  let sideAccountId = transfer?.toAccountId;
+  if (row.type === 'expense') sideAccountId = transfer?.fromAccountId;
+  if (sideAccountId !== account.id || transfer?.amount !== row.amount) {
+    throw new BadRequestError(LINK_NOT_IN_ACCOUNT_MESSAGE);
+  }
 };
 
 /**

@@ -52,8 +52,8 @@ export const confirmImportSchema = z
             categoryId: z.string().uuid('O ID da categoria deve ser um UUID válido.').optional(),
             // Transação da outra conta que é a outra ponta: as duas viram uma transferência.
             transferOf: z.string().uuid('O ID da transação deve ser um UUID válido.').optional(),
-            // Lançamento já existente nesta conta: confirmar liga a linha a ele em vez de criar.
-            duplicateOf: z.string().uuid('O ID da transação deve ser um UUID válido.').optional(),
+            // Lançamento ou transferência já existente nesta conta: confirmar liga a linha a ele em vez de criar.
+            duplicateOf: z.string().uuid('O ID do lançamento deve ser um UUID válido.').optional(),
             // Caixinha que recebe ou devolve o valor: a linha vira transferência, não transação.
             savingsAccountId: z
               .string()

@@ -16,9 +16,11 @@ import { BadRequestError } from '@core/errors';
 import type { Account, NewTransaction } from '@infra/db/schema.types';
 import { logger } from '@core/lib/logger';
 import { financialPeriodService } from '@modules/financial-period';
+import { transferRepository } from '@modules/transfer';
 import { registerImportedBillPayments } from './import-bill-payments.use-case';
 import {
   assertSavingsMove,
+  assertTransferLink,
   assertTransferTarget,
   convertToTransfer,
   moveToSavings,
@@ -27,7 +29,10 @@ import {
 import { periodDateFor } from '../helpers/period-date';
 
 import { transactionRepository } from '../repositories/transaction.repository';
-import { SALARY_CHECKING_ONLY_MESSAGE } from '../transaction.constants';
+import {
+  LINK_NOT_IN_ACCOUNT_MESSAGE,
+  SALARY_CHECKING_ONLY_MESSAGE,
+} from '../transaction.constants';
 import type { ConfirmImportInput, SalaryRecurrenceDay } from '../transaction.types';
 import {
   validateCategoryExistsForUser,
@@ -130,10 +135,17 @@ const confirmImportOnAccount = async (
   for (const item of savingsItems) {
     await assertSavingsMove(userId, account, { ...item, savingsAccountId: item.savingsAccountId! });
   }
+  // O id pode ser de um lançamento ou de uma transferência digitada no app.
+  const transferLinks = new Set<string>();
   for (const item of linkItems) {
     const existing = await transactionRepository.findByIdAndUserId(item.duplicateOf!, userId);
-    if (!existing || existing.accountId !== account.id || existing.type !== item.type) {
-      throw new BadRequestError('O lançamento indicado não pertence a esta conta');
+    if (!existing) {
+      await assertTransferLink(userId, account, { ...item, duplicateOf: item.duplicateOf! });
+      transferLinks.add(item.externalId);
+      continue;
+    }
+    if (existing.accountId !== account.id || existing.type !== item.type) {
+      throw new BadRequestError(LINK_NOT_IN_ACCOUNT_MESSAGE);
     }
   }
 
@@ -192,13 +204,23 @@ const confirmImportOnAccount = async (
 
     // Já lançada no app: a linha confirma o lançamento (id do arquivo + valor real), sem duplicar.
     let linkedCount = 0;
-    for (const item of linkItems) {
-      const wasLinked = await transactionRepository.linkImported(
-        item.duplicateOf!,
-        userId,
-        { externalId: item.externalId, amount: item.amount },
-        tx
-      );
+    for (const { duplicateOf, externalId, amount, type } of linkItems) {
+      let wasLinked: boolean;
+      if (transferLinks.has(externalId)) {
+        wasLinked = await transferRepository.linkImported(
+          duplicateOf!,
+          userId,
+          { type, externalId },
+          tx
+        );
+      } else {
+        wasLinked = await transactionRepository.linkImported(
+          duplicateOf!,
+          userId,
+          { externalId, amount },
+          tx
+        );
+      }
       if (wasLinked) linkedCount++;
     }
 
