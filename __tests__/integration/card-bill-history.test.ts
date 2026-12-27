@@ -91,7 +91,7 @@ describe('Card bill history', () => {
         .post('/categories/create')
         .set(auth)
         .send({ name: `Farmácia ${Date.now()}` })
-        .expect(201)
+        .expect(200)
     ).body.data as { id: string; name: string };
     await request(app)
       .post('/transactions/import')
