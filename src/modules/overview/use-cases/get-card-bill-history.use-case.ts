@@ -19,13 +19,13 @@ import {
   toInstallmentItems,
 } from '../helpers/card-bill-history';
 import { toDueBills } from '../helpers/card-bills';
-import { previousDueOf } from '../helpers/open-bill';
+import { openBillCandidates, pickOpenBill, previousDueOf } from '../helpers/open-bill';
 import { HISTORY_BILLS_BACK } from '../overview.constants';
 import type { CardBillHistory } from '../overview.types';
 
 /**
- * Faturas de um cartão mês a mês, da mais antiga com lançamento até a última parcela prevista, e
- * as compras parceladas que caem nelas. Mesmas fontes e a mesma regra de total do Saldo Livre.
+ * Faturas de um cartão mês a mês, da mais antiga com lançamento ou valor informado até a última com
+ * parcela prevista, valor informado ou a primeira sem pagamento, e as compras parceladas delas. Mesmas fontes e a mesma regra de total do Saldo Livre.
  */
 export const getCardBillHistoryUseCase = async (
   userId: string,
@@ -33,7 +33,8 @@ export const getCardBillHistoryUseCase = async (
 ): Promise<CardBillHistory> => {
   const card = await validateActiveCard(accountId, userId);
   const cards = [card];
-  const openDue = invoiceDueDate(spMidnight(new Date()), card.closingDay!, card.dueDay!);
+  const today = spMidnight(new Date());
+  const openDue = invoiceDueDate(today, card.closingDay!, card.dueDay!);
   const { year, month } = spParts(openDue);
   // Um mês de folga antes da primeira coluna possível.
   const knownFrom = spMidnightOf(year, month - HISTORY_BILLS_BACK - 1, card.dueDay!);
@@ -49,7 +50,16 @@ export const getCardBillHistoryUseCase = async (
   const posted = toInstallmentLines(toBillLines(rows, cards));
   const projected = projectCardInstallments(rows, cards);
   const known = toDueBills(dueTotals);
-  const dues = historyDueDates(card, openDue, dueRangeOf(known).first, dueRangeOf(projected).last);
+  const informed = toInformedBills(openBillRows, [card.id]);
+  // Com a aberta paga, o dashboard passa para a próxima sem pagamento. Da aberta em diante tudo
+  // vence depois de hoje: valor e cobertura não mudam a escolha.
+  const owed = pickOpenBill(openBillCandidates(card, openDue, [], payments), today, today);
+  const dues = historyDueDates(
+    card,
+    openDue,
+    dueRangeOf([...known, ...informed]).first,
+    dueRangeOf([...projected, ...informed, owed]).last
+  );
 
   return {
     accountId: card.id,
@@ -59,7 +69,7 @@ export const getCardBillHistoryUseCase = async (
       known,
       posted,
       projected,
-      informed: toInformedBills(openBillRows, [card.id]),
+      informed,
       payments,
       categoryTotals,
     }),

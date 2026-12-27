@@ -40,15 +40,15 @@ export const historyDueDates = (
   card: Pick<Account, 'dueDay'>,
   openDue: Date,
   firstKnown: Date | null,
-  lastProjected: Date | null
+  lastAhead: Date | null
 ): Date[] => {
   let back = 0;
   if (firstKnown) {
     back = Math.min(HISTORY_BILLS_BACK, Math.max(0, monthsBetween(firstKnown, openDue)));
   }
   let ahead = 0;
-  if (lastProjected) {
-    ahead = Math.min(HISTORY_BILLS_AHEAD, Math.max(0, monthsBetween(openDue, lastProjected)));
+  if (lastAhead) {
+    ahead = Math.min(HISTORY_BILLS_AHEAD, Math.max(0, monthsBetween(openDue, lastAhead)));
   }
   const { year, month } = spParts(openDue);
   return Array.from({ length: back + ahead + 1 }, (_, index) =>

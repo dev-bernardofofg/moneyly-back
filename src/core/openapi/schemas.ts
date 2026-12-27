@@ -596,12 +596,13 @@ export const CardBillHistorySchema = registry.register(
   'CardBillHistory',
   z.object({
     accountId: z.string().uuid(),
-    // Uma fatura por mês, da mais antiga com lançamento até a última parcela prevista.
+    // Uma fatura por mês, da mais antiga com lançamento ou valor informado até a última com parcela
+    // prevista, valor informado ou a primeira sem pagamento.
     bills: z.array(
       z.object({
         dueDate: isoDate,
         // Pelo fechamento do cartão: closed já fechou (paga ou não), open ainda recebe compras,
-        // projected vem depois da aberta e só tem parcelas previstas.
+        // projected vem depois da aberta: parcelas previstas e, se houver, o valor informado.
         status: z.enum(['closed', 'open', 'projected']),
         total: money,
         // Parcelas lançadas mais as previstas; other é o resto do total.
