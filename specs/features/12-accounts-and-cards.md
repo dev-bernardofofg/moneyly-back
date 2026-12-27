@@ -120,7 +120,12 @@ da coluna nova.
   `source` `manual` | `import`.
 - `POST /accounts/:id/bill-payment {dueDate}` marca; `DELETE /accounts/:id/bill-payment/:dueDate`
   volta para pendente. A data vira o vencimento real mais próximo do cartão.
-- `GET /overview/card-bills` traz `dueDate` (vencimento dentro do período) e `payment`.
+- `GET /overview/card-bills` traz `dueDate` (vencimento dentro do período), `closingDate` (fechamento
+  dessa fatura; `null` sem vencimento) e `payment`.
+- `GET /overview/card-bills/history` traz, por fatura, `categories` (compras menos estornos mais as
+  parcelas previstas, na mesma regra de `GET /overview/card-bills`) e `projected` (parcelas
+  previstas, já dentro de `total` e das categorias). Com valor informado maior que o conhecido,
+  `categories` soma menos que `total`.
 - Import: o front manda as linhas `bill_payment` do preview em `billPayments` (importadas ou não).
   Extrato do cartão (crédito) quita a fatura do próprio cartão; extrato da conta (débito) só marca
   com um cartão ativo ou com valor igual ao total de uma fatura. Sem certeza, não marca.
