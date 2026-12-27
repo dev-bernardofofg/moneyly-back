@@ -75,6 +75,14 @@ describe('getMoneyFlowUseCase', () => {
     );
   });
 
+  it('does not read the bills when none was paid', async () => {
+    await getMoneyFlowUseCase('u');
+
+    expect(transactionRepository.sumCardBillByDue).not.toHaveBeenCalled();
+    expect(projectedInstallments).not.toHaveBeenCalled();
+    expect(cardOpenBillRepository.findByUserId).not.toHaveBeenCalled();
+  });
+
   it('splits income from expenses', async () => {
     jest.mocked(transactionRepository.sumFlowByAccountAndCategory).mockResolvedValue([
       {

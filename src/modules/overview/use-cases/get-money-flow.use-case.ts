@@ -7,6 +7,7 @@ import {
   cardOpenBillRepository,
   toInformedBills,
 } from '@modules/account';
+import type { BillAmount } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import { projectedInstallments, transactionRepository } from '@modules/transaction';
 import { transferRepository } from '@modules/transfer';
@@ -33,22 +34,29 @@ export const getMoneyFlowUseCase = async (
   const accounts = await accountRepository.findAllByUserId(userId);
   // Removidos entram: o pagamento pode ser de um cartão que já saiu.
   const cards = accounts.filter((account) => account.type === 'credit_card');
-  const cardIds = cards.map((card) => card.id);
-  const { year, month, day } = spParts(period.startDate);
-  const billsFrom = spMidnightOf(year, month - MONEY_FLOW_BILL_MONTHS_BACK, day);
-  const [rows, transfers, outflows, dueTotals, installments, openBillRows] = await Promise.all([
+  const [rows, transfers, outflows] = await Promise.all([
     transactionRepository.sumFlowByAccountAndCategory(userId, period.id),
     transferRepository.findInRange(userId, period.startDate, period.endDate),
     billPaymentOutflowRepository.findInRange(userId, period.startDate, period.endDate),
-    transactionRepository.sumCardBillByDue(userId, cardIds, billsFrom),
-    projectedInstallments(userId, cards),
-    cardOpenBillRepository.findByUserId(userId),
   ]);
-  const bills = settleableBills(
-    toDueBills(dueTotals),
-    installments,
-    toInformedBills(openBillRows, cardIds)
-  );
+
+  // Sem pagamento não há o que identificar, e as parcelas previstas leem todas as faturas já importadas.
+  let bills: BillAmount[] = [];
+  if (outflows.length > 0) {
+    const cardIds = cards.map((card) => card.id);
+    const { year, month, day } = spParts(period.startDate);
+    const billsFrom = spMidnightOf(year, month - MONEY_FLOW_BILL_MONTHS_BACK, day);
+    const [dueTotals, installments, openBillRows] = await Promise.all([
+      transactionRepository.sumCardBillByDue(userId, cardIds, billsFrom),
+      projectedInstallments(userId, cards),
+      cardOpenBillRepository.findByUserId(userId),
+    ]);
+    bills = settleableBills(
+      toDueBills(dueTotals),
+      installments,
+      toInformedBills(openBillRows, cardIds)
+    );
+  }
 
   const movedIds = new Set([
     ...rows.map((row) => row.accountId),
