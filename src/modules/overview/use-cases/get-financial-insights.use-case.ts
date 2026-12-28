@@ -161,8 +161,8 @@ export const getFinancialInsightsUseCase = async (
   // Em andamento: as contas recorrentes que ainda vão cair entram na previsão de gasto. Com um
   // período fechado escolhido, a previsão é a da coluna aberta do histórico.
   let forecastId: string | null = null;
-  const openInWindow = periods.find((item) => item.isOpen);
-  if (openInWindow) forecastId = openInWindow.id;
+  // Pelo id: um período antigo sobreposto também pode constar como aberto.
+  if (periods.some((item) => item.id === current.id)) forecastId = current.id;
   if (isOpen) forecastId = period.id;
   const [totals, projection, samePoint] = await Promise.all([
     transactionRepository.sumByPeriodAndCategory(userId, fetchedIds),

@@ -490,6 +490,16 @@ describe('forecast of the open period in the history', () => {
     expect(getPeriodProjectionUseCase).toHaveBeenCalledWith('u', 'dec');
   });
 
+  it('forecasts the current period even with an older open one overlapping it', async () => {
+    storedPeriods(december, period('overlap', '2026-11-20', '2026-12-31'), november);
+    choose(november);
+
+    const { history } = await getFinancialInsightsUseCase('u', 'nov');
+
+    expect(history.at(-1)).toMatchObject({ periodId: 'dec', projectedExpense: 35000 });
+    expect(getPeriodProjectionUseCase).toHaveBeenCalledWith('u', 'dec');
+  });
+
   it('reads no projection without the open period in the window', async () => {
     const april = period('apr', '2026-04-05', '2026-05-05');
     storedPeriods(
