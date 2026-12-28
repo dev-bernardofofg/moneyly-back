@@ -8,6 +8,7 @@ import {
   MonthlySummaryItemSchema,
   TransactionImportPreviewSchema,
   TransactionImportResultSchema,
+  TransactionListItemSchema,
   TransactionListSummarySchema,
   TransactionSchema,
   TransactionSummarySchema,
@@ -54,7 +55,7 @@ route({
   tag: 'Transactions',
   summary: 'Listar transações (paginado)',
   query: transactionsListQuery,
-  ok: ok(wrapPaginatedWithSummary(TransactionSchema, TransactionListSummarySchema)),
+  ok: ok(wrapPaginatedWithSummary(TransactionListItemSchema, TransactionListSummarySchema)),
 });
 route({
   method: 'put',

@@ -8,8 +8,8 @@ import { computeSpendingStats } from '../helpers/spending-stats';
 import { transactionRepository } from '../repositories/transaction.repository';
 import type {
   CardUnpostedRow,
+  ITransactionListRow,
   TransactionFilters,
-  TransactionWithCategory,
 } from '../transaction.types';
 import { cardUnposted } from './card-unposted.use-case';
 
@@ -25,7 +25,7 @@ const unpostedOf = async (
 };
 
 export const getTransactionListUseCase = async (userId: string, filters: TransactionFilters) => {
-  let postedRead: Promise<TransactionWithCategory[]> = Promise.resolve([]);
+  let postedRead: Promise<ITransactionListRow[]> = Promise.resolve([]);
   if (!isUnpostedCategory(filters.category)) {
     postedRead = transactionRepository.findByUserId(userId, filters);
   }

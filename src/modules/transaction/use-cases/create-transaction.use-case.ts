@@ -55,6 +55,7 @@ const createOnAccount = async (userId: string, transaction: ITransaction, accoun
     recurringTransactionId,
     accountId: account.id,
     idempotencyKey: transaction.idempotencyKey,
+    tags: transaction.tags,
   });
   if (!created) {
     // Dois envios com a mesma chave chegaram juntos e o outro gravou primeiro.

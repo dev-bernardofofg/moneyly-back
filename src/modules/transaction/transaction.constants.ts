@@ -103,6 +103,16 @@ export const PLACE_CONNECTORS = ['de', 'da', 'do', 'das', 'dos', 'e'];
 // Primeira letra, a que vem depois de "&" e as iniciais com ponto: "C&A", "J.R.", "Amazon.com".
 export const PLACE_CAPITAL_POSITIONS = /(^|&|\.(?=\p{L}(?!\p{L})))(\p{L})/gu;
 
+// Como o extrato escreve cada forma de pagamento no começo do título.
+export const PIX_TITLE =
+  /^(?:pix (?:enviado|recebido)|transfer[êe]ncia (?:enviada|recebida) pelo pix)\b/i;
+export const DEBIT_PURCHASE_TITLE = /^compra no d[ée]bito\b/i;
+export const BOLETO_PAYMENT_TITLE = /^pagamento de boleto\b/i;
+export const REFUND_TITLE = /^estorno\b/i;
+
+export const MAX_TAGS = 5;
+export const MAX_TAG_LENGTH = 20;
+
 export const TRANSACTION_BASE_SELECT = {
   id: transactions.id,
   periodId: transactions.periodId,
@@ -117,4 +127,12 @@ export const TRANSACTION_BASE_SELECT = {
   createdAt: transactions.createdAt,
   updatedAt: transactions.updatedAt,
   category: { id: categories.id, name: categories.name },
+} as const;
+
+export const TRANSACTION_LIST_SELECT = {
+  ...TRANSACTION_BASE_SELECT,
+  externalId: transactions.externalId,
+  titleEdited: transactions.titleEdited,
+  billDueDate: transactions.billDueDate,
+  tags: transactions.tags,
 } as const;

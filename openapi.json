@@ -111,6 +111,66 @@
           "category"
         ]
       },
+      "TransactionListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "displayTitle": {
+                "type": "string",
+                "description": "Título sem o texto do banco; igual a title quando foi a pessoa que escreveu"
+              },
+              "paymentMethod": {
+                "type": "string",
+                "nullable": true,
+                "enum": [
+                  "pix",
+                  "debit",
+                  "boleto",
+                  "refund"
+                ]
+              },
+              "installment": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "number": {
+                    "type": "integer"
+                  },
+                  "total": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "number",
+                  "total"
+                ]
+              },
+              "billDueDate": {
+                "type": "string",
+                "nullable": true,
+                "example": "2026-05-17T00:00:00.000Z"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "displayTitle",
+              "paymentMethod",
+              "installment",
+              "billDueDate",
+              "tags"
+            ]
+          }
+        ]
+      },
       "Category": {
         "type": "object",
         "properties": {
@@ -12917,6 +12977,15 @@
                   "date": {
                     "type": "string"
                   },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20
+                    },
+                    "maxItems": 5
+                  },
                   "idempotencyKey": {
                     "type": "string",
                     "minLength": 1,
@@ -13187,7 +13256,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Transaction"
+                        "$ref": "#/components/schemas/TransactionListItem"
                       }
                     },
                     "pagination": {
@@ -13424,6 +13493,15 @@
                   },
                   "date": {
                     "type": "string"
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20
+                    },
+                    "maxItems": 5
                   },
                   "recurringTransactionId": {
                     "type": "string",

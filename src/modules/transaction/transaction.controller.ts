@@ -2,6 +2,7 @@ import { parseTransactionDate } from '@core/helpers/dates';
 import { ResponseHandler } from '@core/helpers/response-handler';
 import type { PaginationParams } from '@core/helpers/pagination.types';
 import { buildTransactionsCsv } from './helpers/transaction-csv';
+import { toTransactionListItem } from './helpers/transaction-list-item';
 import { buildTransactionDateRange, buildTransactionFilters } from './helpers/transaction-filters';
 import type { TransactionFiltersQuery, UpdateTransactionData } from './transaction.types';
 import { asyncHandler } from '@core/middlewares/async-handler';
@@ -20,7 +21,8 @@ import { confirmTransactionImportUseCase } from './use-cases/confirm-transaction
 import { previewTransactionImportUseCase } from './use-cases/preview-transaction-import.use-case';
 
 export const createTransaction = asyncHandler<AuthRequest>(async (req, res) => {
-  const { type, title, amount, category, description, date, accountId, idempotencyKey } = req.body;
+  const { type, title, amount, category, description, date, accountId, idempotencyKey, tags } =
+    req.body;
 
   const newTransaction = await createTransactionUseCase(req.user.id, {
     type,
@@ -31,6 +33,7 @@ export const createTransaction = asyncHandler<AuthRequest>(async (req, res) => {
     date,
     accountId,
     idempotencyKey,
+    tags,
   });
   return ResponseHandler.created(res, newTransaction, 'Transação criada com sucesso');
 });
@@ -60,7 +63,7 @@ export const getTransactions = asyncHandler<AuthRequest>(async (req, res) => {
   if (pagination && paginatedResult) {
     return ResponseHandler.paginated(
       res,
-      paginatedResult.data,
+      paginatedResult.data.map(toTransactionListItem),
       paginatedResult.pagination,
       'Transações recuperadas com sucesso',
       { summary: transactionSummary }
@@ -70,7 +73,7 @@ export const getTransactions = asyncHandler<AuthRequest>(async (req, res) => {
   return ResponseHandler.success(
     res,
     {
-      data: summary.transactions,
+      data: summary.transactions.map(toTransactionListItem),
       pagination: {
         page: 1,
         limit: summary.transactions.length,
@@ -89,8 +92,17 @@ export const updateTransaction = asyncHandler<AuthRequest>(async (req, res) => {
   const { id } = req.params;
   if (!id) throw new BadRequestError('ID da transação não fornecido');
 
-  const { type, title, amount, category, description, date, accountId, recurringTransactionId } =
-    req.body;
+  const {
+    type,
+    title,
+    amount,
+    category,
+    description,
+    date,
+    accountId,
+    recurringTransactionId,
+    tags,
+  } = req.body;
 
   const updateData: UpdateTransactionData = {};
   // 'yyyy-MM-dd' em new Date vira meia-noite UTC = dia anterior em SP
@@ -105,6 +117,8 @@ export const updateTransaction = asyncHandler<AuthRequest>(async (req, res) => {
   if (recurringTransactionId !== undefined) {
     updateData.recurringTransactionId = recurringTransactionId;
   }
+
+  if (tags) updateData.tags = tags;
 
   const transaction = await updateTransactionUseCase(id, req.user.id, updateData);
   return ResponseHandler.success(res, transaction, 'Transação atualizada com sucesso');
