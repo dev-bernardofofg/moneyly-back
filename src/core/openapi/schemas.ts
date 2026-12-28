@@ -352,10 +352,12 @@ export const FinancialInsightsSchema = registry.register(
         expense: z.number(),
         projectedExpense: z.number(),
         isSelected: z.boolean(),
-        // Vale para a média: fechado, inteiro e com extrato em dia.
-        comparable: z.boolean(),
-        // Corte do extrato quando está atrasado.
-        dataThrough: isoDate.nullable(),
+        comparable: z
+          .boolean()
+          .openapi({ description: 'Vale para a média: fechado, inteiro e com extrato em dia' }),
+        dataThrough: isoDate
+          .nullable()
+          .openapi({ description: 'Corte do extrato quando está atrasado' }),
         isOpen: z.boolean(),
         // Da maior para a menor. `categoryId` não é uuid: "Não detalhado" usa `card-unposted`.
         categories: z.array(

@@ -343,13 +343,11 @@ export interface InsightPeriod extends IPeriodStatus {
 }
 
 export interface BuildPeriodInsightsInput {
-  /** Janela exibida, do mais antigo ao mais novo. */
+  // Janela exibida, do mais antigo ao mais novo.
   periods: InsightPeriod[];
-  // Períodos da média, já escolhidos: podem estar fora da janela.
   averageIds: string[];
   selectedId: string;
   totals: PeriodCategoryTotal[];
-  // Parte sem lançamento das faturas, fora de `totals`.
   unposted: PeriodCategoryTotal[];
   /** Contas recorrentes ainda previstas no período selecionado. */
   upcomingExpense: number;

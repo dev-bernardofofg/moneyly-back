@@ -1110,11 +1110,13 @@
                   "type": "boolean"
                 },
                 "comparable": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "description": "Vale para a média: fechado, inteiro e com extrato em dia"
                 },
                 "dataThrough": {
                   "type": "string",
                   "nullable": true,
+                  "description": "Corte do extrato quando está atrasado",
                   "example": "2026-05-17T00:00:00.000Z"
                 },
                 "isOpen": {
