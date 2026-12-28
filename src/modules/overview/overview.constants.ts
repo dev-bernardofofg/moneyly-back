@@ -40,6 +40,8 @@ export const PLACE_BRANDS = [
   { name: 'Uber', pattern: /\buber(?:rides|trip|eats)?\b/i },
   { name: '99Food', pattern: /\b99 ?food/i },
   { name: 'iFood', pattern: /\bif(?:oo)?d\b/i },
+  { name: 'YouTube', pattern: /\byou ?tube/i },
+  { name: 'GitHub', pattern: /\bgit ?hub/i },
 ];
 export const PLACE_LONG_NUMBER = /\d{6,}/g;
 // Parêntese que o limite de tamanho do título deixou aberto.
