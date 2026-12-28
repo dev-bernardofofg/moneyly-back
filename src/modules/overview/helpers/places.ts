@@ -1,0 +1,32 @@
+import type { IPlaceRow } from '@modules/transaction';
+import { PLACES_LIMIT } from '../overview.constants';
+import type { IPlace } from '../overview.types';
+import { placeName } from './place-name';
+
+const placeKey = (name: string): string =>
+  name
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+export const groupPlaces = (rows: IPlaceRow[]): IPlace[] => {
+  const places = new Map<string, IPlace>();
+  for (const { title, type, accountType, amount } of rows) {
+    const isRefund = type === 'income' && accountType === 'credit_card';
+    if (type === 'income' && !isRefund) continue;
+    const name = placeName(title);
+    const key = placeKey(name);
+    let place = places.get(key);
+    if (!place) place = { name, amount: 0, count: 0 };
+    places.set(key, place);
+    if (isRefund) place.amount -= amount;
+    else {
+      place.amount += amount;
+      place.count += 1;
+    }
+  }
+  return [...places.values()]
+    .filter((place) => place.amount > 0)
+    .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'pt-BR'))
+    .slice(0, PLACES_LIMIT);
+};

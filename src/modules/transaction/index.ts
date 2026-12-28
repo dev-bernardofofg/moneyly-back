@@ -23,10 +23,12 @@ export type {
   IAccountFlowRow,
   IFlowRow,
   IPeriodAccount,
+  IPlaceRow,
   PeriodCategoryTotal,
 } from './repositories/ITransactionRepository';
 export {
   INSTALLMENT_MARK,
+  RECEIVER_BANK,
   SAVINGS_DEPOSIT_TITLE,
   SAVINGS_WITHDRAW_TITLE,
 } from './transaction.constants';

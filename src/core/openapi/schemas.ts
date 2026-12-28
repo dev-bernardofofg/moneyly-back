@@ -657,6 +657,12 @@ export const CardBillHistorySchema = registry.register(
   })
 );
 
+export const InsightPlacesSchema = registry.register(
+  'InsightPlaces',
+  // Da maior soma para a menor. `amount` já vem sem os estornos de cartão; `count` conta só saídas.
+  z.array(z.object({ name: z.string(), amount: money, count: z.number().int() }))
+);
+
 const moneyFlowCategory = z.object({
   accountId: z.string().uuid(),
   categoryId: z.string().uuid(),

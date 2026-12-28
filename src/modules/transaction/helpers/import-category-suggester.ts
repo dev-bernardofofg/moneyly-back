@@ -6,7 +6,7 @@ import type {
   SuggestionRule,
   TransactionType,
 } from '../transaction.types';
-import { MIN_SHARED_WORDS } from '../transaction.constants';
+import { MIN_SHARED_WORDS, RECEIVER_BANK } from '../transaction.constants';
 
 // Ruído de descrição bancária: não diz nada sobre o que foi comprado.
 const NOISE = new Set([
@@ -279,11 +279,6 @@ const normalize = (text: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z\s]/g, ' ');
-
-// "Transferência enviada pelo Pix FULANO - MERCADO PAGO IP LTDA. (0323)": depois do nome vem o banco
-// de quem recebe, igual para pessoas diferentes e às vezes com cara de loja ("mercado").
-const RECEIVER_BANK =
-  /^(transfer[êe]ncia (?:enviada|recebida)(?: pelo pix)?(?:\s-)?\s+.+?)\s-\s.*$/i;
 
 // Tokens significativos: sem números, datas, ruído bancário e palavras de 1-2 letras.
 export const significantTokens = (title: string): string[] =>

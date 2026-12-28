@@ -49,6 +49,7 @@ import type {
   IBillCategoryTotal,
   IAccountFlowRow,
   IPeriodAccount,
+  IPlaceRow,
   ITransactionRepository,
   LinkedTransactionRow,
   PeriodCategoryTotal,
@@ -413,6 +414,25 @@ export const transactionRepository = {
         categories.name
       );
     return rows.map((row) => ({ ...row, periodId: row.periodId!, total: Number(row.total) }));
+  },
+
+  async findCategoryRows(
+    userId: string,
+    periodId: string,
+    categoryId: string
+  ): Promise<IPlaceRow[]> {
+    const conditions = buildTransactionConditions(userId, { periodId, category: categoryId });
+    return db
+      .select({
+        title: transactions.title,
+        type: transactions.type,
+        accountType: accounts.type,
+        amount: transactions.amount,
+      })
+      .from(transactions)
+      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+      .where(and(...conditions))
+      .orderBy(...buildTransactionOrder());
   },
 
   async findFirstCheckingExpenseDate(userId: string, periodId: string): Promise<Date | null> {

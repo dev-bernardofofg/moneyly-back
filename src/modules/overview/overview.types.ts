@@ -470,6 +470,17 @@ export interface CashCalendar {
   coverage: Date;
 }
 
+export interface IPlace {
+  name: string;
+  amount: number;
+  count: number;
+}
+
+export interface IInsightPlacesQuery {
+  periodId: string;
+  categoryId: string;
+}
+
 export interface IMoneyFlowAccount {
   accountId: string;
   name: string;

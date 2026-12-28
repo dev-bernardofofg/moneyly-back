@@ -6,6 +6,7 @@ import { lastDayOf } from '@modules/financial-period';
 import type {
   CardBillHistoryQuery,
   DashboardOverviewRequest,
+  IInsightPlacesQuery,
   PeriodIdQuery,
 } from './overview.types';
 import { getAvailablePeriodsUseCase } from './use-cases/get-available-periods.use-case';
@@ -15,6 +16,7 @@ import { getDashboardOverviewUseCase } from './use-cases/get-dashboard-overview.
 import { getDashboardPreviewsUseCase } from './use-cases/get-dashboard-previews.use-case';
 import { getFinancialInsightsUseCase } from './use-cases/get-financial-insights.use-case';
 import { getFreeBalanceUseCase } from './use-cases/get-free-balance.use-case';
+import { getInsightPlacesUseCase } from './use-cases/get-insight-places.use-case';
 import { getMoneyFlowUseCase } from './use-cases/get-money-flow.use-case';
 import { getPeriodTransactionsUseCase } from './use-cases/get-period-transactions.use-case';
 
@@ -74,6 +76,12 @@ export const getFinancialInsights = asyncHandler<AuthRequest>(async (req, res) =
   const { periodId } = req.query as PeriodIdQuery;
   const insights = await getFinancialInsightsUseCase(req.user.id, periodId);
   return ResponseHandler.success(res, insights, 'Insights financeiros gerados com sucesso');
+});
+
+export const getInsightPlaces = asyncHandler<AuthRequest>(async (req, res) => {
+  const { periodId, categoryId } = req.query as unknown as IInsightPlacesQuery;
+  const places = await getInsightPlacesUseCase(req.user.id, periodId, categoryId);
+  return ResponseHandler.success(res, places, 'Lugares da categoria recuperados com sucesso');
 });
 
 export const getForecast = asyncHandler<AuthRequest>(async (req, res) => {

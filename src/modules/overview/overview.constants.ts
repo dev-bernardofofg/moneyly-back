@@ -18,3 +18,26 @@ export const PREVIOUS_BALANCE_PERIODS = 3;
 
 // Dia sem registro (cron que falhou) usa o de até tantos dias antes.
 export const SNAPSHOT_TOLERANCE_DAYS = 3;
+
+export const PLACES_LIMIT = 5;
+
+// Texto que o banco põe antes do nome. Valem depois de juntar os espaços repetidos.
+export const PLACE_BANK_PREFIXES = [
+  /^transfer[êe]ncia (?:enviada|recebida)(?: pelo pix)?(?: -)? /i,
+  /^pix (?:enviado|recebido): ?(?:cp ?: ?\d+-)?/i,
+  /^compra no d[ée]bito:? (?:no estabelecimento |via nupay )?/i,
+  /^pagamento de boleto(?: efetuado)?(?: -|:)? /i,
+];
+// Antes do "*" vem o intermediário, e a loja vem depois; nos demais nomes é o contrário.
+export const PLACE_INTERMEDIARY = /^(?:dl|mp|pg|pag|ebn|ppro|mep|mlp)$/i;
+// Marcas que aparecem escritas de vários jeitos.
+export const PLACE_BRANDS = [
+  { name: 'Uber', pattern: /\buber(?:rides|trip|eats)?\b/i },
+  { name: '99Food', pattern: /\b99 ?food/i },
+  { name: 'iFood', pattern: /\bif(?:oo)?d\b/i },
+];
+export const PLACE_LONG_NUMBER = /\d{6,}/g;
+export const PLACE_EDGE_DASH = /^- ?| ?-$/g;
+export const PLACE_COMPANY_SUFFIX = /^(?:ltda|me|sa|eireli)\.?$/i;
+export const PLACE_GLUED_WORDS = /(\p{Ll})(\p{Lu})/gu;
+export const PLACE_CONNECTORS = ['de', 'da', 'do', 'das', 'dos'];
