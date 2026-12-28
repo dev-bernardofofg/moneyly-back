@@ -51,6 +51,7 @@ route({
   tag: 'Overview',
   summary: 'Onde o dinheiro de uma categoria foi gasto no período: até 5 lugares',
   query: insightPlacesQuerySchema,
+  errors: [404],
   ok: ok(wrapSuccess(InsightPlacesSchema)),
 });
 route({
