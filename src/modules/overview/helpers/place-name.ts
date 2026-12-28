@@ -8,14 +8,21 @@ import {
   PLACE_GLUED_WORDS,
   PLACE_INTERMEDIARY,
   PLACE_LONG_NUMBER,
+  PLACE_REFUND,
 } from '../overview.constants';
 
 const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
+const withoutPrefixes = (text: string): string =>
+  PLACE_BANK_PREFIXES.reduce((rest, prefix) => rest.replace(prefix, ''), text);
+
 const withoutBankText = (title: string): string => {
-  const unbanked = collapse(title).replace(RECEIVER_BANK, '$1');
-  const text = collapse(unbanked.replace(INSTALLMENT_MARK, ' '));
-  return PLACE_BANK_PREFIXES.reduce((rest, prefix) => rest.replace(prefix, ''), text);
+  const store = collapse(title).replace(PLACE_REFUND, '$1');
+  const text = collapse(store.replace(INSTALLMENT_MARK, ' '));
+  const name = withoutPrefixes(text.replace(RECEIVER_BANK, '$1'));
+  if (name) return name;
+  // Em "Pix - ANA LIMA", sem banco no fim, o corte do banco levaria o próprio nome.
+  return withoutPrefixes(text);
 };
 
 const placeSide = (text: string): string => {

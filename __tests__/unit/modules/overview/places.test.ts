@@ -36,6 +36,12 @@ describe('groupPlaces', () => {
     expect(groupPlaces(rows)).toEqual([{ name: 'Loja Azul', amount: 2000, count: 1 }]);
   });
 
+  it('takes the refund the bill import writes off its store', () => {
+    const rows = [bought('Loja Exemplo', 3000), refunded('Estorno de "Loja Exemplo"', 1000)];
+
+    expect(groupPlaces(rows)).toEqual([{ name: 'Loja Exemplo', amount: 2000, count: 1 }]);
+  });
+
   it('ignores money received in a checking account', () => {
     const received: IPlaceRow = { ...bought('Loja Azul', 1000), type: 'income' };
 

@@ -21,6 +21,12 @@ describe('placeName', () => {
     ['LOJA AZUL 1234567 ME', 'Loja Azul'],
     ['Resgate de empréstimo', 'Resgate de empréstimo'],
     ['Pix enviado', 'Pix enviado'],
+    ['Estorno de "Loja Exemplo"', 'Loja Exemplo'],
+    ['Estorno de “Loja Exemplo”', 'Loja Exemplo'],
+    ['Estorno de "DL*UberRides"', 'Uber'],
+    ['Pagamento de boleto efetuado', 'Pagamento de boleto efetuado'],
+    ['Transferência enviada pelo Pix', 'Transferência enviada pelo Pix'],
+    ['Transferência enviada pelo Pix - ANA LIMA', 'Ana Lima'],
   ])('reads "%s" as "%s"', (title, name) => {
     expect(placeName(title)).toBe(name);
   });

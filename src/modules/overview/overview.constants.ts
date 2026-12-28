@@ -22,12 +22,15 @@ export const SNAPSHOT_TOLERANCE_DAYS = 3;
 export const PLACES_LIMIT = 5;
 
 // Texto que o banco põe antes do nome. Valem depois de juntar os espaços repetidos.
+// Cada um engole o texto inteiro quando não há nome depois: sobra vazio, e vale o título.
 export const PLACE_BANK_PREFIXES = [
-  /^transfer[êe]ncia (?:enviada|recebida)(?: pelo pix)?(?: -)? /i,
-  /^pix (?:enviado|recebido): ?(?:cp ?: ?\d+-)?/i,
-  /^compra no d[ée]bito:? (?:no estabelecimento |via nupay )?/i,
-  /^pagamento de boleto(?: efetuado)?(?: -|:)? /i,
+  /^transfer[êe]ncia (?:enviada|recebida)(?: pelo pix)?(?: -)?(?: |$)/i,
+  /^pix (?:enviado|recebido)(?:: ?(?:cp ?: ?\d+-)?|$)/i,
+  /^compra no d[ée]bito:?(?: no estabelecimento| via nupay)?(?: |$)/i,
+  /^pagamento de boleto(?: efetuado)?(?: -|:)?(?: |$)/i,
 ];
+// A importação da fatura grava o estorno como 'Estorno de "Loja"': o lugar é o que está nas aspas.
+export const PLACE_REFUND = /^estorno de ["“]([^"”]*)["”]?/i;
 // Antes do "*" vem o intermediário, e a loja vem depois; nos demais nomes é o contrário.
 export const PLACE_INTERMEDIARY = /^(?:dl|mp|pg|pag|ebn|ppro|mep|mlp)$/i;
 // Marcas que aparecem escritas de vários jeitos.
