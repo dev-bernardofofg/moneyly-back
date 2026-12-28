@@ -69,8 +69,9 @@ export const WRONG_ACCOUNT_TYPE = {
 // Texto que o banco põe antes do nome. Valem depois de juntar os espaços repetidos.
 // Cada um engole o texto inteiro quando não há nome depois: sobra vazio, e vale o título.
 export const PLACE_BANK_PREFIXES = [
+  /^estorno - /i,
   /^transfer[êe]ncia (?:enviada|recebida)(?: pelo pix)?(?: -)?(?: |$)/i,
-  /^pix (?:enviado|recebido)(?:: ?(?:cp ?: ?\d+-)?| |$)/i,
+  /^pix (?:enviado|recebido)(?:: ?(?:cp ?: ?\d+-|\d+ (?=\d))?| |$)/i,
   /^compra no d[ée]bito:?(?: no estabelecimento| via nupay)?(?: |$)/i,
   /^pagamento de boleto(?: efetuado)?(?: -|:)?(?: |$)/i,
   // Raiz de CNPJ antes do nome.
