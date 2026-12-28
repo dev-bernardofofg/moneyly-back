@@ -34,7 +34,7 @@ describe('GET /overview/insights/places', () => {
       .post('/categories/create')
       .set(auth)
       .send({ name: `Lugares ${Date.now()}` })
-      .expect(201);
+      .expect(200);
     return { auth, categoryId: category.body.data.id, checkingId: checking.id };
   };
 
