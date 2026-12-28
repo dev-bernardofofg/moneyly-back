@@ -148,6 +148,16 @@ export function buildPeriodInsights({
     })
     .sort((a, b) => b.amount - a.amount);
 
+  // Tinha gasto na média e não tem no escolhido: a janela do histórico pode nem mostrar.
+  const zeroedCategories = [...byCategory.entries()]
+    .filter(([, entry]) => entry.amount <= 0)
+    .flatMap(([categoryId, { name, previousTotal }]) => {
+      const averageAmount = averageOf(previousTotal);
+      if (!averageAmount || averageAmount < 0) return [];
+      return [{ categoryId, name, averageAmount }];
+    })
+    .sort((a, b) => b.averageAmount - a.averageAmount);
+
   return {
     period: {
       id: selected.id,
@@ -188,5 +198,6 @@ export function buildPeriodInsights({
       };
     }),
     categories,
+    zeroedCategories,
   };
 }

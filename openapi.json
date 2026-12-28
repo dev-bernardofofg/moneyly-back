@@ -1214,13 +1214,36 @@
                 "signal"
               ]
             }
+          },
+          "zeroedCategories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "categoryId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "averageAmount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "categoryId",
+                "name",
+                "averageAmount"
+              ]
+            }
           }
         },
         "required": [
           "period",
           "spending",
           "history",
-          "categories"
+          "categories",
+          "zeroedCategories"
         ]
       },
       "SubscriptionCandidate": {

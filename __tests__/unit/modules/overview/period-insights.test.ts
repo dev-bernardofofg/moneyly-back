@@ -236,6 +236,32 @@ describe('buildPeriodInsights', () => {
     });
   });
 
+  it('lists what the average had and the period did not, even from outside the window', () => {
+    const r = build({
+      ...closedInput,
+      periods: [period('p2', 7), period('p3', 8)],
+      totals: [
+        ...totals,
+        row('p1', 'expense', 'viagem', 90000),
+        // Estorno maior que as compras no escolhido: também não é gasto dele.
+        row('p2', 'expense', 'roupa', 30000, 'credit_card'),
+        row('p3', 'income', 'roupa', 5000, 'credit_card'),
+        // Média zerada ou negativa: não mudou nada.
+        row('p2', 'income', 'casa', 8000, 'credit_card'),
+      ],
+    });
+
+    expect(r.zeroedCategories).toEqual([
+      { categoryId: 'viagem', name: 'viagem', averageAmount: 45000 },
+      { categoryId: 'lazer', name: 'lazer', averageAmount: 20000 },
+      { categoryId: 'roupa', name: 'roupa', averageAmount: 15000 },
+    ]);
+  });
+
+  it('has no zeroed category without an average', () => {
+    expect(build({ ...closedInput, averageIds: [] }).zeroedCategories).toEqual([]);
+  });
+
   it('averages a period that is outside the window', () => {
     const r = build({ ...closedInput, periods: [period('p3', 8)], averageIds: ['p1', 'p2'] });
 
