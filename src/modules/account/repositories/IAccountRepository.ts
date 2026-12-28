@@ -8,6 +8,7 @@ export type AccountUpdate = Partial<
     | 'closingDay'
     | 'dueDay'
     | 'creditLimit'
+    | 'lastImportDueDate'
     | 'isActive'
     | 'openingBalance'
     | 'openingBalanceDate'

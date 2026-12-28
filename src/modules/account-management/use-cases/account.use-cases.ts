@@ -24,6 +24,7 @@ import type {
   UpdateAccountInput,
 } from '../account-management.types';
 import { moveBillPayments } from '../helpers/move-bill-payments';
+import { movedImportDue } from '../helpers/move-import-due';
 import { planOpenBillMove } from '../helpers/move-open-bills';
 import { openBillOf } from '../helpers/open-bill-view';
 import { applyBillingPeriods, planBillingPeriods } from '../helpers/reassign-billing-periods';
@@ -190,6 +191,8 @@ const updateAccount = async (id: string, userId: string, data: UpdateAccountInpu
   const card: Account = { ...account };
   if (data.closingDay !== undefined) card.closingDay = data.closingDay;
   if (data.dueDay !== undefined) card.dueDay = data.dueDay;
+  const importDue = movedImportDue(account, card);
+  if (importDue) changes.lastImportDueDate = importDue;
   // Períodos antes da transação: criá-los pega a trava da linha do tempo em outra conexão.
   const billing = await planBillingPeriods(userId, account, card);
   const openBills = await planOpenBillMove(userId, account, card);
