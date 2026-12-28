@@ -389,14 +389,11 @@ export interface IInsightPeriodsInput {
 }
 
 export interface IInsightPeriods {
-  // Janela exibida.
   periods: InsightPeriod[];
   averageIds: string[];
-  // Janela mais média: o que a soma por categoria busca.
   fetchedIds: string[];
   unposted: Map<string, CardUnpostedRow[]>;
   accounts: Account[];
-  // Só quando vale para a média.
   previous?: FinancialPeriod;
   isOpen: boolean;
 }
