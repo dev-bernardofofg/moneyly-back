@@ -1,5 +1,5 @@
 import { daysBetween, spMidnight } from '@core/helpers/dates';
-import { closingDateOf, duesClosingIn } from '@modules/account';
+import { closingDateOf, duesClosingIn, statementDueOf } from '@modules/account';
 import { lastDayOf } from '@modules/financial-period';
 import type { PeriodRange } from '@modules/financial-period';
 import { LATE_STATEMENT_DAYS, PARTIAL_START_DAYS } from '../overview.constants';
@@ -15,7 +15,8 @@ const isCardBehind = (card: IStatementAccount, dataThrough: Date, period: Period
   const due = duesClosingIn(card, period).at(-1);
   if (!due) return false;
   const { lastImportDueDate } = card;
-  if (lastImportDueDate && spMidnight(lastImportDueDate) >= due) return false;
+  // O banco guarda o vencimento do arquivo, que pode diferir do dia do cartão.
+  if (lastImportDueDate && statementDueOf(card, lastImportDueDate)! >= due) return false;
   const closing = closingDateOf(due, card.closingDay!, card.dueDay!);
   return daysBetween(dataThrough, closing) > LATE_STATEMENT_DAYS;
 };

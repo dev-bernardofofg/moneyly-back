@@ -81,6 +81,16 @@ describe('lateStatementThrough', () => {
     expect(lateThrough([card('2026-11-20', '2026-12-05')], [])).toBeNull();
   });
 
+  it('takes a file due one day before the day of the card as the imported bill', () => {
+    expect(lateThrough([card('2026-10-25', '2026-12-04')], [])).toBeNull();
+  });
+
+  it('keeps a bill imported before the due day of the card moved forward', () => {
+    const account = { ...card('2026-10-25', '2026-12-05'), dueDay: 10 };
+
+    expect(lateThrough([account], [])).toBeNull();
+  });
+
   it('flags a card without the bill of the period, even without use in it', () => {
     expect(lateThrough([card('2026-10-25', '2026-11-05')], [])).toEqual(day('2026-10-25'));
   });
