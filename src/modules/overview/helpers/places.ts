@@ -1,8 +1,7 @@
-import type { IPlaceRow } from '@modules/transaction';
+import { placeName, type IPlaceRow } from '@modules/transaction';
 import { PLACES_LIMIT } from '../overview.constants';
 import type { IPlace } from '../overview.types';
 import { isCardRefund } from './card-refund';
-import { placeName } from './place-name';
 
 const placeKey = (name: string): string =>
   name

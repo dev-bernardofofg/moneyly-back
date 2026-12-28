@@ -1,4 +1,4 @@
-import { placeName } from '@modules/overview/helpers/place-name';
+import { placeName } from '@modules/transaction/helpers/place-name';
 
 describe('placeName', () => {
   it.each([

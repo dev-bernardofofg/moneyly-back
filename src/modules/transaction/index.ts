@@ -28,12 +28,12 @@ export type {
 } from './repositories/ITransactionRepository';
 export {
   INSTALLMENT_MARK,
-  RECEIVER_BANK,
   SAVINGS_DEPOSIT_TITLE,
   SAVINGS_WITHDRAW_TITLE,
 } from './transaction.constants';
 export { validateCategoryExistsForUser } from './validations/transaction.validation';
 export { flowTotals } from './helpers/flow-totals';
+export { placeName } from './helpers/place-name';
 export { cardUnposted, cardUnpostedByPeriod } from './use-cases/card-unposted.use-case';
 export {
   groupSeries,
