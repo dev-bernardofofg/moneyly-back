@@ -42,6 +42,15 @@ describe('groupPlaces', () => {
     expect(groupPlaces(rows)).toEqual([{ name: 'Loja Exemplo', amount: 2000, count: 1 }]);
   });
 
+  it.each([
+    [['PADARIACENTRAL', 'PadariaCentral', 'Padaria Central']],
+    [['Padaria Central', 'PADARIACENTRAL', 'PadariaCentral']],
+  ])('joins the glued and spaced writings of a place under the spaced name: %s', (titles) => {
+    const rows = titles.map((title) => bought(title, 100));
+
+    expect(groupPlaces(rows)).toEqual([{ name: 'Padaria Central', amount: 300, count: 3 }]);
+  });
+
   it('ignores money received in a checking account', () => {
     const received: IPlaceRow = { ...bought('Loja Azul', 1000), type: 'income' };
 

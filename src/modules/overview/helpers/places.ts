@@ -7,7 +7,10 @@ const placeKey = (name: string): string =>
   name
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
+    .replace(/ /g, '')
     .toLowerCase();
+
+const wordCount = (name: string): number => name.split(' ').length;
 
 export const groupPlaces = (rows: IPlaceRow[]): IPlace[] => {
   const places = new Map<string, IPlace>();
@@ -19,6 +22,8 @@ export const groupPlaces = (rows: IPlaceRow[]): IPlace[] => {
     let place = places.get(key);
     if (!place) place = { name, amount: 0, count: 0 };
     places.set(key, place);
+    // A escrita separada é a legível; no empate fica a da compra mais recente, a primeira lida.
+    if (wordCount(name) > wordCount(place.name)) place.name = name;
     if (isRefund) place.amount -= amount;
     else {
       place.amount += amount;

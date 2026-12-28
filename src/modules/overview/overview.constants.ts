@@ -25,9 +25,11 @@ export const PLACES_LIMIT = 5;
 // Cada um engole o texto inteiro quando não há nome depois: sobra vazio, e vale o título.
 export const PLACE_BANK_PREFIXES = [
   /^transfer[êe]ncia (?:enviada|recebida)(?: pelo pix)?(?: -)?(?: |$)/i,
-  /^pix (?:enviado|recebido)(?:: ?(?:cp ?: ?\d+-)?|$)/i,
+  /^pix (?:enviado|recebido)(?:: ?(?:cp ?: ?\d+-)?| |$)/i,
   /^compra no d[ée]bito:?(?: no estabelecimento| via nupay)?(?: |$)/i,
   /^pagamento de boleto(?: efetuado)?(?: -|:)?(?: |$)/i,
+  // Raiz de CNPJ antes do nome.
+  /^\d{2}\.\d{3}\.\d{3} /,
 ];
 // A importação da fatura grava o estorno como 'Estorno de "Loja"': o lugar é o que está nas aspas.
 export const PLACE_REFUND = /^estorno de ["“]([^"”]*)["”]?/i;
@@ -40,7 +42,15 @@ export const PLACE_BRANDS = [
   { name: 'iFood', pattern: /\bif(?:oo)?d\b/i },
 ];
 export const PLACE_LONG_NUMBER = /\d{6,}/g;
+// Parêntese que o limite de tamanho do título deixou aberto.
+export const PLACE_CUT_PARENTHESIS = /\([^()]*$/;
 export const PLACE_EDGE_DASH = /^- ?| ?-$/g;
-export const PLACE_COMPANY_SUFFIX = /^(?:ltda|me|sa|eireli)\.?$/i;
+// Em Pix e transferência "SA" pode ser sobrenome; "S A", "S.A." e "S/A" saem sempre.
+export const PLACE_PERSON_TITLE = /^(?:transfer[êe]ncia|pix) /i;
+export const PLACE_PERSON_SUFFIX = /(?:^| )(?:ltda|me|eireli|s[ ./]a)\.?$/i;
+export const PLACE_STORE_SUFFIX = /(?:^| )(?:ltda|me|eireli|s[ ./]?a)\.?$/i;
 export const PLACE_GLUED_WORDS = /(\p{Ll})(\p{Lu})/gu;
-export const PLACE_CONNECTORS = ['de', 'da', 'do', 'das', 'dos'];
+export const PLACE_MIN_GLUED_PIECE = 3;
+export const PLACE_CONNECTORS = ['de', 'da', 'do', 'das', 'dos', 'e'];
+// Primeira letra da palavra e a que vem depois de "&" ou ".": "C&A", "J.R.".
+export const PLACE_CAPITAL_POSITIONS = /(^|[&.])(\p{L})/gu;

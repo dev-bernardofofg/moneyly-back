@@ -37,4 +37,32 @@ describe('placeName', () => {
       expect(placeName(title)).toBe(title);
     }
   );
+
+  it.each([
+    ['PadariaCentral', 'Padaria Central'],
+    ['MariaSilveiraDa', 'Maria Silveira da'],
+    ['KaBuM', 'KaBuM'],
+    ['McDonalds', 'McDonalds'],
+    ['iPhone Store', 'iPhone Store'],
+  ])('splits "%s" only into whole words: "%s"', (title, name) => {
+    expect(placeName(title)).toBe(name);
+  });
+
+  it.each([
+    ['Transferência enviada pelo Pix 12.345.678 ANA LIMA - NU PAGAMENTOS - IP', 'Ana Lima'],
+    ['Transferência enviada pelo Pix Ana Lima (Transferência', 'Ana Lima'],
+    ['LOJA AZUL S A', 'Loja Azul'],
+    ['LOJA AZUL S.A.', 'Loja Azul'],
+    ['LOJA AZUL S/A', 'Loja Azul'],
+    ['LOJA AZUL SA', 'Loja Azul'],
+    ['Transferência enviada pelo Pix ANA LIMA SA - BANCO X', 'Ana Lima Sa'],
+    ['Pix enviado: Cp :00000000-ANA LIMA SA', 'Ana Lima Sa'],
+    ['PIX ENVIADO ANA LIMA', 'Ana Lima'],
+    ['C&A', 'C&A'],
+    ['LOJA C&A', 'Loja C&A'],
+    ['J.R. MERCADO', 'J.R. Mercado'],
+    ['PAES E DOCES', 'Paes e Doces'],
+  ])('cleans "%s" into "%s"', (title, name) => {
+    expect(placeName(title)).toBe(name);
+  });
 });
