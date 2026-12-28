@@ -39,9 +39,11 @@ const build = ({
   averageIds = ['p1', 'p2'],
   unposted = [],
   ...input
-}: Omit<BuildPeriodInsightsInput, 'averageIds' | 'unposted'> &
-  Partial<Pick<BuildPeriodInsightsInput, 'averageIds' | 'unposted'>>) =>
-  buildPeriodInsights({ ...input, averageIds, unposted });
+}: Omit<BuildPeriodInsightsInput, 'averageIds' | 'unposted' | 'forecastId'> &
+  Partial<Pick<BuildPeriodInsightsInput, 'averageIds' | 'unposted'>>) => {
+  const forecastId = input.isOpen ? input.selectedId : null;
+  return buildPeriodInsights({ ...input, averageIds, unposted, forecastId });
+};
 
 // p0 sem movimento (antes do usuário começar), p1 e p2 com histórico, p3 selecionado.
 const periods = [period('p0', 5), period('p1', 6), period('p2', 7), period('p3', 8)];

@@ -449,3 +449,65 @@ describe('periods that cannot be compared in the insights', () => {
     expect(insights.spending).toMatchObject({ averageExpense: 2000, periodsCompared: 2 });
   });
 });
+
+describe('forecast of the open period in the history', () => {
+  const spent = (periodId: string, total: number) => ({
+    periodId,
+    type: 'expense' as const,
+    accountType: 'checking' as const,
+    categoryId: 'market',
+    categoryName: 'Mercado',
+    total,
+    count: 1,
+  });
+  const choose = (chosen: ReturnType<typeof period>) =>
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(chosen as never);
+
+  beforeEach(() => {
+    jest
+      .mocked(getPeriodProjectionUseCase)
+      .mockResolvedValue({ projected: { recurringExpense: 5000 } } as never);
+    jest
+      .mocked(transactionRepository.sumByPeriodAndCategory)
+      .mockResolvedValue([spent('nov', 40000), spent('dec', 30000)]);
+  });
+
+  it('brings the upcoming expenses of the open period with a closed one chosen', async () => {
+    choose(november);
+
+    const { spending, history } = await getFinancialInsightsUseCase('u', 'nov');
+
+    expect(history).toMatchObject([
+      { periodId: 'nov', expense: 40000, projectedExpense: 40000 },
+      { periodId: 'dec', expense: 30000, projectedExpense: 35000 },
+    ]);
+    expect(spending).toMatchObject({
+      expense: 40000,
+      upcomingExpense: 0,
+      projectedExpense: 40000,
+    });
+    expect(getPeriodProjectionUseCase).toHaveBeenCalledTimes(1);
+    expect(getPeriodProjectionUseCase).toHaveBeenCalledWith('u', 'dec');
+  });
+
+  it('reads no projection without the open period in the window', async () => {
+    const april = period('apr', '2026-04-05', '2026-05-05');
+    storedPeriods(
+      december,
+      november,
+      october,
+      period('sep', '2026-09-05', '2026-10-05'),
+      period('aug', '2026-08-05', '2026-09-05'),
+      period('jul', '2026-07-05', '2026-08-05'),
+      period('jun', '2026-06-05', '2026-07-05'),
+      period('may', '2026-05-05', '2026-06-05'),
+      april
+    );
+    choose(april);
+
+    const { history } = await getFinancialInsightsUseCase('u', 'apr');
+
+    expect(history.map((entry) => entry.periodId)).not.toContain('dec');
+    expect(getPeriodProjectionUseCase).not.toHaveBeenCalled();
+  });
+});

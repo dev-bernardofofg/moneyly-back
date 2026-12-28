@@ -158,10 +158,15 @@ export const getFinancialInsightsUseCase = async (
   let samePointPrevious: FinancialPeriod | undefined;
   if (!options?.skipSamePoint) samePointPrevious = previous;
 
-  // Em andamento: as contas recorrentes que ainda vão cair entram na previsão de gasto.
+  // Em andamento: as contas recorrentes que ainda vão cair entram na previsão de gasto. Com um
+  // período fechado escolhido, a previsão é a da coluna aberta do histórico.
+  let forecastId: string | null = null;
+  const openInWindow = periods.find((item) => item.isOpen);
+  if (openInWindow) forecastId = openInWindow.id;
+  if (isOpen) forecastId = period.id;
   const [totals, projection, samePoint] = await Promise.all([
     transactionRepository.sumByPeriodAndCategory(userId, fetchedIds),
-    isOpen ? getPeriodProjectionUseCase(userId, period.id) : null,
+    forecastId ? getPeriodProjectionUseCase(userId, forecastId) : null,
     getSamePoint({ userId, period, previous: samePointPrevious, accounts }),
   ]);
 
@@ -175,6 +180,7 @@ export const getFinancialInsightsUseCase = async (
     totals,
     unposted: toUnpostedTotals(fetchedIds, unposted),
     upcomingExpense,
+    forecastId,
     isOpen,
   });
   return { ...insights, spending: { ...insights.spending, samePoint } };
