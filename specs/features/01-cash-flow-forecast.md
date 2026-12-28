@@ -86,7 +86,9 @@ total = saldo atual das contas
   `OfxStatement` sem `dueDate`, o que os separa de fatura (`bill` nulo na prévia). O `external_id` usa
   conta, dia, tipo, valor, título e índice de repetição, nunca saldo do dia nem posição, então extratos
   sobrepostos geram os mesmos ids. `through` é o fim do período impresso. No Nubank o rendimento do
-  resumo vira uma linha `income` "Rendimento da conta" no fim do período.
+  resumo vira uma linha `income` "Rendimento da conta" no fim do período. O extrato do Nubank vale para
+  conta de pessoa física (CPF mascarado no cabeçalho) e PJ (CNPJ). Período com "Nenhuma movimentação
+  realizada." devolve lista vazia e ainda avança a cobertura.
 - **Recorrência prevista:** ocorrência posterior a `data_through` da conta dela (hoje, se nulo) e
   anterior ao fim da janela. Em conta corrente vale a data mais recente entre `data_through` e
   `opening_balance_date`, porque o saldo informado já contém o que aconteceu até ali. Nunca é anterior
