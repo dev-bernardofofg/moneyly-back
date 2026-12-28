@@ -38,11 +38,15 @@ const unpostedRow = (periodId: string, categoryId: string, total: number) => ({
 const build = ({
   averageIds = ['p1', 'p2'],
   unposted = [],
+  upcomingExpense,
   ...input
-}: Omit<BuildPeriodInsightsInput, 'averageIds' | 'unposted' | 'forecastId'> &
-  Partial<Pick<BuildPeriodInsightsInput, 'averageIds' | 'unposted'>>) => {
-  const forecastId = input.isOpen ? input.selectedId : null;
-  return buildPeriodInsights({ ...input, averageIds, unposted, forecastId });
+}: Omit<BuildPeriodInsightsInput, 'averageIds' | 'unposted' | 'upcoming'> &
+  Partial<Pick<BuildPeriodInsightsInput, 'averageIds' | 'unposted'>> & {
+    upcomingExpense: number;
+  }) => {
+  const upcoming = new Map<string, number>();
+  if (input.isOpen) upcoming.set(input.selectedId, upcomingExpense);
+  return buildPeriodInsights({ ...input, averageIds, unposted, upcoming });
 };
 
 // p0 sem movimento (antes do usuário começar), p1 e p2 com histórico, p3 selecionado.
@@ -230,6 +234,32 @@ describe('buildPeriodInsights', () => {
     expect(r.categories.find((c) => c.categoryId === 'mercado')).toMatchObject({
       averageAmount: 120000,
     });
+  });
+
+  it('lists what the average had and the period did not, even from outside the window', () => {
+    const r = build({
+      ...closedInput,
+      periods: [period('p2', 7), period('p3', 8)],
+      totals: [
+        ...totals,
+        row('p1', 'expense', 'viagem', 90000),
+        // Estorno maior que as compras no escolhido: também não é gasto dele.
+        row('p2', 'expense', 'roupa', 30000, 'credit_card'),
+        row('p3', 'income', 'roupa', 5000, 'credit_card'),
+        // Média zerada ou negativa: não mudou nada.
+        row('p2', 'income', 'casa', 8000, 'credit_card'),
+      ],
+    });
+
+    expect(r.zeroedCategories).toEqual([
+      { categoryId: 'viagem', name: 'viagem', averageAmount: 45000 },
+      { categoryId: 'lazer', name: 'lazer', averageAmount: 20000 },
+      { categoryId: 'roupa', name: 'roupa', averageAmount: 15000 },
+    ]);
+  });
+
+  it('has no zeroed category without an average', () => {
+    expect(build({ ...closedInput, averageIds: [] }).zeroedCategories).toEqual([]);
   });
 
   it('averages a period that is outside the window', () => {

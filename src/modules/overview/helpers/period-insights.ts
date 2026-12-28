@@ -5,6 +5,7 @@ import type {
   IHistoryCategory,
   PeriodFlow,
 } from '../overview.types';
+import { isCardRefund } from './card-refund';
 import { deltaOf, signalOf } from './comparative-insights';
 
 /** Parte sem lançamento das faturas como mais uma soma por período e categoria do cartão. */
@@ -27,8 +28,7 @@ export const toUnpostedTotals = (
 export const toFlow = (rows: IFlowRow[]): PeriodFlow => {
   const flow = { income: 0, expense: 0 };
   for (const row of rows) {
-    // Entrada em cartão é estorno: abate o gasto, não é dinheiro que entrou (igual ao flowTotals).
-    if (row.type === 'income' && row.accountType === 'credit_card') flow.expense -= row.total;
+    if (isCardRefund(row)) flow.expense -= row.total;
     else flow[row.type] += row.total;
   }
   // Estorno maior que o gasto: a sobra conta como entrada, a saída não fica negativa.
@@ -37,9 +37,9 @@ export const toFlow = (rows: IFlowRow[]): PeriodFlow => {
 };
 
 // Quanto a linha pesa no gasto da categoria; null quando não é gasto.
-const spendingOf = ({ type, accountType, total }: PeriodCategoryTotal): number | null => {
-  if (type === 'expense') return total;
-  if (accountType === 'credit_card') return -total;
+const spendingOf = (row: PeriodCategoryTotal): number | null => {
+  if (row.type === 'expense') return row.total;
+  if (isCardRefund(row)) return -row.total;
   return null;
 };
 
@@ -94,8 +94,7 @@ export function buildPeriodInsights({
   selectedId,
   totals,
   unposted,
-  upcomingExpense,
-  forecastId,
+  upcoming,
   isOpen,
 }: BuildPeriodInsightsInput) {
   const allRows = [...totals, ...unposted];
@@ -106,8 +105,9 @@ export function buildPeriodInsights({
 
   const selected = periods.find((period) => period.id === selectedId)!;
   const own = flowOf(selectedId);
-  const upcoming = isOpen ? upcomingExpense : 0;
-  const projectedExpense = own.expense + upcoming;
+  const upcomingOf = (id: string): number => upcoming.get(id) || 0;
+  const upcomingExpense = upcomingOf(selectedId);
+  const projectedExpense = own.expense + upcomingExpense;
 
   const previousIds = new Set(averageIds);
   const averageOf = (total: number) =>
@@ -148,6 +148,16 @@ export function buildPeriodInsights({
     })
     .sort((a, b) => b.amount - a.amount);
 
+  // Tinha gasto na média e não tem no escolhido: a janela do histórico pode nem mostrar.
+  const zeroedCategories = [...byCategory.entries()]
+    .filter(([, entry]) => entry.amount <= 0)
+    .flatMap(([categoryId, { name, previousTotal }]) => {
+      const averageAmount = averageOf(previousTotal);
+      if (!averageAmount || averageAmount < 0) return [];
+      return [{ categoryId, name, averageAmount }];
+    })
+    .sort((a, b) => b.averageAmount - a.averageAmount);
+
   return {
     period: {
       id: selected.id,
@@ -159,7 +169,7 @@ export function buildPeriodInsights({
     spending: {
       income: own.income,
       expense: own.expense,
-      upcomingExpense: upcoming,
+      upcomingExpense,
       projectedExpense,
       averageExpense,
       deltaPct,
@@ -169,8 +179,6 @@ export function buildPeriodInsights({
     history: periods.map((period) => {
       const flow = flowOf(period.id);
       const isSelected = period.id === selectedId;
-      let projected = flow.expense;
-      if (period.id === forecastId) projected += upcomingExpense;
       return {
         periodId: period.id,
         label: period.label,
@@ -178,7 +186,7 @@ export function buildPeriodInsights({
         endDate: period.endDate,
         income: flow.income,
         expense: flow.expense,
-        projectedExpense: projected,
+        projectedExpense: flow.expense + upcomingOf(period.id),
         isSelected,
         comparable: period.comparable,
         dataThrough: period.dataThrough,
@@ -190,5 +198,6 @@ export function buildPeriodInsights({
       };
     }),
     categories,
+    zeroedCategories,
   };
 }

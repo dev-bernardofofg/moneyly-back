@@ -383,6 +383,14 @@ export const FinancialInsightsSchema = registry.register(
         signal,
       })
     ),
+    // Têm média e não têm gasto no período. `categoryId` pode ser `card-unposted`.
+    zeroedCategories: z.array(
+      z.object({
+        categoryId: z.string(),
+        name: z.string(),
+        averageAmount: z.number(),
+      })
+    ),
   })
 );
 

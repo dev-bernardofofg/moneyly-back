@@ -500,6 +500,27 @@ describe('forecast of the open period in the history', () => {
     expect(getPeriodProjectionUseCase).toHaveBeenCalledWith('u', 'dec');
   });
 
+  it('forecasts the current period and the future one that is chosen', async () => {
+    const january = period('jan', '2027-01-05', '2027-02-05', 0);
+    storedPeriods(january, december, november);
+    choose(january);
+    const byPeriod: Record<string, number> = { dec: 5000, jan: 9000 };
+    jest
+      .mocked(getPeriodProjectionUseCase)
+      .mockImplementation(
+        async (_userId, id) => ({ projected: { recurringExpense: byPeriod[id!] } }) as never
+      );
+
+    const { spending, history } = await getFinancialInsightsUseCase('u', 'jan');
+
+    expect(history).toMatchObject([
+      { periodId: 'nov', projectedExpense: 40000 },
+      { periodId: 'dec', expense: 30000, projectedExpense: 35000 },
+      { periodId: 'jan', expense: 0, projectedExpense: 9000 },
+    ]);
+    expect(spending).toMatchObject({ upcomingExpense: 9000, projectedExpense: 9000 });
+  });
+
   it('reads no projection without the open period in the window', async () => {
     const april = period('apr', '2026-04-05', '2026-05-05');
     storedPeriods(

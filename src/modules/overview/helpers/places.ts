@@ -1,6 +1,7 @@
 import type { IPlaceRow } from '@modules/transaction';
 import { PLACES_LIMIT } from '../overview.constants';
 import type { IPlace } from '../overview.types';
+import { isCardRefund } from './card-refund';
 import { placeName } from './place-name';
 
 const placeKey = (name: string): string =>
@@ -14,8 +15,9 @@ const wordCount = (name: string): number => name.split(' ').length;
 
 export const groupPlaces = (rows: IPlaceRow[]): IPlace[] => {
   const places = new Map<string, IPlace>();
-  for (const { title, type, accountType, amount } of rows) {
-    const isRefund = type === 'income' && accountType === 'credit_card';
+  for (const row of rows) {
+    const { title, type, amount } = row;
+    const isRefund = isCardRefund(row);
     if (type === 'income' && !isRefund) continue;
     const name = placeName(title);
     const key = placeKey(name);
