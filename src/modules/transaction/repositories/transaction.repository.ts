@@ -28,11 +28,13 @@ import {
   BILL_LINE_PREFIXES,
   INSTALLMENT_TITLE_LIKE,
   TRANSACTION_BASE_SELECT,
+  TRANSACTION_LIST_SELECT,
 } from '../transaction.constants';
 import type {
   BillingData,
   IAccountCategoryFlow,
   IAccountCut,
+  ITransactionListRow,
   LinkImportedData,
   ImportedOwner,
   PreviousYield,
@@ -95,7 +97,7 @@ export const transactionRepository = {
     userId: string,
     pagination: PaginationQuery,
     filters?: TransactionQueryFilters
-  ): Promise<PaginationResult<TransactionWithCategory>> {
+  ): Promise<PaginationResult<ITransactionListRow>> {
     const conditions = buildTransactionConditions(userId, filters);
 
     const totalResult = await db
@@ -106,7 +108,7 @@ export const transactionRepository = {
     const totalRow = totalResult[0];
     if (totalRow) total = totalRow.value;
     const data = await db
-      .select(TRANSACTION_BASE_SELECT)
+      .select(TRANSACTION_LIST_SELECT)
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))
@@ -121,11 +123,11 @@ export const transactionRepository = {
   async findByUserId(
     userId: string,
     filters?: TransactionQueryFilters
-  ): Promise<TransactionWithCategory[]> {
+  ): Promise<ITransactionListRow[]> {
     const conditions = buildTransactionConditions(userId, filters);
 
     return db
-      .select(TRANSACTION_BASE_SELECT)
+      .select(TRANSACTION_LIST_SELECT)
       .from(transactions)
       .innerJoin(categories, eq(transactions.categoryId, categories.id))
       .where(and(...conditions))

@@ -38,6 +38,19 @@ export const TransactionSchema = registry.register(
   })
 );
 
+export const TransactionListItemSchema = registry.register(
+  'TransactionListItem',
+  TransactionSchema.extend({
+    displayTitle: z.string().openapi({
+      description: 'Título sem o texto do banco; igual a title quando foi a pessoa que escreveu',
+    }),
+    paymentMethod: z.enum(['pix', 'debit', 'boleto', 'refund']).nullable(),
+    installment: z.object({ number: z.number().int(), total: z.number().int() }).nullable(),
+    billDueDate: isoDate.nullable(),
+    tags: z.array(z.string()),
+  })
+);
+
 export const CategorySchema = registry.register(
   'Category',
   z.object({

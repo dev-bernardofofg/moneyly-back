@@ -1,5 +1,6 @@
 import { parseTransactionDate } from '@core/helpers/dates';
 import { BadRequestError, NotFoundError } from '@core/errors';
+import type { Transaction } from '@infra/db/schema.types';
 import { accountRepository, billDueDateFor, resolveAccount } from '@modules/account';
 import { financialPeriodService } from '@modules/financial-period';
 import { isMonthlyIncome, recurringTransactionRepository } from '@modules/recurring-transaction';
@@ -24,11 +25,19 @@ export const updateTransactionUseCase = async (
   // Data, conta e vínculo de salário definem juntos o período (cartão usa o fechamento da fatura;
   // salário, a ocorrência que ele paga): mudar qualquer um recalcula com o valor atual dos outros.
   const linkChanged = updateData.recurringTransactionId !== undefined;
-  let periodResolved = false;
-  if (updateData.date || updateData.accountId || updateData.type || linkChanged) {
-    const existing = await transactionRepository.findByIdAndUserId(id, userId);
+  const affectsPeriod = updateData.date || updateData.accountId || updateData.type || linkChanged;
+  let existing: Transaction | null = null;
+  if (affectsPeriod || updateData.title) {
+    existing = await transactionRepository.findByIdAndUserId(id, userId);
     if (!existing) throw new NotFoundError('Transação não encontrada');
+  }
+  // O formulário do front apara as pontas: título do extrato cortado num espaço não foi editado.
+  if (existing && updateData.title && updateData.title.trim() !== existing.title.trim()) {
+    updateData.titleEdited = true;
+  }
 
+  let periodResolved = false;
+  if (existing && affectsPeriod) {
     let type = existing.type;
     if (updateData.type) type = updateData.type;
     let link = existing.recurringTransactionId;

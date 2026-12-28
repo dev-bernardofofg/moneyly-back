@@ -1,4 +1,4 @@
-import { BadRequestError } from '@core/errors';
+import { BadRequestError, NotFoundError } from '@core/errors';
 import { spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
 import { resolveAccount } from '@modules/account/use-cases/account.use-cases';
@@ -168,5 +168,49 @@ describe('updateTransactionUseCase bill', () => {
     // O período do cartão sai da fatura gravada: recalcular pela data a trocaria.
     expect(written()).not.toHaveProperty('periodId');
     expect(mockedPeriods.findOrCreatePeriodForDate).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateTransactionUseCase title', () => {
+  const written = () => mockedTransactions.update.mock.calls[0]![2];
+
+  beforeEach(() => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue({
+      ...existing(null),
+      title: 'DL *UberRides',
+    } as never);
+  });
+
+  it('marks the title as edited when it changes, without touching account or period', async () => {
+    await updateTransactionUseCase(ID, USER_ID, { title: 'Uber do aniversário' });
+
+    expect(written()).toEqual({ title: 'Uber do aniversário', titleEdited: true });
+    expect(mockedPeriods.findOrCreatePeriodForDate).not.toHaveBeenCalled();
+  });
+
+  it('does not mark a title that is resent unchanged', async () => {
+    await updateTransactionUseCase(ID, USER_ID, { title: 'DL *UberRides', amount: 200 });
+
+    expect(written()).toEqual({ title: 'DL *UberRides', amount: 200 });
+  });
+
+  it('does not mark a title that only lost the space the bank cut left at the end', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue({
+      ...existing(null),
+      title: 'LOJA AZUL ',
+    } as never);
+
+    await updateTransactionUseCase(ID, USER_ID, { title: 'LOJA AZUL' });
+
+    expect(written()).toEqual({ title: 'LOJA AZUL' });
+  });
+
+  it('refuses a new title for a transaction of someone else', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue(null as never);
+
+    await expect(updateTransactionUseCase(ID, USER_ID, { title: 'Outro' })).rejects.toThrow(
+      NotFoundError
+    );
+    expect(mockedTransactions.update).not.toHaveBeenCalled();
   });
 });

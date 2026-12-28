@@ -55,10 +55,31 @@ export type UnpostedFilters = Pick<TransactionFilters, 'accountId' | 'category'>
 
 export type TransactionWithCategory = Omit<
   Transaction,
-  'categoryId' | 'userId' | 'externalId' | 'billDueDate' | 'idempotencyKey'
+  'categoryId' | 'userId' | 'externalId' | 'billDueDate' | 'idempotencyKey' | 'tags' | 'titleEdited'
 > & {
   category: CategoryRef;
 };
+
+export interface ITransactionListRow
+  extends
+    TransactionWithCategory,
+    Pick<Transaction, 'externalId' | 'titleEdited' | 'billDueDate' | 'tags'> {}
+
+export type PaymentMethod = 'pix' | 'debit' | 'boleto' | 'refund';
+
+export interface IInstallment {
+  number: number;
+  total: number;
+}
+
+export interface ITransactionListItem extends Omit<
+  ITransactionListRow,
+  'externalId' | 'titleEdited'
+> {
+  displayTitle: string;
+  paymentMethod: PaymentMethod | null;
+  installment: IInstallment | null;
+}
 
 export type TransactionWithCategoryName = TransactionWithCategory;
 
@@ -77,6 +98,9 @@ export interface UpdateTransactionData {
   billDueDate?: Date | null;
   // null desfaz o vínculo com a recorrência de salário; undefined não mexe.
   recurringTransactionId?: string | null;
+  tags?: string[];
+  // Calculado pelo use case quando o título muda; o cliente não envia.
+  titleEdited?: boolean;
 }
 
 export type SalaryRecurrenceDay = Pick<RecurringTransaction, 'dayOfMonth' | 'nextExecution'>;
@@ -326,6 +350,7 @@ export interface BillingData {
 export interface LinkImportedData {
   externalId: string;
   amount: number;
+  titleEdited: boolean;
 }
 
 export interface ITransaction {
@@ -338,6 +363,7 @@ export interface ITransaction {
   recurringTransactionId?: string;
   accountId?: string;
   idempotencyKey?: string;
+  tags?: string[];
 }
 
 export interface TransactionFilters {

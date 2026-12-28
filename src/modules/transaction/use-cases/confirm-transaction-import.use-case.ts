@@ -217,7 +217,8 @@ const confirmImportOnAccount = async (
         wasLinked = await transactionRepository.linkImported(
           duplicateOf!,
           userId,
-          { externalId, amount },
+          // O título continua o que a pessoa escreveu no app, não o do extrato.
+          { externalId, amount, titleEdited: true },
           tx
         );
       }

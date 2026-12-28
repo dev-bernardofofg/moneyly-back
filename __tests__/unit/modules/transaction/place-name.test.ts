@@ -1,4 +1,4 @@
-import { placeName } from '@modules/overview/helpers/place-name';
+import { placeName } from '@modules/transaction/helpers/place-name';
 
 describe('placeName', () => {
   it.each([
@@ -71,6 +71,10 @@ describe('placeName', () => {
     ['LOJA AZUL S. A.', 'Loja Azul'],
     ['AMAZON.COM', 'Amazon.com'],
     ['J.R. LANCHES', 'J.R. Lanches'],
+    ['Pix recebido: 00000 123456789 ANA LIMA', 'Ana Lima'],
+    ['Pix recebido: Cp :00000000-12.345.678 ANA LIMA', 'Ana Lima'],
+    ['Estorno - Compra no débito LOJA AZUL', 'Loja Azul'],
+    ['Estorno - Compra no débito via NuPay 99Food', '99Food'],
   ])('cleans "%s" into "%s"', (title, name) => {
     expect(placeName(title)).toBe(name);
   });

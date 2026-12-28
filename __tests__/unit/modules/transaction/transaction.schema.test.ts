@@ -39,3 +39,34 @@ describe('transactionSchema date', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('transactionSchema tags', () => {
+  const parseTags = (tags: unknown) => transactionSchema.safeParse({ ...base, tags });
+
+  it('lowercases, trims and removes repeated tags', () => {
+    expect(parseTags([' Viagem ', 'viagem', 'REEMBOLSO']).data?.tags).toEqual([
+      'viagem',
+      'reembolso',
+    ]);
+  });
+
+  it('keeps absent apart from empty', () => {
+    expect(parseTags(undefined).data).not.toHaveProperty('tags', []);
+    expect(parseTags([]).data?.tags).toEqual([]);
+  });
+
+  it.each([
+    ['more than 5 tags', ['a', 'b', 'c', 'd', 'e', 'f']],
+    ['a tag over 20 characters', ['a'.repeat(21)]],
+    ['a blank tag', ['  ']],
+    ['a text instead of a list', 'viagem'],
+  ])('rejects %s', (_, tags) => {
+    expect(parseTags(tags).success).toBe(false);
+  });
+
+  it('accepts 5 tags of 20 characters', () => {
+    const tags = ['a', 'b', 'c', 'd', 'e'].map((letter) => letter.repeat(20));
+
+    expect(parseTags(tags).data?.tags).toEqual(tags);
+  });
+});

@@ -89,6 +89,9 @@ export const transactions = pgTable(
     date: timestamp('date').defaultNow().notNull(),
     // Vencimento da fatura que recebeu a compra; nulo fora de cartão com fechamento e vencimento.
     billDueDate: timestamp('bill_due_date'),
+    tags: text('tags').array().notNull().default([]),
+    // Título escrito pela pessoa num lançamento importado: a lista não o troca pelo nome limpo.
+    titleEdited: boolean('title_edited').notNull().default(false),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },

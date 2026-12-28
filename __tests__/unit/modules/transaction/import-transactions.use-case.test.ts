@@ -686,10 +686,11 @@ describe('confirmTransactionImportUseCase atomic write', () => {
       expect.objectContaining({ externalId: 'transfer' }),
       TX
     );
+    // O título foi escrito no app: sem a marca, a lista o trocaria pelo nome limpo.
     expect(mockedTransactions.linkImported).toHaveBeenCalledWith(
       'manual',
       USER_ID,
-      expect.any(Object),
+      expect.objectContaining({ titleEdited: true }),
       TX
     );
     expect(billPaymentOutflowRepository.createMany).toHaveBeenCalledWith(expect.any(Array), TX);

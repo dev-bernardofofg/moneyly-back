@@ -1,5 +1,5 @@
-import { INSTALLMENT_MARK, RECEIVER_BANK } from '@modules/transaction';
 import {
+  INSTALLMENT_MARK,
   PLACE_BANK_PREFIXES,
   PLACE_BRANDS,
   PLACE_CAPITAL_POSITIONS,
@@ -14,7 +14,8 @@ import {
   PLACE_PERSON_TITLE,
   PLACE_REFUND,
   PLACE_STORE_SUFFIX,
-} from '../overview.constants';
+  RECEIVER_BANK,
+} from '../transaction.constants';
 
 const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim();
 

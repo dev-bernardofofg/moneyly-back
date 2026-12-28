@@ -7,6 +7,7 @@ import type {
   IAccountCategoryFlow,
   IAccountCut,
   ImportedOwner,
+  ITransactionListRow,
   LinkImportedData,
   PreviousYield,
   TransactionSort,
@@ -40,11 +41,8 @@ export interface ITransactionRepository {
     userId: string,
     pagination: PaginationQuery,
     filters?: TransactionQueryFilters
-  ): Promise<PaginationResult<TransactionWithCategory>>;
-  findByUserId(
-    userId: string,
-    filters?: TransactionQueryFilters
-  ): Promise<TransactionWithCategory[]>;
+  ): Promise<PaginationResult<ITransactionListRow>>;
+  findByUserId(userId: string, filters?: TransactionQueryFilters): Promise<ITransactionListRow[]>;
   findByIdAndUserId(id: string, userId: string): Promise<Transaction | null>;
   update(
     id: string,

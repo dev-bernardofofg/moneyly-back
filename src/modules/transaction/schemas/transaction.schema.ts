@@ -7,6 +7,7 @@ import {
 import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
 import { idempotencyKeyField } from '@core/schemas/idempotency-key.schema';
 import { z } from 'zod';
+import { MAX_TAG_LENGTH, MAX_TAGS } from '../transaction.constants';
 
 export const transactionSchema = z.object({
   type: z.enum(['income', 'expense'], {
@@ -54,6 +55,19 @@ export const transactionSchema = z.object({
         isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS),
       { message: `A data deve estar nos últimos ${BUSINESS_DATE_MAX_PAST_YEARS} anos.` }
     ),
+  tags: z
+    .array(
+      z
+        .string({ invalid_type_error: 'Cada tag deve ser um texto.' })
+        .trim()
+        .toLowerCase()
+        .min(1, 'A tag não pode ser vazia.')
+        .max(MAX_TAG_LENGTH, `Cada tag pode ter no máximo ${MAX_TAG_LENGTH} caracteres.`),
+      { invalid_type_error: 'As tags devem ser uma lista.' }
+    )
+    .max(MAX_TAGS, `Use no máximo ${MAX_TAGS} tags.`)
+    .transform((tags) => [...new Set(tags)])
+    .optional(),
 });
 
 export const createTransactionSchema = transactionSchema.extend({
