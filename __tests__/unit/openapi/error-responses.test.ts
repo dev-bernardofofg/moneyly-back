@@ -50,6 +50,7 @@ describe('OpenAPI error responses', () => {
     ['/user/financial-periods/close', 'post', ['409']],
     ['/user/financial-periods/open', 'patch', ['409']],
     ['/user/financial-periods/reopen', 'post', ['409']],
+    ['/overview/insights/places', 'get', ['404']],
   ])('declares the business errors of %s %s', (path, method, expected) => {
     expect(statusesOf(path, method)).toEqual(expect.arrayContaining(expected));
   });

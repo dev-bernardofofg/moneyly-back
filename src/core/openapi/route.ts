@@ -38,6 +38,7 @@ export function route(o: RouteOpts) {
   const errorDescriptions: Record<number, string> = {
     401: 'Credenciais ou token inválidos',
     403: 'Acesso negado',
+    404: 'Recurso não encontrado',
     409: 'Conflito com o estado atual',
   };
   for (const status of o.errors || []) {

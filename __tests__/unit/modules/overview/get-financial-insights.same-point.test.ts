@@ -90,6 +90,8 @@ beforeEach(() => {
     .mockResolvedValue({ projected: { recurringExpense: 0 } } as never);
   jest.mocked(transactionRepository.sumCardBillByDue).mockResolvedValue([]);
   jest.mocked(transactionRepository.sumByPeriodAndCategory).mockResolvedValue([]);
+  jest.mocked(transactionRepository.findFirstCheckingExpenseDate).mockResolvedValue(null);
+  jest.mocked(transactionRepository.findUsedAccounts).mockResolvedValue([]);
   jest
     .mocked(transactionRepository.sumFlowsInPeriodByCuts)
     .mockImplementation(async (_userId, periodId, cuts) => sumByCuts(periodId, cuts));
@@ -277,11 +279,10 @@ describe('same point of the previous period in the insights', () => {
     );
   });
 
-  it('reads neither accounts nor sums when asked to skip the same point', async () => {
+  it('reads no sums when asked to skip the same point', async () => {
     const insights = await getFinancialInsightsUseCase('u', undefined, { skipSamePoint: true });
 
     expect(insights.spending.samePoint).toBeNull();
-    expect(accountRepository.findAllByUserId).not.toHaveBeenCalled();
     expect(transactionRepository.sumFlowsInPeriodByCuts).not.toHaveBeenCalled();
   });
 
@@ -294,5 +295,229 @@ describe('same point of the previous period in the insights', () => {
 
     await expect(samePointOf()).resolves.toBeNull();
     expect(transactionRepository.sumFlowsInPeriodByCuts).not.toHaveBeenCalled();
+  });
+});
+
+describe('history window of the insights', () => {
+  const historyOf = async (periodId?: string) =>
+    (await getFinancialInsightsUseCase('u', periodId)).history.map((item) => item.periodId);
+
+  it('leaves out a future period that only has a projected installment', async () => {
+    const january = period('jan', '2027-01-05', '2027-02-05', 0);
+    storedPeriods(january, december, november);
+    storedAccounts(card('2026-12-10'));
+    jest
+      .mocked(accountRepository.findActiveByUserId)
+      .mockResolvedValue([card('2026-12-10')] as never);
+    jest.mocked(projectedInstallments).mockResolvedValue([
+      {
+        accountId: 'card',
+        due: spMidnight('2027-02-05'),
+        amount: 20000,
+        categoryId: 'k',
+        categoryName: 'k',
+      },
+    ] as never);
+
+    await expect(historyOf()).resolves.toEqual(['nov', 'dec']);
+  });
+
+  it('keeps the newer periods when an older one is selected', async () => {
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(october as never);
+    storedPeriods(december, november, october);
+
+    await expect(historyOf('oct')).resolves.toEqual(['oct', 'nov', 'dec']);
+  });
+});
+
+describe('periods that cannot be compared in the insights', () => {
+  const spent = (periodId: string, total: number) => ({
+    periodId,
+    type: 'expense' as const,
+    accountType: 'checking' as const,
+    categoryId: 'mercado',
+    categoryName: 'mercado',
+    total,
+    count: 1,
+  });
+  // Saídas dos dois lados: sem a regra, o mesmo ponto teria o que comparar.
+  const bothSides: Row[] = [
+    ['nov', '2026-11-12', 'chk', 30000],
+    ['dec', '2026-12-12', 'chk', 30000],
+  ];
+  const insightsOf = (periodId?: string, skipSamePoint?: boolean) =>
+    getFinancialInsightsUseCase('u', periodId, { skipSamePoint });
+  const statusOf = async (periodId?: string) =>
+    (await insightsOf(periodId)).history.map(
+      ({ periodId: id, comparable, dataThrough, isOpen }) => [id, comparable, dataThrough, isOpen]
+    );
+  const firstExpense = (day: string) =>
+    jest
+      .mocked(transactionRepository.findFirstCheckingExpenseDate)
+      .mockResolvedValue(spMidnight(day));
+  const used = (...periodIds: string[]) =>
+    jest
+      .mocked(transactionRepository.findUsedAccounts)
+      .mockResolvedValue(periodIds.map((periodId) => ({ periodId, accountId: 'chk' })));
+
+  it('leaves the open period and a partial first one out of the average', async () => {
+    storedPeriods(december, november, october);
+    firstExpense('2026-10-25');
+    jest
+      .mocked(transactionRepository.sumByPeriodAndCategory)
+      .mockResolvedValue([spent('oct', 1000), spent('nov', 5000), spent('dec', 6000)]);
+
+    await expect(statusOf()).resolves.toEqual([
+      ['oct', false, null, false],
+      ['nov', true, null, false],
+      ['dec', false, null, true],
+    ]);
+    // Vale também para a prévia do Início, que pula o mesmo ponto.
+    await expect(insightsOf(undefined, true)).resolves.toMatchObject({
+      spending: { averageExpense: 5000, periodsCompared: 1, deltaPct: 20 },
+      categories: [{ categoryId: 'mercado', averageAmount: 5000 }],
+    });
+    expect(transactionRepository.findFirstCheckingExpenseDate).toHaveBeenCalledWith('u', 'oct');
+  });
+
+  it('dates the closed period whose statement is behind', async () => {
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(november as never);
+    storedPeriods(december, november, october);
+    storedAccounts(checking('2026-11-20'));
+    used('oct', 'nov', 'dec');
+
+    await expect(statusOf('nov')).resolves.toEqual([
+      ['oct', true, null, false],
+      ['nov', false, spMidnight('2026-11-20'), false],
+      ['dec', false, null, true],
+    ]);
+  });
+
+  it('reads the status of all periods at once', async () => {
+    storedPeriods(december, november, october);
+
+    await insightsOf();
+
+    expect(transactionRepository.findFirstCheckingExpenseDate).toHaveBeenCalledTimes(1);
+    expect(transactionRepository.findUsedAccounts).toHaveBeenCalledTimes(1);
+    expect(transactionRepository.findUsedAccounts).toHaveBeenCalledWith('u', ['oct', 'nov']);
+    expect(accountRepository.findAllByUserId).toHaveBeenCalledTimes(1);
+    expect(transactionRepository.sumByPeriodAndCategory).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['partial', () => firstExpense('2026-11-25')],
+    // Fatura que fecha em 25/11 não importada: os dados do cartão param em 10/11.
+    ['behind', () => storedAccounts(checking('2026-12-20'), card('2026-11-10'))],
+  ])('has no same point when the previous period is %s', async (_, arrange) => {
+    rows = bothSides;
+    arrange();
+
+    await expect(samePointOf()).resolves.toBeNull();
+    expect(transactionRepository.sumFlowsInPeriodByCuts).not.toHaveBeenCalled();
+  });
+
+  it('reads and averages the periods of the average that are outside the window', async () => {
+    const older = [
+      period('may', '2026-05-05', '2026-06-05'),
+      period('jun', '2026-06-05', '2026-07-05'),
+      period('jul', '2026-07-05', '2026-08-05'),
+      period('aug', '2026-08-05', '2026-09-05'),
+      period('sep', '2026-09-05', '2026-10-05'),
+    ];
+    const july = older[2]!;
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(july as never);
+    storedPeriods(december, november, october, ...[...older].reverse());
+    const sums = [spent('may', 1000), spent('jun', 3000), spent('jul', 4000)];
+    // Como a consulta: só volta o que foi pedido.
+    jest
+      .mocked(transactionRepository.sumByPeriodAndCategory)
+      .mockImplementation(async (_userId, ids) => sums.filter((row) => ids.includes(row.periodId)));
+
+    const insights = await insightsOf('jul');
+
+    expect(insights.history.map((item) => item.periodId)).toEqual([
+      'jul',
+      'aug',
+      'sep',
+      'oct',
+      'nov',
+      'dec',
+    ]);
+    const [, ids] = jest.mocked(transactionRepository.sumByPeriodAndCategory).mock.calls[0]!;
+    expect([...ids].sort()).toEqual(['aug', 'dec', 'jul', 'jun', 'may', 'nov', 'oct', 'sep']);
+    expect(insights.spending).toMatchObject({ averageExpense: 2000, periodsCompared: 2 });
+  });
+});
+
+describe('forecast of the open period in the history', () => {
+  const spent = (periodId: string, total: number) => ({
+    periodId,
+    type: 'expense' as const,
+    accountType: 'checking' as const,
+    categoryId: 'market',
+    categoryName: 'Mercado',
+    total,
+    count: 1,
+  });
+  const choose = (chosen: ReturnType<typeof period>) =>
+    jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(chosen as never);
+
+  beforeEach(() => {
+    jest
+      .mocked(getPeriodProjectionUseCase)
+      .mockResolvedValue({ projected: { recurringExpense: 5000 } } as never);
+    jest
+      .mocked(transactionRepository.sumByPeriodAndCategory)
+      .mockResolvedValue([spent('nov', 40000), spent('dec', 30000)]);
+  });
+
+  it('brings the upcoming expenses of the open period with a closed one chosen', async () => {
+    choose(november);
+
+    const { spending, history } = await getFinancialInsightsUseCase('u', 'nov');
+
+    expect(history).toMatchObject([
+      { periodId: 'nov', expense: 40000, projectedExpense: 40000 },
+      { periodId: 'dec', expense: 30000, projectedExpense: 35000 },
+    ]);
+    expect(spending).toMatchObject({
+      expense: 40000,
+      upcomingExpense: 0,
+      projectedExpense: 40000,
+    });
+    expect(getPeriodProjectionUseCase).toHaveBeenCalledTimes(1);
+    expect(getPeriodProjectionUseCase).toHaveBeenCalledWith('u', 'dec');
+  });
+
+  it('forecasts the current period even with an older open one overlapping it', async () => {
+    storedPeriods(december, period('overlap', '2026-11-20', '2026-12-31'), november);
+    choose(november);
+
+    const { history } = await getFinancialInsightsUseCase('u', 'nov');
+
+    expect(history.at(-1)).toMatchObject({ periodId: 'dec', projectedExpense: 35000 });
+    expect(getPeriodProjectionUseCase).toHaveBeenCalledWith('u', 'dec');
+  });
+
+  it('reads no projection without the open period in the window', async () => {
+    const april = period('apr', '2026-04-05', '2026-05-05');
+    storedPeriods(
+      december,
+      november,
+      october,
+      period('sep', '2026-09-05', '2026-10-05'),
+      period('aug', '2026-08-05', '2026-09-05'),
+      period('jul', '2026-07-05', '2026-08-05'),
+      period('jun', '2026-06-05', '2026-07-05'),
+      period('may', '2026-05-05', '2026-06-05'),
+      april
+    );
+    choose(april);
+
+    const { history } = await getFinancialInsightsUseCase('u', 'apr');
+
+    expect(history.map((entry) => entry.periodId)).not.toContain('dec');
+    expect(getPeriodProjectionUseCase).not.toHaveBeenCalled();
   });
 });

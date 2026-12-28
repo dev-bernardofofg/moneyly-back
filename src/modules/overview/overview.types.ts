@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { AuthRequest } from '@modules/auth';
 import type { FORECAST_CONFIDENCES } from '@infra/db/schema.constants';
-import type { Account, CardBillPayment, Category } from '@infra/db/schema.types';
+import type { Account, CardBillPayment, Category, FinancialPeriod } from '@infra/db/schema.types';
 import type {
   AccountFreshness,
   BillAmount,
@@ -10,6 +10,7 @@ import type {
 } from '@modules/account';
 import type { PeriodRange } from '@modules/financial-period';
 import type {
+  CardUnpostedRow,
   CategoryChartData,
   IAccountCut,
   InstallmentLine,
@@ -328,7 +329,13 @@ export interface PeriodFlow {
   expense: number;
 }
 
-export interface InsightPeriod {
+export interface IPeriodStatus {
+  comparable: boolean;
+  dataThrough: Date | null;
+  isOpen: boolean;
+}
+
+export interface InsightPeriod extends IPeriodStatus {
   id: string;
   startDate: Date;
   endDate: Date;
@@ -336,13 +343,25 @@ export interface InsightPeriod {
 }
 
 export interface BuildPeriodInsightsInput {
-  /** Do mais antigo ao mais novo; o selecionado é o último. */
+  // Janela exibida, do mais antigo ao mais novo.
   periods: InsightPeriod[];
+  averageIds: string[];
   selectedId: string;
   totals: PeriodCategoryTotal[];
-  /** Contas recorrentes ainda previstas no período selecionado. */
+  unposted: PeriodCategoryTotal[];
+  // Contas recorrentes ainda previstas no período `forecastId`.
   upcomingExpense: number;
+  // Período aberto da projeção; pode não ser o selecionado.
+  forecastId: string | null;
   isOpen: boolean;
+}
+
+export interface IHistoryCategory {
+  categoryId: string;
+  name: string;
+  amount: number;
+  unposted: number;
+  count: number;
 }
 
 export interface CategoryPeriodAccumulator {
@@ -353,6 +372,37 @@ export interface CategoryPeriodAccumulator {
 
 export interface IInsightsOptions {
   skipSamePoint?: boolean;
+}
+
+export interface IPeriodStatusInput {
+  userId: string;
+  periods: FinancialPeriod[];
+  // O mais antigo com movimento: o único que pode ter começado pela metade.
+  oldest?: FinancialPeriod;
+  accounts: IStatementAccount[];
+}
+
+export interface IInsightPeriodsInput {
+  userId: string;
+  period: FinancialPeriod;
+  current: FinancialPeriod;
+}
+
+export interface IInsightPeriods {
+  periods: InsightPeriod[];
+  averageIds: string[];
+  fetchedIds: string[];
+  unposted: Map<string, CardUnpostedRow[]>;
+  accounts: Account[];
+  previous?: FinancialPeriod;
+  isOpen: boolean;
+}
+
+export interface ISamePointRequest {
+  userId: string;
+  period: FinancialPeriod;
+  previous?: FinancialPeriod;
+  accounts: ISamePointAccount[];
 }
 
 export interface ISamePointCutsInput {
@@ -369,6 +419,17 @@ export type ISamePointAccount = Pick<
   Account,
   'id' | 'type' | 'closingDay' | 'dueDay' | 'dataThrough'
 >;
+
+export type IStatementAccount = Pick<
+  Account,
+  'id' | 'type' | 'isActive' | 'closingDay' | 'dueDay' | 'dataThrough' | 'lastImportDueDate'
+>;
+
+export interface ILateStatementInput {
+  period: PeriodRange;
+  accounts: IStatementAccount[];
+  usedAccountIds: Set<string>;
+}
 
 export interface ISamePointRangesInput {
   account: ISamePointAccount;
@@ -404,6 +465,17 @@ export interface ISamePoint {
 export interface CashCalendar {
   today: Date;
   coverage: Date;
+}
+
+export interface IPlace {
+  name: string;
+  amount: number;
+  count: number;
+}
+
+export interface IInsightPlacesQuery {
+  periodId: string;
+  categoryId: string;
 }
 
 export interface IMoneyFlowAccount {

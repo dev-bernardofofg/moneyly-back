@@ -8,6 +8,7 @@ import { cardLockRepository } from '@modules/account/repositories/card-lock.repo
 import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { validateActiveAccount } from '@modules/account/validations/account.validation';
 import { financialPeriodRepository } from '@modules/financial-period/repositories/financial-period.repository';
+import { lateStatementThrough } from '@modules/overview/helpers/comparable-periods';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 
 jest.mock('@modules/account/repositories/account.repository');
@@ -136,5 +137,67 @@ describe('billing days change with paid bills', () => {
 
     expect(mockedOpenBills.replace.mock.calls[0]![1]).toEqual([]);
     expect(payments[0]!.dueDate).toEqual(spMidnight('2026-08-15'));
+  });
+});
+
+describe('billing days change with an imported bill', () => {
+  const imported = (closingDay: number, dueDay: number, lastDue: string | null): Account => {
+    let lastImportDueDate: Date | null = null;
+    if (lastDue) lastImportDueDate = spMidnight(lastDue);
+    return { ...card(closingDay, dueDay), lastImportDueDate };
+  };
+  const savedChanges = () => mockedAccounts.update.mock.calls.at(-1)![2];
+
+  it.each([
+    ['(28, 5) -> (8, 15)', card(8, 15), [28, 5], '2026-11-15'],
+    ['(28, 5) -> (10, 18)', card(10, 18), [28, 5], '2026-11-18'],
+    ['(25, 5) -> (3, 10)', card(3, 10), [25, 5], '2026-11-10'],
+  ])('moves the imported bill with the card: %s', async (_label, after, [closing, due], moved) => {
+    await changeDays(imported(closing!, due!, '2026-12-05'), after);
+
+    expect(savedChanges().lastImportDueDate).toEqual(spMidnight(moved));
+  });
+
+  it('returns to the original bill when the days change back', async () => {
+    await changeDays(imported(28, 5, '2026-12-05'), card(8, 15));
+    const moved = savedChanges().lastImportDueDate!;
+
+    await changeDays({ ...card(8, 15), lastImportDueDate: moved }, card(28, 5));
+
+    expect(savedChanges().lastImportDueDate).toEqual(spMidnight('2026-12-05'));
+  });
+
+  it.each([
+    ['there is no imported bill', imported(28, 5, null), card(8, 15)],
+    ['the days stay the same', imported(28, 5, '2026-12-04'), card(28, 5)],
+    [
+      'the card had no days before',
+      { ...imported(28, 5, '2026-12-04'), closingDay: null },
+      card(8, 15),
+    ],
+  ])('keeps the stored date when %s', async (_label, before, after) => {
+    await changeDays(before, after);
+
+    expect(savedChanges()).not.toHaveProperty('lastImportDueDate');
+  });
+
+  it('leaves the card late for a bill of the new days that was never imported', async () => {
+    const before = imported(28, 5, '2026-12-05');
+    await changeDays(before, card(8, 15));
+    // Como a linha fica no banco: o que não foi gravado continua o de antes.
+    const account = {
+      ...before,
+      ...savedChanges(),
+      isActive: true,
+      dataThrough: spMidnight('2026-11-28'),
+    } as Account;
+
+    const late = lateStatementThrough({
+      period: { startDate: spMidnight('2026-12-05'), endDate: spMidnight('2027-01-05') },
+      accounts: [account],
+      usedAccountIds: new Set<string>(),
+    });
+
+    expect(late).toEqual(spMidnight('2026-11-28'));
   });
 });

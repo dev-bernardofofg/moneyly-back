@@ -8,6 +8,7 @@ import {
   FinancialPeriodSummarySchema,
   FinancialInsightsSchema,
   ForecastResponseSchema,
+  InsightPlacesSchema,
   CardBillHistorySchema,
   CardBillsSchema,
   MoneyFlowSchema,
@@ -17,6 +18,7 @@ import {
   cardBillHistoryQuerySchema,
   getAvailablePeriodsQuerySchema,
   getDashboardOverviewQuerySchema,
+  insightPlacesQuerySchema,
 } from './schemas/overview.schema';
 
 route({
@@ -42,6 +44,15 @@ route({
   summary: 'Gastos do período por categoria e comparados aos períodos anteriores',
   query: z.object({ periodId: z.string().uuid().optional() }),
   ok: ok(wrapSuccess(FinancialInsightsSchema)),
+});
+route({
+  method: 'get',
+  path: '/overview/insights/places',
+  tag: 'Overview',
+  summary: 'Onde o dinheiro de uma categoria foi gasto no período: até 5 lugares',
+  query: insightPlacesQuerySchema,
+  errors: [404],
+  ok: ok(wrapSuccess(InsightPlacesSchema)),
 });
 route({
   method: 'get',

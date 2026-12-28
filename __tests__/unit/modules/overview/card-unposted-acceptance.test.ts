@@ -12,6 +12,7 @@ import { getCardBillsUseCase } from '@modules/overview/use-cases/get-card-bills.
 import { getDashboardOverviewUseCase } from '@modules/overview/use-cases/get-dashboard-overview.use-case';
 import { getFinancialInsightsUseCase } from '@modules/overview/use-cases/get-financial-insights.use-case';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
+import { getPeriodProjectionUseCase } from '@modules/period-projection/use-cases/get-period-projection.use-case';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { getTransactionListUseCase } from '@modules/transaction/use-cases/get-transaction-list.use-case';
 import { projectedInstallments } from '@modules/transaction/use-cases/projected-installments.use-case';
@@ -21,6 +22,7 @@ jest.mock('@modules/account/repositories/card-bill-payment.repository');
 jest.mock('@modules/account/repositories/card-open-bill.repository');
 jest.mock('@modules/financial-period');
 jest.mock('@modules/financial-period/repositories/financial-period.repository');
+jest.mock('@modules/period-projection/use-cases/get-period-projection.use-case');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transaction/use-cases/bill-total.use-case');
 jest.mock('@modules/transaction/use-cases/projected-installments.use-case');
@@ -81,12 +83,17 @@ beforeEach(() => {
   } as never);
   jest.mocked(financialPeriodService.getPeriodById).mockResolvedValue(december as never);
   jest
+    .mocked(getPeriodProjectionUseCase)
+    .mockResolvedValue({ projected: { recurringExpense: 0 } } as never);
+  jest
     .mocked(financialPeriodRepository.findAllByUserWithTransactionCount)
     .mockResolvedValue([{ ...december, transactionCount: 4 }] as never);
 
   jest.mocked(transactionRepository.findByPeriodId).mockResolvedValue(periodRows as never);
   jest.mocked(transactionRepository.findByUserId).mockResolvedValue(periodRows as never);
   jest.mocked(transactionRepository.sumFlowsInPeriodByCuts).mockResolvedValue([]);
+  jest.mocked(transactionRepository.findFirstCheckingExpenseDate).mockResolvedValue(null);
+  jest.mocked(transactionRepository.findUsedAccounts).mockResolvedValue([]);
   jest
     .mocked(transactionRepository.sumCardBillByDue)
     .mockResolvedValue([{ accountId: 'a', due: dueA, total: 90000 }]);
@@ -104,6 +111,7 @@ beforeEach(() => {
       accountType: 'checking',
       categoryId: 'sal',
       categoryName: 'sal',
+      count: 1,
       total: 500000,
     },
     {
@@ -112,6 +120,7 @@ beforeEach(() => {
       accountType: 'checking',
       categoryId: 'mercado',
       categoryName: 'mercado',
+      count: 1,
       total: 78593,
     },
     {
@@ -120,6 +129,7 @@ beforeEach(() => {
       accountType: 'credit_card',
       categoryId: 'k',
       categoryName: 'k',
+      count: 1,
       total: 100000,
     },
     {
@@ -128,6 +138,7 @@ beforeEach(() => {
       accountType: 'credit_card',
       categoryId: 'k',
       categoryName: 'k',
+      count: 1,
       total: 10000,
     },
   ]);
@@ -184,6 +195,8 @@ describe('card part of the period spending', () => {
     expect(insights.history.map(({ periodId, expense }) => [periodId, expense])).toEqual([
       ['nov', 50000],
       ['dec', accountExpense + 90000],
+      // O atual entra na janela mesmo sem movimento.
+      ['feb', 0],
     ]);
     expect(insights.spending.averageExpense).toBe(50000);
     // Período inativo e sem lançamento também pode ter fatura.

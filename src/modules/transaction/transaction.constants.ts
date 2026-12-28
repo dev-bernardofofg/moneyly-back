@@ -50,6 +50,11 @@ export const INSTALLMENT_TITLE_LIKE = '%parcela%';
 export const SAVINGS_DEPOSIT_TITLE = 'Dinheiro guardado';
 export const SAVINGS_WITHDRAW_TITLE = 'Dinheiro resgatado';
 
+// "Transferência enviada pelo Pix FULANO - MERCADO PAGO IP LTDA. (0323)": depois do nome vem o banco
+// de quem recebe, igual para pessoas diferentes e às vezes com cara de loja ("mercado").
+export const RECEIVER_BANK =
+  /^(transfer[êe]ncia (?:enviada|recebida)(?: pelo pix)?(?:\s-)?\s+.+?)\s-\s.*$/i;
+
 // Excedente do valor informado da fatura: não tem compra, então não tem categoria.
 export const CARD_UNPOSTED_CATEGORY = { id: 'card-unposted', name: 'Não detalhado' };
 export const CARD_UNPOSTED_TITLE = 'Previsto e informado no cartão, ainda sem lançamento';

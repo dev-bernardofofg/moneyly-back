@@ -6,6 +6,7 @@ import {
   getDashboardOverview,
   getFinancialInsights,
   getForecast,
+  getInsightPlaces,
   getMoneyFlow,
 } from './overview.controller';
 import { authenticateUser } from '@modules/auth';
@@ -16,6 +17,7 @@ import {
   forecastQuerySchema,
   getAvailablePeriodsQuerySchema,
   getDashboardOverviewQuerySchema,
+  insightPlacesQuerySchema,
 } from './schemas/overview.schema';
 
 const OverviewRouter: Router = Router();
@@ -36,6 +38,12 @@ OverviewRouter.get(
 );
 
 OverviewRouter.get('/insights', validate({ query: forecastQuerySchema }), getFinancialInsights);
+
+OverviewRouter.get(
+  '/insights/places',
+  validate({ query: insightPlacesQuerySchema }),
+  getInsightPlaces
+);
 
 OverviewRouter.get('/forecast', getForecast);
 

@@ -2,8 +2,11 @@
  * Integration tests for accounts and cards (F12, step 1)
  */
 
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
-import { spDayString, spMidnightPlusDays, spParts } from '@core/helpers/dates';
+import { spDayString, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
+import { db } from '@infra/db';
+import { accounts } from '@infra/db/schema';
 import { app } from '../../src/server';
 
 async function signUp(label: string) {
@@ -200,7 +203,18 @@ describe('Credit card billing period', () => {
     const purchase = await create({ date: '2026-08-12', accountId: cardId });
     expect(purchase.periodId).toBe(await periodOf('2026-08-25'));
 
-    await request(app).put(`/accounts/${cardId}`).set(auth()).send({ closingDay: 5 }).expect(200);
+    // Vencimento como veio no arquivo, um dia antes do dia do cartão.
+    await db
+      .update(accounts)
+      .set({ lastImportDueDate: spMidnight('2026-09-04') })
+      .where(eq(accounts.id, cardId));
+
+    const changed = await request(app)
+      .put(`/accounts/${cardId}`)
+      .set(auth())
+      .send({ closingDay: 5 })
+      .expect(200);
+    expect(changed.body.data.lastImportDueDate).toBe(spMidnight('2026-09-05').toISOString());
 
     const res = await request(app)
       .get('/transactions/')

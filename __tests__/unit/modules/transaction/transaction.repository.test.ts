@@ -2,10 +2,10 @@ import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { spMidnight } from '@core/helpers/dates';
 import { db } from '@infra/db';
-import { categories, financialPeriods, transactions } from '@infra/db/schema';
+import { accounts, categories, financialPeriods, transactions } from '@infra/db/schema';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 
-jest.mock('@infra/db', () => ({ db: { select: jest.fn() } }));
+jest.mock('@infra/db', () => ({ db: { select: jest.fn(), selectDistinct: jest.fn() } }));
 
 const due = spMidnight('2027-01-05');
 
@@ -33,6 +33,7 @@ const mockQuery = (rows: object[] = []) => {
     step.mockReturnValue(query);
   }
   jest.mocked(db.select).mockReturnValue(query as never);
+  jest.mocked(db.selectDistinct).mockReturnValue(query as never);
   return query;
 };
 
@@ -190,5 +191,55 @@ describe('transactionRepository money flow', () => {
     expect(sql).toContain('"transactions"."period_id" = ');
     expect(sql).toContain('"accounts"."type" <> ');
     expect(params).toEqual(['u', 'p', 'credit_card']);
+  });
+});
+
+describe('transactionRepository period completeness', () => {
+  const first = spMidnight('2026-09-13');
+
+  it('reads the first checking expense of the period', async () => {
+    const query = mockQuery([{ date: first }]);
+
+    const date = await transactionRepository.findFirstCheckingExpenseDate('u', 'p');
+
+    expect(date).toEqual(first);
+    const columns = jest.mocked(db.select).mock.calls[0]![0] as unknown as { date: SQL };
+    expect(Object.keys(columns)).toEqual(['date']);
+    expect(new PgDialect().sqlToQuery(columns.date).sql).toBe('min("transactions"."date")');
+    const { sql, params } = whereOf(query);
+    expect(sql).toContain('"transactions"."user_id" = ');
+    expect(sql).toContain('"transactions"."period_id" = ');
+    expect(sql).toContain('"transactions"."type" = ');
+    expect(sql).toContain('"accounts"."type" = ');
+    expect(params).toEqual(['u', 'p', 'expense', 'checking']);
+    expect(joinedTables(query)).toContain(accounts);
+  });
+
+  it('returns null when the period has no checking expense', async () => {
+    mockQuery([{ date: null }]);
+
+    await expect(transactionRepository.findFirstCheckingExpenseDate('u', 'p')).resolves.toBeNull();
+  });
+
+  it('lists each account used in each period once', async () => {
+    const query = mockQuery([{ periodId: 'p', accountId: 'a' }]);
+
+    const rows = await transactionRepository.findUsedAccounts('u', ['p', 'q']);
+
+    expect(rows).toEqual([{ periodId: 'p', accountId: 'a' }]);
+    expect(db.selectDistinct).toHaveBeenCalledTimes(1);
+    expect(db.selectDistinct).toHaveBeenCalledWith({
+      periodId: transactions.periodId,
+      accountId: transactions.accountId,
+    });
+    const { sql, params } = whereOf(query);
+    expect(sql).toContain('"transactions"."user_id" = ');
+    expect(sql).toContain('"transactions"."period_id" in ');
+    expect(params).toEqual(['u', 'p', 'q']);
+  });
+
+  it('does not query the used accounts of no period', async () => {
+    await expect(transactionRepository.findUsedAccounts('u', [])).resolves.toEqual([]);
+    expect(db.selectDistinct).not.toHaveBeenCalled();
   });
 });
