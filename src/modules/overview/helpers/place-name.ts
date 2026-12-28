@@ -40,7 +40,7 @@ const placeSide = (text: string): string => {
 
 const withoutCodes = (text: string, suffix: RegExp): string => {
   let rest = collapse(text.replace(PLACE_LONG_NUMBER, ' ')).replace(PLACE_EDGE_DASH, '');
-  while (suffix.test(rest)) rest = rest.replace(suffix, '');
+  while (suffix.test(rest)) rest = rest.replace(suffix, '').replace(PLACE_EDGE_DASH, '');
   return rest;
 };
 

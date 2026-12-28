@@ -45,12 +45,12 @@ export const PLACE_LONG_NUMBER = /\d{6,}/g;
 // Parêntese que o limite de tamanho do título deixou aberto.
 export const PLACE_CUT_PARENTHESIS = /\([^()]*$/;
 export const PLACE_EDGE_DASH = /^- ?| ?-$/g;
-// Em Pix e transferência "SA" pode ser sobrenome; "S A", "S.A." e "S/A" saem sempre.
+// Em Pix e transferência "SA" pode ser sobrenome; "S A", "S.A.", "S. A." e "S/A" saem sempre.
 export const PLACE_PERSON_TITLE = /^(?:transfer[êe]ncia|pix) /i;
-export const PLACE_PERSON_SUFFIX = /(?:^| )(?:ltda|me|eireli|s[ ./]a)\.?$/i;
-export const PLACE_STORE_SUFFIX = /(?:^| )(?:ltda|me|eireli|s[ ./]?a)\.?$/i;
+export const PLACE_PERSON_SUFFIX = /(?:^| )(?:ltda|me|eireli|s(?:\. ?|[ /])a)\.?$/i;
+export const PLACE_STORE_SUFFIX = /(?:^| )(?:ltda|me|eireli|s(?:\. ?|[ /])?a)\.?$/i;
 export const PLACE_GLUED_WORDS = /(\p{Ll})(\p{Lu})/gu;
 export const PLACE_MIN_GLUED_PIECE = 3;
 export const PLACE_CONNECTORS = ['de', 'da', 'do', 'das', 'dos', 'e'];
-// Primeira letra da palavra e a que vem depois de "&" ou ".": "C&A", "J.R.".
-export const PLACE_CAPITAL_POSITIONS = /(^|[&.])(\p{L})/gu;
+// Primeira letra, a que vem depois de "&" e as iniciais com ponto: "C&A", "J.R.", "Amazon.com".
+export const PLACE_CAPITAL_POSITIONS = /(^|&|\.(?=\p{L}(?!\p{L})))(\p{L})/gu;

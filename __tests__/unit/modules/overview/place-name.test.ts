@@ -62,6 +62,10 @@ describe('placeName', () => {
     ['LOJA C&A', 'Loja C&A'],
     ['J.R. MERCADO', 'J.R. Mercado'],
     ['PAES E DOCES', 'Paes e Doces'],
+    ['LOJA AZUL - LTDA', 'Loja Azul'],
+    ['LOJA AZUL S. A.', 'Loja Azul'],
+    ['AMAZON.COM', 'Amazon.com'],
+    ['J.R. LANCHES', 'J.R. Lanches'],
   ])('cleans "%s" into "%s"', (title, name) => {
     expect(placeName(title)).toBe(name);
   });
