@@ -110,6 +110,17 @@ describe('TransactionService', () => {
       expect(processUserSpendingAlert).not.toHaveBeenCalled();
     });
 
+    it('stores the tags', async () => {
+      (validateCategoryExistsForUser as jest.Mock).mockResolvedValue(undefined);
+      (transactionRepository.createOnce as jest.Mock).mockResolvedValue(mockCreatedTransaction);
+
+      await createTransactionUseCase(mockUserId, { ...mockTransactionData, tags: ['viagem'] });
+
+      expect(transactionRepository.createOnce).toHaveBeenCalledWith(
+        expect.objectContaining({ tags: ['viagem'] })
+      );
+    });
+
     it('still creates the transaction when notification fails', async () => {
       (validateCategoryExistsForUser as jest.Mock).mockResolvedValue(undefined);
       (transactionRepository.createOnce as jest.Mock).mockResolvedValue(mockCreatedTransaction);
@@ -269,16 +280,19 @@ describe('TransactionService', () => {
       };
 
       (validateCategoryExistsForUser as jest.Mock).mockResolvedValue(undefined);
+      (transactionRepository.findByIdAndUserId as jest.Mock).mockResolvedValue({
+        ...mockUpdatedTransaction,
+        title: 'Jantar',
+      });
       (transactionRepository.update as jest.Mock).mockResolvedValue(mockUpdatedTransaction);
 
       const result = await updateTransactionUseCase(mockTransactionId, mockUserId, updateData);
 
       expect(validateCategoryExistsForUser).toHaveBeenCalledWith(updateData.categoryId, mockUserId);
-      expect(transactionRepository.update).toHaveBeenCalledWith(
-        mockTransactionId,
-        mockUserId,
-        updateData
-      );
+      expect(transactionRepository.update).toHaveBeenCalledWith(mockTransactionId, mockUserId, {
+        ...updateData,
+        titleEdited: true,
+      });
       expect(result).toEqual(mockUpdatedTransaction);
     });
 
@@ -289,6 +303,7 @@ describe('TransactionService', () => {
       };
 
       (transactionRepository.findByIdAndUserId as jest.Mock).mockResolvedValue({
+        title: 'Título Atualizado',
         accountId: 'account-1',
         date: new Date('2024-01-01T03:00:00Z'),
       });
@@ -305,7 +320,7 @@ describe('TransactionService', () => {
     });
 
     it('throws an error when the transaction is not found', async () => {
-      (transactionRepository.update as jest.Mock).mockResolvedValue(null);
+      (transactionRepository.findByIdAndUserId as jest.Mock).mockResolvedValue(null);
 
       await expect(
         updateTransactionUseCase(mockTransactionId, mockUserId, {
@@ -333,6 +348,10 @@ describe('TransactionService', () => {
         date: new Date('2024-02-01T10:00:00Z'),
       };
 
+      (transactionRepository.findByIdAndUserId as jest.Mock).mockResolvedValue({
+        accountId: 'account-1',
+        date: new Date('2024-01-01T03:00:00Z'),
+      });
       (transactionRepository.update as jest.Mock).mockResolvedValue(mockUpdatedTransaction);
 
       await updateTransactionUseCase(mockTransactionId, mockUserId, updateData);

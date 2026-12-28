@@ -136,6 +136,60 @@ describe('Transaction Endpoints', () => {
     });
   });
 
+  describe('tags', () => {
+    const send = (method: 'post' | 'put', path: string, body: object) =>
+      request(app)[method](path).set('Authorization', `Bearer ${authToken}`).send(body);
+
+    const listed = async (id: string, query = '') => {
+      const response = await request(app)
+        .get(`/transactions/${query}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      // Sem página a lista vem dentro de data.data; com página, direto em data.
+      let rows = response.body.data;
+      if (!Array.isArray(rows)) rows = rows.data;
+      return rows.find((row: { id: string }) => row.id === id);
+    };
+
+    it('stores, keeps and clears the tags, with and without a page', async () => {
+      const created = await send('post', '/transactions/create', {
+        type: 'expense',
+        title: 'Pix enviado: hotel',
+        amount: 1000,
+        category: categoryId,
+        tags: [' Viagem ', 'viagem'],
+      }).expect(201);
+      const { id } = created.body.data;
+
+      expect(await listed(id)).toMatchObject({
+        title: 'Pix enviado: hotel',
+        displayTitle: 'Pix enviado: hotel',
+        paymentMethod: null,
+        installment: null,
+        billDueDate: null,
+        tags: ['viagem'],
+      });
+
+      await send('put', `/transactions/${id}`, { category: categoryId }).expect(200);
+      const paged = await listed(id, '?page=1&limit=50');
+      expect(paged.tags).toEqual(['viagem']);
+      expect(paged).not.toHaveProperty('externalId');
+
+      await send('put', `/transactions/${id}`, { tags: [] }).expect(200);
+      expect((await listed(id)).tags).toEqual([]);
+    });
+
+    it('rejects more than 5 tags', async () => {
+      await send('post', '/transactions/create', {
+        type: 'expense',
+        title: 'Hotel',
+        amount: 1000,
+        category: categoryId,
+        tags: ['a', 'b', 'c', 'd', 'e', 'f'],
+      }).expect(400);
+    });
+  });
+
   describe('GET /transactions/', () => {
     it("returns the user's transaction list", async () => {
       const response = await request(app)
