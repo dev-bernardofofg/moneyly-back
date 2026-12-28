@@ -5,6 +5,7 @@ import type {
   IHistoryCategory,
   PeriodFlow,
 } from '../overview.types';
+import { isCardRefund } from './card-refund';
 import { deltaOf, signalOf } from './comparative-insights';
 
 /** Parte sem lançamento das faturas como mais uma soma por período e categoria do cartão. */
@@ -27,8 +28,7 @@ export const toUnpostedTotals = (
 export const toFlow = (rows: IFlowRow[]): PeriodFlow => {
   const flow = { income: 0, expense: 0 };
   for (const row of rows) {
-    // Entrada em cartão é estorno: abate o gasto, não é dinheiro que entrou (igual ao flowTotals).
-    if (row.type === 'income' && row.accountType === 'credit_card') flow.expense -= row.total;
+    if (isCardRefund(row)) flow.expense -= row.total;
     else flow[row.type] += row.total;
   }
   // Estorno maior que o gasto: a sobra conta como entrada, a saída não fica negativa.
@@ -37,9 +37,9 @@ export const toFlow = (rows: IFlowRow[]): PeriodFlow => {
 };
 
 // Quanto a linha pesa no gasto da categoria; null quando não é gasto.
-const spendingOf = ({ type, accountType, total }: PeriodCategoryTotal): number | null => {
-  if (type === 'expense') return total;
-  if (accountType === 'credit_card') return -total;
+const spendingOf = (row: PeriodCategoryTotal): number | null => {
+  if (row.type === 'expense') return row.total;
+  if (isCardRefund(row)) return -row.total;
   return null;
 };
 
