@@ -10,6 +10,7 @@ import type {
 } from '@modules/account';
 import type { PeriodRange } from '@modules/financial-period';
 import type {
+  CardUnpostedRow,
   CategoryChartData,
   IAccountCut,
   InstallmentLine,
@@ -329,9 +330,7 @@ export interface PeriodFlow {
 }
 
 export interface IPeriodStatus {
-  // Vale para a média: fechado, inteiro e com extrato em dia.
   comparable: boolean;
-  // Corte do extrato quando ele está atrasado.
   dataThrough: Date | null;
   isOpen: boolean;
 }
@@ -360,10 +359,8 @@ export interface BuildPeriodInsightsInput {
 export interface IHistoryCategory {
   categoryId: string;
   name: string;
-  // Inclui `unposted`.
   amount: number;
   unposted: number;
-  // Só saída lançada.
   count: number;
 }
 
@@ -383,6 +380,25 @@ export interface IPeriodStatusInput {
   // O mais antigo com movimento: o único que pode ter começado pela metade.
   oldest?: FinancialPeriod;
   accounts: IStatementAccount[];
+}
+
+export interface IInsightPeriodsInput {
+  userId: string;
+  period: FinancialPeriod;
+  current: FinancialPeriod;
+}
+
+export interface IInsightPeriods {
+  // Janela exibida.
+  periods: InsightPeriod[];
+  averageIds: string[];
+  // Janela mais média: o que a soma por categoria busca.
+  fetchedIds: string[];
+  unposted: Map<string, CardUnpostedRow[]>;
+  accounts: Account[];
+  // Só quando vale para a média.
+  previous?: FinancialPeriod;
+  isOpen: boolean;
 }
 
 export interface ISamePointRequest {

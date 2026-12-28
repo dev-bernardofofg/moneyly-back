@@ -3,17 +3,16 @@ import type {
   BuildPeriodInsightsInput,
   CategoryPeriodAccumulator,
   IHistoryCategory,
-  InsightPeriod,
   PeriodFlow,
 } from '../overview.types';
 import { deltaOf, signalOf } from './comparative-insights';
 
 /** Parte sem lançamento das faturas como mais uma soma por período e categoria do cartão. */
 export const toUnpostedTotals = (
-  periods: Pick<InsightPeriod, 'id'>[],
+  periodIds: string[],
   unposted: Map<string, CardUnpostedRow[]>
 ): PeriodCategoryTotal[] =>
-  periods.flatMap(({ id }) =>
+  periodIds.flatMap((id) =>
     (unposted.get(id) || []).map(({ amount, category }) => ({
       periodId: id,
       type: 'expense' as const,

@@ -11,6 +11,8 @@ import { averagePeriods, insightsWindow } from '../helpers/insights-window';
 import { buildPeriodInsights, toUnpostedTotals } from '../helpers/period-insights';
 import { samePointCuts, toSamePoint } from '../helpers/same-point';
 import type {
+  IInsightPeriods,
+  IInsightPeriodsInput,
   IInsightsOptions,
   IPeriodStatus,
   IPeriodStatusInput,
@@ -74,16 +76,12 @@ const getSamePoint = async ({
   return toSamePoint(cuts, current, before);
 };
 
-export const getFinancialInsightsUseCase = async (
-  userId: string,
-  periodId?: string,
-  options?: IInsightsOptions
-) => {
-  const current = await financialPeriodService.ensureCurrentPeriodExists(userId);
-  let period: FinancialPeriod | undefined = current;
-  if (periodId) period = await financialPeriodService.getPeriodById(periodId, userId);
-  if (!period) throw new NotFoundError('Período não encontrado');
-
+// Quais períodos entram no histórico e na média, e contra qual vale o mesmo ponto.
+const selectInsightPeriods = async ({
+  userId,
+  period,
+  current,
+}: IInsightPeriodsInput): Promise<IInsightPeriods> => {
   // Por movimento, não por is_active: mudar os dias desativa os períodos e o histórico sumiria.
   const stored = await financialPeriodRepository.findAllByUserWithTransactionCount(userId, true);
   const today = parseTransactionDate();
@@ -130,12 +128,37 @@ export const getFinancialInsightsUseCase = async (
       ...statuses.get(item.id)!,
     }));
   // O mesmo ponto só vale contra um anterior que também vale para a média.
+  let comparablePrevious: FinancialPeriod | undefined;
+  if (previous && statuses.get(previous.id)!.comparable) comparablePrevious = previous;
+
+  const { isOpen } = statuses.get(period.id)!;
+  return {
+    periods,
+    averageIds,
+    fetchedIds,
+    unposted,
+    accounts,
+    previous: comparablePrevious,
+    isOpen,
+  };
+};
+
+export const getFinancialInsightsUseCase = async (
+  userId: string,
+  periodId?: string,
+  options?: IInsightsOptions
+) => {
+  const current = await financialPeriodService.ensureCurrentPeriodExists(userId);
+  let period: FinancialPeriod | undefined = current;
+  if (periodId) period = await financialPeriodService.getPeriodById(periodId, userId);
+  if (!period) throw new NotFoundError('Período não encontrado');
+
+  const { periods, averageIds, fetchedIds, unposted, accounts, previous, isOpen } =
+    await selectInsightPeriods({ userId, period, current });
   let samePointPrevious: FinancialPeriod | undefined;
-  if (!options?.skipSamePoint && previous && statuses.get(previous.id)!.comparable)
-    samePointPrevious = previous;
+  if (!options?.skipSamePoint) samePointPrevious = previous;
 
   // Em andamento: as contas recorrentes que ainda vão cair entram na previsão de gasto.
-  const { isOpen } = statuses.get(period.id)!;
   const [totals, projection, samePoint] = await Promise.all([
     transactionRepository.sumByPeriodAndCategory(userId, fetchedIds),
     isOpen ? getPeriodProjectionUseCase(userId, period.id) : null,
@@ -150,10 +173,7 @@ export const getFinancialInsightsUseCase = async (
     averageIds,
     selectedId: period.id,
     totals,
-    unposted: toUnpostedTotals(
-      fetchedIds.map((id) => ({ id })),
-      unposted
-    ),
+    unposted: toUnpostedTotals(fetchedIds, unposted),
     upcomingExpense,
     isOpen,
   });
