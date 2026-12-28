@@ -94,8 +94,7 @@ export function buildPeriodInsights({
   selectedId,
   totals,
   unposted,
-  upcomingExpense,
-  forecastId,
+  upcoming,
   isOpen,
 }: BuildPeriodInsightsInput) {
   const allRows = [...totals, ...unposted];
@@ -106,8 +105,9 @@ export function buildPeriodInsights({
 
   const selected = periods.find((period) => period.id === selectedId)!;
   const own = flowOf(selectedId);
-  const upcoming = isOpen ? upcomingExpense : 0;
-  const projectedExpense = own.expense + upcoming;
+  const upcomingOf = (id: string): number => upcoming.get(id) || 0;
+  const upcomingExpense = upcomingOf(selectedId);
+  const projectedExpense = own.expense + upcomingExpense;
 
   const previousIds = new Set(averageIds);
   const averageOf = (total: number) =>
@@ -159,7 +159,7 @@ export function buildPeriodInsights({
     spending: {
       income: own.income,
       expense: own.expense,
-      upcomingExpense: upcoming,
+      upcomingExpense,
       projectedExpense,
       averageExpense,
       deltaPct,
@@ -169,8 +169,6 @@ export function buildPeriodInsights({
     history: periods.map((period) => {
       const flow = flowOf(period.id);
       const isSelected = period.id === selectedId;
-      let projected = flow.expense;
-      if (period.id === forecastId) projected += upcomingExpense;
       return {
         periodId: period.id,
         label: period.label,
@@ -178,7 +176,7 @@ export function buildPeriodInsights({
         endDate: period.endDate,
         income: flow.income,
         expense: flow.expense,
-        projectedExpense: projected,
+        projectedExpense: flow.expense + upcomingOf(period.id),
         isSelected,
         comparable: period.comparable,
         dataThrough: period.dataThrough,

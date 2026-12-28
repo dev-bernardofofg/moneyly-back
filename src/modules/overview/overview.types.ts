@@ -349,10 +349,8 @@ export interface BuildPeriodInsightsInput {
   selectedId: string;
   totals: PeriodCategoryTotal[];
   unposted: PeriodCategoryTotal[];
-  // Contas recorrentes ainda previstas no período `forecastId`.
-  upcomingExpense: number;
-  // Período aberto da projeção; pode não ser o selecionado.
-  forecastId: string | null;
+  // Contas recorrentes ainda previstas em cada período aberto da janela.
+  upcoming: Map<string, number>;
   isOpen: boolean;
 }
 

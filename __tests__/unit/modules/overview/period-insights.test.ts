@@ -38,11 +38,15 @@ const unpostedRow = (periodId: string, categoryId: string, total: number) => ({
 const build = ({
   averageIds = ['p1', 'p2'],
   unposted = [],
+  upcomingExpense,
   ...input
-}: Omit<BuildPeriodInsightsInput, 'averageIds' | 'unposted' | 'forecastId'> &
-  Partial<Pick<BuildPeriodInsightsInput, 'averageIds' | 'unposted'>>) => {
-  const forecastId = input.isOpen ? input.selectedId : null;
-  return buildPeriodInsights({ ...input, averageIds, unposted, forecastId });
+}: Omit<BuildPeriodInsightsInput, 'averageIds' | 'unposted' | 'upcoming'> &
+  Partial<Pick<BuildPeriodInsightsInput, 'averageIds' | 'unposted'>> & {
+    upcomingExpense: number;
+  }) => {
+  const upcoming = new Map<string, number>();
+  if (input.isOpen) upcoming.set(input.selectedId, upcomingExpense);
+  return buildPeriodInsights({ ...input, averageIds, unposted, upcoming });
 };
 
 // p0 sem movimento (antes do usuário começar), p1 e p2 com histórico, p3 selecionado.

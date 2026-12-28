@@ -52,6 +52,18 @@ const getPeriodStatuses = async ({
   );
 };
 
+const getUpcomingExpenses = async (
+  userId: string,
+  periodIds: string[]
+): Promise<Map<string, number>> => {
+  const projections = await Promise.all(
+    periodIds.map((id) => getPeriodProjectionUseCase(userId, id))
+  );
+  return new Map(
+    projections.map(({ projected }, index) => [periodIds[index]!, projected.recurringExpense])
+  );
+};
+
 const getSamePoint = async ({
   userId,
   period,
@@ -158,20 +170,17 @@ export const getFinancialInsightsUseCase = async (
   let samePointPrevious: FinancialPeriod | undefined;
   if (!options?.skipSamePoint) samePointPrevious = previous;
 
-  // Em andamento: as contas recorrentes que ainda vão cair entram na previsão de gasto. Com um
-  // período fechado escolhido, a previsão é a da coluna aberta do histórico.
-  let forecastId: string | null = null;
+  // As contas recorrentes que ainda vão cair entram na previsão do período atual e na do escolhido
+  // em aberto, que pode ser futuro.
+  const forecastIds = new Set<string>();
   // Pelo id: um período antigo sobreposto também pode constar como aberto.
-  if (periods.some((item) => item.id === current.id)) forecastId = current.id;
-  if (isOpen) forecastId = period.id;
-  const [totals, projection, samePoint] = await Promise.all([
+  if (periods.some((item) => item.id === current.id)) forecastIds.add(current.id);
+  if (isOpen) forecastIds.add(period.id);
+  const [totals, upcoming, samePoint] = await Promise.all([
     transactionRepository.sumByPeriodAndCategory(userId, fetchedIds),
-    forecastId ? getPeriodProjectionUseCase(userId, forecastId) : null,
+    getUpcomingExpenses(userId, [...forecastIds]),
     getSamePoint({ userId, period, previous: samePointPrevious, accounts }),
   ]);
-
-  let upcomingExpense = 0;
-  if (projection) upcomingExpense = projection.projected.recurringExpense;
 
   const insights = buildPeriodInsights({
     periods,
@@ -179,8 +188,7 @@ export const getFinancialInsightsUseCase = async (
     selectedId: period.id,
     totals,
     unposted: toUnpostedTotals(fetchedIds, unposted),
-    upcomingExpense,
-    forecastId,
+    upcoming,
     isOpen,
   });
   return { ...insights, spending: { ...insights.spending, samePoint } };
