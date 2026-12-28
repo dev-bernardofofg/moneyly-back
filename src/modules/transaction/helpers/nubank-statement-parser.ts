@@ -27,7 +27,10 @@ const LONG_MONTHS = [
 const MONEY = '\\d{1,3}(?:\\.\\d{3})*,\\d{2}';
 const PERIOD =
   /(\d{1,2}) DE (\p{L}+) DE (\d{4})\s+(\d{1,2}) DE (\p{L}+) DE (\d{4})\s+VALORES EM R\$/iu;
-const HEADER_ACCOUNT = /^•.*\sConta$/;
+// Pessoa física traz o CPF mascarado; conta PJ traz o CNPJ inteiro.
+const HEADER_ACCOUNT = /^(?:•.*|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\s.*\sAgência)\sConta$/;
+// Período sem movimento não tem a linha "Movimentações": esta fica no lugar dela.
+const NO_ENTRIES = 'Nenhuma movimentação realizada.';
 const ACCOUNT_NUMBER = /^\d+-\d+$/;
 const DAY_TOTAL = new RegExp(
   `^(\\d{1,2}) (${MONTHS.join('|')}) (\\d{4}) Total de (entradas \\+|saídas -) ${MONEY}$`,
@@ -92,7 +95,7 @@ const readSummaryYield = (summary: string[]) => {
  * em uma linha, ou várias linhas de texto fechadas por uma linha só com o valor.
  */
 export function parseNubankStatement(text: string): OfxStatement | null {
-  if (!/Movimentações/.test(text) || !/Total de entradas/.test(text)) return null;
+  if (!/Total de entradas/.test(text)) return null;
   const lines = text.split(/\r?\n/).map((line) => line.trim());
 
   const headerIndex = lines.findIndex((line) => HEADER_ACCOUNT.test(line));
@@ -143,7 +146,7 @@ export function parseNubankStatement(text: string): OfxStatement | null {
 
   for (const [index, line] of lines.entries()) {
     if (!started) {
-      started = line === 'Movimentações';
+      started = line === 'Movimentações' || line === NO_ENTRIES;
       if (!started) summary.push(line);
       continue;
     }

@@ -176,6 +176,74 @@ describe('parseNubankStatement', () => {
     });
   });
 
+  describe('business account', () => {
+    const businessHeader = [
+      '12.345.678 FULANO DE TAL COM NOME',
+      'COMPRIDO',
+      `12.345.678/0001-90 0001${T}CNPJ Agência Conta`,
+      '87654321-0',
+      header[3]!,
+    ];
+    const summary = (yieldValue: string) => [
+      'Saldo final do período',
+      'R$ 4,00',
+      'Saldo inicial',
+      'Rendimento líquido',
+      'Total de entradas',
+      'Total de saídas',
+      'Saldo final do período',
+      '4,00',
+      yieldValue,
+      '+0,00',
+      '-0,00',
+      '4,00',
+    ];
+    const withoutMoves = (yieldValue = '+0,00') =>
+      [
+        ...businessHeader,
+        ...summary(yieldValue),
+        'Nenhuma movimentação realizada.',
+        'O saldo líquido não considera movimentações feitas após a data mencionada.',
+        ...footer,
+      ].join('\n');
+
+    it('reads the account and the entries under a CNPJ header', () => {
+      const personal = header.join('\n');
+      const business = parseNubankStatement(
+        build().split(personal).join(businessHeader.join('\n'))
+      )!;
+      expect(business.accountKey).toBe('nubank:conta:87654321-0');
+      expect(business.transactions.map((t) => [t.title, t.type, t.amount])).toEqual(
+        statement.transactions.map((t) => [t.title, t.type, t.amount])
+      );
+    });
+
+    it('reads a period without moves as an empty statement that covers it', () => {
+      expect(parseNubankStatement(withoutMoves())).toEqual({
+        accountKey: 'nubank:conta:87654321-0',
+        from: spMidnight('2026-10-01'),
+        through: spMidnight('2026-10-31'),
+        transactions: [],
+      });
+    });
+
+    it('keeps the yield of a period without moves', () => {
+      const { transactions } = parseNubankStatement(withoutMoves('+0,05'))!;
+      expect(transactions.map((t) => [t.title, t.type, t.amount])).toEqual([
+        ['Rendimento da conta', 'income', 5],
+      ]);
+    });
+  });
+
+  it('reads a personal statement without moves', () => {
+    const text = [...header, 'Total de entradas', 'Nenhuma movimentação realizada.', ...footer];
+    expect(parseNubankStatement(text.join('\n'))).toMatchObject({
+      accountKey: 'nubank:conta:98765-4',
+      through: spMidnight('2026-10-31'),
+      transactions: [],
+    });
+  });
+
   it('refuses a statement whose Movimentações line is never found alone', () => {
     const text = build().replace('Movimentações', 'Movimentações do mês');
     expect(parseNubankStatement(text)).toBeNull();
