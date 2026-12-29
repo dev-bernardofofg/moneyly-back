@@ -43,14 +43,14 @@ const groupByTypeAndKey = (input: SuggestionInput): ISuggestionGroup[] => {
   const groups = new Map<string, ISuggestionGroup>();
   for (const row of input.transactions) {
     const key = titleKey(row.title);
-    if (!isSuggestable(row, key, registered)) continue;
     const id = `${row.type}:${key}`;
     let group = groups.get(id);
-    if (!group) group = { key, type: row.type, rows: [] };
-    group.rows.push(row);
+    if (!group) group = { key, type: row.type, rows: [], total: 0 };
+    group.total += 1;
+    if (isSuggestable(row, key, registered)) group.rows.push(row);
     groups.set(id, group);
   }
-  return [...groups.values()];
+  return [...groups.values()].filter(({ rows }) => rows.length > 0);
 };
 
 const lastOfCandidate = (
@@ -83,7 +83,7 @@ const weeklyAndYearly = (
 
 const draftsOf = (group: ISuggestionGroup, context: ISuggestionCoverage): ISuggestionDraft[] => {
   if (group.type === 'income') return monthlyIncome(group.rows, context);
-  return [...monthlyExpenses(group.rows, context), ...weeklyAndYearly(group, context)];
+  return [...monthlyExpenses(group, context), ...weeklyAndYearly(group, context)];
 };
 
 const displayName = ({ title, titleEdited, externalId }: SuggestionTransaction) => {

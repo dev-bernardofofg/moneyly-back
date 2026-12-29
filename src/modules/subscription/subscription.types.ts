@@ -70,6 +70,8 @@ export interface ISuggestionGroup {
   key: string;
   type: RecurringTransaction['type'];
   rows: SuggestionTransaction[];
+  // Todos os lançamentos do tipo e da chave, inclusive os que não viram sugestão.
+  total: number;
 }
 
 export interface ISuggestionAmounts {

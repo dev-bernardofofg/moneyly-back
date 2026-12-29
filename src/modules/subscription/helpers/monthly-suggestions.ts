@@ -12,6 +12,7 @@ import type {
   ISuggestionAmounts,
   ISuggestionCoverage,
   ISuggestionDraft,
+  ISuggestionGroup,
   SuggestionTransaction,
 } from '../subscription.types';
 import { applyMissingRule } from './missed-charges';
@@ -56,19 +57,19 @@ const monthlyDraft = (
 };
 
 // Com só 2 repetições, a chave não pode ter outros lançamentos (mercado, café).
-const isRepeatedExpense = (chain: SuggestionTransaction[], keyRows: SuggestionTransaction[]) => {
+const isRepeatedExpense = (chain: SuggestionTransaction[], keyTotal: number) => {
   if (chain.length < SUGGESTION_MIN_EXPENSE_CHAIN) return false;
   if (chain.length > SUGGESTION_MIN_EXPENSE_CHAIN) return true;
-  return keyRows.length === SUGGESTION_MIN_EXPENSE_CHAIN;
+  return keyTotal === SUGGESTION_MIN_EXPENSE_CHAIN;
 };
 
 export const monthlyExpenses = (
-  rows: SuggestionTransaction[],
+  { rows, total }: ISuggestionGroup,
   context: ISuggestionCoverage
 ): ISuggestionDraft[] =>
   splitByAmountBand(rows, SUGGESTION_AMOUNT_TOLERANCE).flatMap((band) => {
     const chain = monthlyChain(band);
-    if (!isRepeatedExpense(chain, rows)) return [];
+    if (!isRepeatedExpense(chain, total)) return [];
     const amounts = { amount: chain[chain.length - 1]!.amount, ...amountRange(chain) };
     return monthlyDraft(chain, amounts, context);
   });

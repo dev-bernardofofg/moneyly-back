@@ -84,6 +84,13 @@ describe('suggestRecurrences: monthly expense', () => {
     expect(result).toEqual([]);
   });
 
+  it.each<[string, Partial<SuggestionTransaction>, number]>([
+    ['below the minimum amount', {}, 800],
+    ['in installments', { title: 'Academia Azul - Parcela 1/3' }, 9000],
+  ])('counts a purchase %s before suggesting two months', (_case, over, amount) => {
+    expect(suggest([...twoMonths(2500), tx('2026-02-20', amount, over)])).toEqual([]);
+  });
+
   it('suggests three months even with another purchase of the same key', () => {
     const result = suggest([tx('2026-01-10', 50000), ...twoMonths(50000), tx('2026-02-20', 9000)]);
 
