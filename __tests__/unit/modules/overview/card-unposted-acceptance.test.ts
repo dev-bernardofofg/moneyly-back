@@ -68,8 +68,20 @@ beforeEach(() => {
   jest.mocked(cardBillPaymentRepository.findByAccountIds).mockResolvedValue([]);
   // a: informado 900 abaixo do conhecido (900 lançado + parcela de 200). b: só informado.
   jest.mocked(cardOpenBillRepository.findByUserId).mockResolvedValue([
-    { accountId: 'a', dueDate: dueA, amount: 90000, informedAt: spMidnight('2026-12-20') },
-    { accountId: 'b', dueDate: dueB, amount: 233637, informedAt: spMidnight('2026-12-13') },
+    {
+      accountId: 'a',
+      dueDate: dueA,
+      amount: 90000,
+      carriedAmount: 0,
+      informedAt: spMidnight('2026-12-20'),
+    },
+    {
+      accountId: 'b',
+      dueDate: dueB,
+      amount: 233637,
+      carriedAmount: 0,
+      informedAt: spMidnight('2026-12-13'),
+    },
   ] as never);
   jest
     .mocked(projectedInstallments)
@@ -185,6 +197,7 @@ describe('card part of the period spending', () => {
         accountId: 'a',
         dueDate: spMidnight('2026-12-05'),
         amount: 50000,
+        carriedAmount: 0,
         informedAt: spMidnight('2026-11-20'),
       },
     ] as never);

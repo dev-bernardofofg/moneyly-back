@@ -1,7 +1,7 @@
 import { accountRepository, cardOpenBillRepository } from '@modules/account';
 import { billsClosingIn, unpostedRowsOf } from '../helpers/card-unposted';
 import { transactionRepository } from '../repositories/transaction.repository';
-import type { CardUnpostedRow, UnpostedPeriod } from '../transaction.types';
+import type { CardUnpostedRow, UnpostedInformed, UnpostedPeriod } from '../transaction.types';
 import { projectedInstallments } from './projected-installments.use-case';
 
 /**
@@ -42,13 +42,15 @@ export const cardUnpostedByPeriod = async (
     const informed = openBills.find(
       (row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime()
     );
-    let informedAmount: number | null = null;
-    if (informed) informedAmount = informed.amount;
+    let informedBill: UnpostedInformed | null = null;
+    if (informed) {
+      informedBill = { amount: informed.amount, carriedAmount: informed.carriedAmount };
+    }
     const postedTotal = posted.filter(isThisBill).reduce((sum, row) => sum + row.total, 0);
     byPeriod
       .get(periodId)!
       .push(
-        ...unpostedRowsOf(accountId, postedTotal, installments.filter(isThisBill), informedAmount)
+        ...unpostedRowsOf(accountId, postedTotal, installments.filter(isThisBill), informedBill)
       );
   }
   return byPeriod;
