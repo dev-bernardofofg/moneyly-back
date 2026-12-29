@@ -286,25 +286,26 @@ describe('getFreeBalanceUseCase', () => {
       { accountId: CARD, dueDate: DUE_IN_WINDOW, amount: 30000, informedAt: new Date(informedAt) },
     ] as never);
 
+  // Na véspera e no dia seguinte ao da cobrança, com a cobertura do cartão acompanhando.
+  const cardBillsOn = async (day: string) => {
+    jest.setSystemTime(new Date(`${day}T03:00:00.000Z`));
+    paidOnCard(15, '2026-03-15T03:00:00.000Z', `${day}T03:00:00.000Z`);
+    return (await getFreeBalanceUseCase(USER)).components.cardBills;
+  };
+
   it('does not predict a card charge that is already paid', async () => {
-    jest.setSystemTime(new Date('2026-03-14T03:00:00.000Z'));
-    paidOnCard(15, '2026-03-15T03:00:00.000Z', '2026-03-14T03:00:00.000Z');
     linkPayment('2026-03-14T03:00:00.000Z');
 
-    const result = await getFreeBalanceUseCase(USER);
-
-    expect(result.components.cardBills).toBe(30000);
+    expect(await cardBillsOn('2026-03-14')).toBe(30000);
+    expect(await cardBillsOn('2026-03-16')).toBe(30000);
   });
 
   it('does not add a paid card charge on top of the informed bill', async () => {
-    jest.setSystemTime(new Date('2026-03-14T03:00:00.000Z'));
-    paidOnCard(15, '2026-03-15T03:00:00.000Z', '2026-03-14T03:00:00.000Z');
     inform('2026-03-14T03:00:00.000Z');
     linkPayment('2026-03-14T03:00:00.000Z');
 
-    const result = await getFreeBalanceUseCase(USER);
-
-    expect(result.components.cardBills).toBe(30000);
+    expect(await cardBillsOn('2026-03-14')).toBe(30000);
+    expect(await cardBillsOn('2026-03-16')).toBe(30000);
   });
 
   it('looks for payments back to the day of the oldest informed bill', async () => {
