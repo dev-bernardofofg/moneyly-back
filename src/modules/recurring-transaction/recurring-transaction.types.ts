@@ -90,3 +90,26 @@ export type OccurrenceRecurrence = Pick<
   RecurringTransaction,
   'id' | 'dayOfMonth' | 'nextExecution' | 'frequency'
 >;
+
+export interface PaymentRow {
+  id: string;
+  title: string;
+  amount: number;
+  date: Date;
+  accountId: string;
+}
+
+export interface PaymentMatchInput {
+  rows: PaymentRow[];
+  recurrences: RecurringTransaction[];
+  defaultAccountId: string | null;
+  paidKeys: Set<string>;
+}
+
+export interface IPaymentPair {
+  rowId: string;
+  recurrenceId: string;
+  occurrenceKey: string;
+  distance: number;
+  difference: number;
+}

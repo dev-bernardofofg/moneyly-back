@@ -26,6 +26,7 @@ import {
   convertToTransfer,
   moveToSavings,
 } from './import-transfers.use-case';
+import { recurringPaymentsOf } from './recurring-payments-of-rows.use-case';
 
 import { carriedBillOf } from '../helpers/carried-bill';
 import { periodDateFor } from '../helpers/period-date';
@@ -120,6 +121,13 @@ const confirmImportOnAccount = async (
       externalId: item.externalId,
       accountId: account.id,
     });
+  }
+
+  // Conta paga adiantada: a saída fica ligada à recorrência, senão a previsão a contaria de novo.
+  const payments = await recurringPaymentsOf(userId, account, transactionItems);
+  for (const row of rows) {
+    const recurrenceId = payments.get(row.externalId!);
+    if (recurrenceId) row.recurringTransactionId = recurrenceId;
   }
 
   // Tudo que depende de outra linha é conferido antes de abrir a transação: erro de validação

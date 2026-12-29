@@ -4,6 +4,7 @@ import { cardOpenBillRepository } from '@modules/account/repositories/card-open-
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
 import { resolveAccount, withResolvedAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
+import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { parseInterBill } from '@modules/transaction/helpers/inter-bill-parser';
 import { parseNubankBill } from '@modules/transaction/helpers/nubank-bill-parser';
@@ -21,6 +22,7 @@ import {
   findTransferMatches,
 } from '@modules/transaction/use-cases/import-transfers.use-case';
 import { salaryOfPendingRows } from '@modules/transaction/use-cases/salary-of-rows.use-case';
+import { validateIncomeRecurrence } from '@modules/transaction/validations/transaction.validation';
 import { categoryRepository } from '@modules/category/repositories/category.repository';
 import { transferRepository } from '@modules/transfer/repositories/transfer.repository';
 
@@ -30,6 +32,7 @@ jest.mock('@modules/account/repositories/card-open-bill.repository');
 jest.mock('@modules/account/use-cases/account.use-cases');
 jest.mock('@modules/category/repositories/category.repository');
 jest.mock('@modules/financial-period');
+jest.mock('@modules/recurring-transaction/repositories/recurring-transaction.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/transfer/repositories/transfer.repository');
 jest.mock('@modules/transaction/use-cases/import-bill-payments.use-case');
@@ -45,6 +48,9 @@ jest.mock('@modules/transaction/helpers/ofx-parser');
 const mockedTransactions = transactionRepository as jest.Mocked<typeof transactionRepository>;
 const mockedResolveAccount = resolveAccount as jest.MockedFunction<typeof resolveAccount>;
 const mockedPeriods = financialPeriodService as jest.Mocked<typeof financialPeriodService>;
+const mockedRecurrences = recurringTransactionRepository as jest.Mocked<
+  typeof recurringTransactionRepository
+>;
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
 const TX = { tx: true } as never;
@@ -85,6 +91,8 @@ beforeEach(() => {
     );
   mockedPeriods.findOrCreatePeriodForDate.mockResolvedValue('period' as never);
   mockedTransactions.createManyImported.mockResolvedValue([]);
+  mockedTransactions.findLinkedSince.mockResolvedValue([]);
+  mockedRecurrences.findByUserId.mockResolvedValue([]);
   mockedTransactions.runInTransaction.mockImplementation((work) => work(TX));
   jest.mocked(billPaymentOutflowRepository.findReconcileCandidates).mockResolvedValue([]);
   jest.mocked(transferRepository.findInRange).mockResolvedValue([]);
@@ -857,5 +865,120 @@ describe('previewTransactionImportUseCase ids without the account', () => {
     const item = await preview('0001:777', [{ externalId: UBER, accountId: OTHER }], false);
 
     expect(item).toMatchObject({ status: 'imported', externalId: UBER });
+  });
+});
+
+describe('confirmTransactionImportUseCase recurrence payment', () => {
+  const CHECKING = { id: 'checking', type: 'checking', isDefault: true };
+  const GYM = {
+    id: 'gym',
+    type: 'expense',
+    frequency: 'monthly',
+    isActive: true,
+    accountId: null,
+    amount: 10000,
+    title: 'Academia Azul',
+    statementKey: null,
+    dayOfMonth: 10,
+    nextExecution: spMidnight('2026-10-10'),
+  };
+  const payment = {
+    externalId: 'gym-line',
+    type: 'expense' as const,
+    title: 'Academia Azul',
+    amount: 10000,
+    date: spMidnight('2026-10-08'),
+    categoryId: 'category',
+  };
+
+  const run = async (account: { type: string }, items: object[]) => {
+    mockedResolveAccount.mockResolvedValue(account as never);
+    await confirmTransactionImportUseCase(USER_ID, {
+      accountId: 'account',
+      accountKey: account.type === 'credit_card' ? 'nubank:cartao:1' : 'nubank:conta:1',
+      through: spMidnight('2026-10-09'),
+      billPayments: [],
+      items: items as never,
+    });
+    return mockedTransactions.createManyImported.mock.calls[0]![0];
+  };
+
+  beforeEach(() => mockedRecurrences.findByUserId.mockResolvedValue([GYM] as never));
+
+  it('links a checking payment without moving its period', async () => {
+    const [row] = await run(CHECKING, [payment]);
+
+    expect(row).toMatchObject({
+      recurringTransactionId: 'gym',
+      periodId: 'period',
+      billDueDate: null,
+    });
+    expect(mockedPeriods.findOrCreatePeriodForDate).toHaveBeenCalledWith(
+      USER_ID,
+      spMidnight('2026-10-08')
+    );
+    expect(mockedTransactions.findLinkedSince).toHaveBeenCalledWith(
+      USER_ID,
+      spMidnight('2026-08-24')
+    );
+  });
+
+  it('links a card purchase keeping its bill', async () => {
+    mockedRecurrences.findByUserId.mockResolvedValue([{ ...GYM, accountId: 'card' }] as never);
+
+    const [row] = await run(CARD, [payment]);
+
+    expect(row).toMatchObject({
+      recurringTransactionId: 'gym',
+      periodId: 'period',
+      billDueDate: spMidnight('2026-11-05'),
+    });
+  });
+
+  it('leaves a purchase with another name unlinked', async () => {
+    const [row] = await run(CHECKING, [{ ...payment, title: 'Academia Verde' }]);
+
+    expect(row!.recurringTransactionId).toBeNull();
+  });
+
+  it('does not link an occurrence that already has a payment', async () => {
+    mockedTransactions.findLinkedSince.mockResolvedValue([
+      { recurringTransactionId: 'gym', date: spMidnight('2026-10-07') },
+    ]);
+
+    const [row] = await run(CHECKING, [payment]);
+
+    expect(row!.recurringTransactionId).toBeNull();
+  });
+
+  it('keeps the salary link of an income untouched', async () => {
+    jest
+      .mocked(validateIncomeRecurrence)
+      .mockResolvedValue({ dayOfMonth: 6, nextExecution: spMidnight('2026-10-06') } as never);
+
+    const rows = await run(CHECKING, [
+      { ...payment, externalId: 'pay', type: 'income', recurringTransactionId: 'salary' },
+      payment,
+    ]);
+
+    expect(rows.map(({ recurringTransactionId }) => recurringTransactionId)).toEqual([
+      'salary',
+      'gym',
+    ]);
+  });
+
+  it('does not read the recurrences for a file without expenses', async () => {
+    await run(CHECKING, [{ ...payment, type: 'income' }]);
+
+    expect(mockedRecurrences.findByUserId).not.toHaveBeenCalled();
+    expect(mockedTransactions.findLinkedSince).not.toHaveBeenCalled();
+  });
+
+  it('does not read the linked rows without a recurrence that can be paid', async () => {
+    mockedRecurrences.findByUserId.mockResolvedValue([{ ...GYM, frequency: 'weekly' }] as never);
+
+    await run(CHECKING, [payment]);
+
+    expect(mockedTransactions.findLinkedSince).not.toHaveBeenCalled();
   });
 });
