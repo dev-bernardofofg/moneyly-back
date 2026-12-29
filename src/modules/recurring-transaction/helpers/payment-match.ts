@@ -61,10 +61,14 @@ export const matchRecurringPayments = ({
   const payable = recurrences
     .filter(isPayableRecurrence)
     .map((item) => ({ item, key: recurrenceKey(item) }));
+  // O mesmo lançamento pode vir com o título digitado e o do banco: a marca de um vale para os dois.
+  const installmentIds = new Set(
+    rows.filter(({ title }) => INSTALLMENT_MARK.test(title)).map(({ id }) => id)
+  );
   const keyedRows = rows.map((item) => ({
     item,
     key: titleKey(item.title),
-    isInstallment: INSTALLMENT_MARK.test(item.title),
+    isInstallment: installmentIds.has(item.id),
   }));
   const pairs: IPaymentPair[] = [];
   for (const row of keyedRows) {

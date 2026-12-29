@@ -152,6 +152,10 @@ describe('matchRecurringPayments: installment lines', () => {
     expect(match([installment], [recurrence({ totalInstallments: null })])).toEqual({});
   });
 
+  it('keeps the mark of a confirmed line on the typed title of the same entry', () => {
+    expect(match([row(), installment], [recurrence({ totalInstallments: null })])).toEqual({});
+  });
+
   it('links the installment of a recurrence paid in installments', () => {
     expect(match([installment], [recurrence({ totalInstallments: 12 })])).toEqual({
       'line-1': 'gym',
