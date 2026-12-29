@@ -1,6 +1,7 @@
 import { spParts } from '@core/helpers/dates';
 import {
   INSTALLMENT_MARK,
+  isYieldExternalId,
   placeName,
   recurrenceKey,
   savingsDirectionOf,
@@ -26,6 +27,8 @@ const isSuggestable = (row: SuggestionTransaction, key: string, registered: Set<
   if (SUGGESTION_IGNORED_KEY.test(key) || INSTALLMENT_MARK.test(row.title)) return false;
   // Resgate repetido da própria poupança não é renda fixa.
   if (savingsDirectionOf(row.title, row.type)) return false;
+  // Rendimento da conta varia e depende do saldo: não é salário.
+  if (row.externalId && isYieldExternalId(row.externalId)) return false;
   return row.amount >= SUGGESTION_MIN_AMOUNT;
 };
 

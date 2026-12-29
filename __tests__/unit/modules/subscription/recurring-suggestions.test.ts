@@ -289,6 +289,20 @@ describe('suggestRecurrences: what stays out', () => {
   });
 });
 
+describe('suggestRecurrences: account yield', () => {
+  it('does not suggest the yield of a Nubank account as income', () => {
+    const rows = ['2025-12-31', '2026-01-31', '2026-02-28'].map((day, index) =>
+      tx(day, 4000 + index * 100, {
+        type: 'income',
+        title: 'Rendimento da conta',
+        externalId: `nubank:conta:1-2:rendimento:${day}`,
+      })
+    );
+
+    expect(suggest(rows)).toEqual([]);
+  });
+});
+
 describe('suggestRecurrences: linked and savings entries', () => {
   it('leaves out a key that has a row linked to a recurrence with another title', () => {
     const result = suggest(
