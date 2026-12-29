@@ -12,3 +12,6 @@ export const ISO_DATE_LENGTH = 10;
 
 // Financiamento imobiliário, o parcelamento mais longo comum no Brasil, vai até 420 meses (35 anos).
 export const MAX_TOTAL_INSTALLMENTS = 420;
+
+export const MAX_SUGGESTION_BATCH = 50;
+export const MAX_SUGGESTION_KEY_LENGTH = 200;

@@ -1,5 +1,9 @@
 import type { Account, RecurringTransaction } from '@infra/db/schema.types';
 import type { TransactionWithCategory } from '@modules/transaction';
+import type { fromSuggestionsSchema } from '@modules/recurring-transaction';
+import type { z } from 'zod';
+
+export type FromSuggestionItem = z.infer<typeof fromSuggestionsSchema>['items'][number];
 
 export type SubscriptionCadence = 'weekly' | 'monthly' | 'yearly';
 

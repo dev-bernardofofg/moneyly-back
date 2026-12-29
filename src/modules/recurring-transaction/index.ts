@@ -10,6 +10,8 @@ export type {
   RecurrenceSchedule,
   RecurringFrequency,
 } from './recurring-transaction.types';
+export { buildNewRecurrence } from './helpers/new-recurrence';
+export { calcMonthsNeeded } from './helpers/installments';
 export { isPayableRecurrence, matchRecurringPayments } from './helpers/payment-match';
 export { findSalary, occurrencesBetween, overtimeMonthForSalary } from './helpers/occurrences';
 export {
@@ -22,7 +24,10 @@ export {
   pickSalaryRecurrence,
   salaryOccurrenceNear,
 } from './helpers/salary-occurrence';
-export { fromSubscriptionSchema } from './schemas/recurring-transaction.schema';
+export {
+  fromSubscriptionSchema,
+  fromSuggestionsSchema,
+} from './schemas/recurring-transaction.schema';
 export {
   PAYMENT_LOOKBACK_DAYS,
   SALARY_MATCH_DAYS,

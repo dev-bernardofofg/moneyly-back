@@ -22,6 +22,7 @@ import { db } from '@infra/db';
 import { accounts, categories, transactions } from '@infra/db/schema';
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { DbExecutor, DbTransaction } from '@modules/financial-period';
+import type { PaymentRow } from '@modules/recurring-transaction';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import {
@@ -277,6 +278,46 @@ export const transactionRepository = {
           eq(transactions.id, id),
           eq(transactions.userId, userId),
           isNull(transactions.externalId)
+        )
+      )
+      .returning({ id: transactions.id });
+    return rows.length > 0;
+  },
+
+  async findUnlinkedExpensesSince(userId: string, since: Date): Promise<PaymentRow[]> {
+    return db
+      .select({
+        id: transactions.id,
+        title: transactions.title,
+        amount: transactions.amount,
+        date: transactions.date,
+        accountId: transactions.accountId,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.type, 'expense'),
+          isNull(transactions.recurringTransactionId),
+          gte(transactions.date, since)
+        )
+      );
+  },
+
+  async linkToRecurrence(
+    id: string,
+    userId: string,
+    recurringTransactionId: string,
+    executor: DbExecutor = db
+  ): Promise<boolean> {
+    const rows = await executor
+      .update(transactions)
+      .set({ recurringTransactionId, updatedAt: new Date() })
+      .where(
+        and(
+          eq(transactions.id, id),
+          eq(transactions.userId, userId),
+          isNull(transactions.recurringTransactionId)
         )
       )
       .returning({ id: transactions.id });
