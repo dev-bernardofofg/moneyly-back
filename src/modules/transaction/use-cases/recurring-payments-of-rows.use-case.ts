@@ -10,23 +10,13 @@ import {
 } from '@modules/recurring-transaction';
 import type { PaymentRow } from '@modules/recurring-transaction';
 import { transactionRepository } from '../repositories/transaction.repository';
-import type { ConfirmImportItem } from '../transaction.types';
 
-// Mapa de `externalId` da saída para o id da recorrência que ela paga.
+// Mapa do id da linha (`externalId` na nova, id do lançamento na confirmada) para a recorrência.
 export const recurringPaymentsOf = async (
   userId: string,
   account: Pick<Account, 'id' | 'isDefault'>,
-  items: ConfirmImportItem[]
+  rows: PaymentRow[]
 ): Promise<Map<string, string>> => {
-  const rows: PaymentRow[] = items
-    .filter((item) => item.type === 'expense')
-    .map(({ externalId, title, amount, date }) => ({
-      id: externalId,
-      title,
-      amount,
-      date,
-      accountId: account.id,
-    }));
   if (rows.length === 0) return new Map();
 
   const recurrences = await recurringTransactionRepository.findByUserId(userId);

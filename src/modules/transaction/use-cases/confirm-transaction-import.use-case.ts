@@ -29,6 +29,7 @@ import {
 import { recurringPaymentsOf } from './recurring-payments-of-rows.use-case';
 
 import { carriedBillOf } from '../helpers/carried-bill';
+import { confirmedPaymentRows, newPaymentRows } from '../helpers/payment-rows';
 import { periodDateFor } from '../helpers/period-date';
 
 import { transactionRepository } from '../repositories/transaction.repository';
@@ -123,13 +124,6 @@ const confirmImportOnAccount = async (
     });
   }
 
-  // Conta paga adiantada: a saída fica ligada à recorrência, senão a previsão a contaria de novo.
-  const payments = await recurringPaymentsOf(userId, account, transactionItems);
-  for (const row of rows) {
-    const recurrenceId = payments.get(row.externalId!);
-    if (recurrenceId) row.recurringTransactionId = recurrenceId;
-  }
-
   // Tudo que depende de outra linha é conferido antes de abrir a transação: erro de validação
   // não pode deixar metade do arquivo gravada.
   const transferIds = new Set<string>();
@@ -147,6 +141,7 @@ const confirmImportOnAccount = async (
   }
   // O id pode ser de um lançamento ou de uma transferência digitada no app.
   const transferLinks = new Set<string>();
+  const paymentRows = newPaymentRows(transactionItems, account.id);
   for (const item of linkItems) {
     const existing = await transactionRepository.findByIdAndUserId(item.duplicateOf!, userId);
     if (!existing) {
@@ -157,6 +152,14 @@ const confirmImportOnAccount = async (
     if (existing.accountId !== account.id || existing.type !== item.type) {
       throw new BadRequestError(LINK_NOT_IN_ACCOUNT_MESSAGE);
     }
+    paymentRows.push(...confirmedPaymentRows(item, existing));
+  }
+
+  // Conta paga adiantada: a saída fica ligada à recorrência, senão a previsão a contaria de novo.
+  const payments = await recurringPaymentsOf(userId, account, paymentRows);
+  for (const row of rows) {
+    const recurrenceId = payments.get(row.externalId!);
+    if (recurrenceId) row.recurringTransactionId = recurrenceId;
   }
 
   // DTEND futuro não pode marcar a conta como em dia além de hoje (nem vazar a ocorrência de
@@ -244,7 +247,12 @@ const confirmImportOnAccount = async (
           tx
         );
       }
-      if (wasLinked) linkedCount++;
+      if (!wasLinked) continue;
+      linkedCount++;
+      const recurrenceId = payments.get(duplicateOf!);
+      if (recurrenceId) {
+        await transactionRepository.linkToRecurrence(duplicateOf!, userId, recurrenceId, tx);
+      }
     }
 
     await accountRepository.recordImport(

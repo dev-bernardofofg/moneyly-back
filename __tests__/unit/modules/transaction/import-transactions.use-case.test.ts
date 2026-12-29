@@ -983,6 +983,78 @@ describe('confirmTransactionImportUseCase recurrence payment', () => {
     ]);
   });
 
+  describe('line that confirms an expense typed by hand', () => {
+    const confirmation = {
+      externalId: 'bank-line',
+      type: 'expense' as const,
+      title: 'Pix enviado - Loja Exemplo',
+      amount: 10000,
+      date: spMidnight('2026-10-06'),
+      duplicateOf: 'manual',
+    };
+    const typed = {
+      id: 'manual',
+      accountId: 'checking',
+      type: 'expense',
+      title: 'Academia Azul',
+      date: spMidnight('2026-10-05'),
+      recurringTransactionId: null,
+    };
+
+    beforeEach(() => {
+      mockedTransactions.findByIdAndUserId.mockResolvedValue(typed as never);
+      mockedTransactions.linkImported.mockResolvedValue(true);
+    });
+
+    it('links it to the recurrence it pays, inside the transaction', async () => {
+      await run(CHECKING, [confirmation]);
+
+      expect(mockedTransactions.linkToRecurrence).toHaveBeenCalledWith(
+        'manual',
+        USER_ID,
+        'gym',
+        TX
+      );
+    });
+
+    it('matches by the statement title too', async () => {
+      mockedTransactions.findByIdAndUserId.mockResolvedValue({
+        ...typed,
+        title: 'Mensalidade',
+      } as never);
+
+      await run(CHECKING, [{ ...confirmation, title: 'Academia Azul' }]);
+
+      expect(mockedTransactions.linkToRecurrence).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the occurrence to one line only', async () => {
+      const rows = await run(CHECKING, [confirmation, payment]);
+
+      const linked = rows.filter(({ recurringTransactionId }) => recurringTransactionId);
+      expect(linked.length + mockedTransactions.linkToRecurrence.mock.calls.length).toBe(1);
+    });
+
+    it('leaves an entry that already pays a recurrence alone', async () => {
+      mockedTransactions.findByIdAndUserId.mockResolvedValue({
+        ...typed,
+        recurringTransactionId: 'other',
+      } as never);
+
+      await run(CHECKING, [confirmation]);
+
+      expect(mockedTransactions.linkToRecurrence).not.toHaveBeenCalled();
+    });
+
+    it('links nothing when the entry was confirmed by another send', async () => {
+      mockedTransactions.linkImported.mockResolvedValue(false);
+
+      await run(CHECKING, [confirmation]);
+
+      expect(mockedTransactions.linkToRecurrence).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not read the recurrences for a file without expenses', async () => {
     await run(CHECKING, [{ ...payment, type: 'income' }]);
 
