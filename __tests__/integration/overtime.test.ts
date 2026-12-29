@@ -235,6 +235,40 @@ describe('Overtime Endpoints', () => {
     await send(plusHours(anchor, 2), plusHours(anchor, 3)).expect(201);
   });
 
+  it('splits shifts with the same start across pages without repeating or losing any', async () => {
+    const owner = await signUp('page-order');
+    const ids: string[] = [];
+    for (const name of ['Alfa', 'Beta', 'Gama', 'Delta', 'Epsilon', 'Zeta']) {
+      const company = await request(app)
+        .post('/companies')
+        .set('Authorization', `Bearer ${owner}`)
+        .send({ name, hourlyRate: 50 })
+        .expect(201);
+      const record = await request(app)
+        .post('/overtime')
+        .set('Authorization', `Bearer ${owner}`)
+        .send({
+          companyId: company.body.data.id,
+          startTime: anchor.toISOString(),
+          endTime: plusHours(anchor, 1),
+        })
+        .expect(201);
+      ids.push(record.body.data.id);
+    }
+
+    const listed: string[] = [];
+    for (const page of [1, 2, 3]) {
+      const res = await request(app)
+        .get('/overtime')
+        .set('Authorization', `Bearer ${owner}`)
+        .query({ page, limit: 2 })
+        .expect(200);
+      listed.push(...res.body.data.map((record: { id: string }) => record.id));
+    }
+
+    expect(listed).toEqual([...ids].sort().reverse());
+  });
+
   it('refuses a shift longer than 24 hours', async () => {
     await request(app)
       .post('/overtime')

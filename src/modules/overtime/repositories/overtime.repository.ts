@@ -107,7 +107,7 @@ export const overtimeRepository = {
         .from(overtimeRecords)
         .innerJoin(companies, eq(overtimeRecords.companyId, companies.id))
         .where(and(...conditions))
-        .orderBy(desc(overtimeRecords.startTime))
+        .orderBy(desc(overtimeRecords.startTime), desc(overtimeRecords.id))
         .limit(pagination.limit)
         .offset(pagination.offset),
     ]);
