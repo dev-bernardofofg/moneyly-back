@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { spDayString, spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
+import {
+  spDayString,
+  spMidnight,
+  spMidnightOf,
+  spMidnightPlusDays,
+  spParts,
+} from '@core/helpers/dates';
 import { db } from '@infra/db';
 import { recurringTransactions, transactions } from '@infra/db/schema';
 import { createFromSuggestionsUseCase } from '@modules/subscription/use-cases/create-from-suggestions.use-case';
@@ -37,7 +43,7 @@ describe('recurrences from suggestions', () => {
   const recurrences = () =>
     db.select().from(recurringTransactions).where(eq(recurringTransactions.userId, userId));
 
-  const expense = async (title: string, date: Date) => {
+  const entry = async (title: string, date: Date, extra: Record<string, unknown> = {}) => {
     const res = await request(app)
       .post('/transactions/create')
       .set(auth())
@@ -47,6 +53,7 @@ describe('recurrences from suggestions', () => {
         amount: 5590,
         category: categoryId,
         date: spDayString(date),
+        ...extra,
       })
       .expect(201);
     return res.body.data.id as string;
@@ -119,7 +126,18 @@ describe('recurrences from suggestions', () => {
 
   it('links an expense paid one day before and keeps its period', async () => {
     const lastDate = daysAgo(10);
-    const paidId = await expense('Zeta Water', spMidnight(daysAgo(11)));
+    const { year, month, day } = spParts(lastDate);
+    const paidId = await entry('Zeta Water', spMidnight(daysAgo(11)));
+    // Mesma ocorrência da paga e mais perto dela: sem o filtro, uma destas tomaria o lugar.
+    const incomeId = await entry('Zeta Water', lastDate, { type: 'income' });
+    const takenId = await entry('Zeta Water', lastDate);
+    // Fora dos 45 dias, numa ocorrência que só ela pagaria.
+    const oldId = await entry('Zeta Water', spMidnightOf(year, month - 2, day));
+    const [other] = await createFromSuggestionsUseCase(userId, [itemOf('Theta Rent')]);
+    await db
+      .update(transactions)
+      .set({ recurringTransactionId: other!.id })
+      .where(eq(transactions.id, takenId));
     const before = await rowById(paidId);
 
     const [created] = await createFromSuggestionsUseCase(userId, [itemOf('Zeta Water', lastDate)]);
@@ -129,5 +147,29 @@ describe('recurrences from suggestions', () => {
     expect(after.periodId).toBe(before.periodId);
     expect(after.categoryId).toBe(before.categoryId);
     expect(after.amount).toBe(before.amount);
+    expect((await rowById(incomeId)).recurringTransactionId).toBeNull();
+    expect((await rowById(oldId)).recurringTransactionId).toBeNull();
+    expect((await rowById(takenId)).recurringTransactionId).toBe(other!.id);
+  });
+
+  it('keeps the bill due date of a card expense it links', async () => {
+    const card = await request(app)
+      .post('/accounts')
+      .set(auth())
+      .send({ type: 'credit_card', name: `Card ${SUFFIX}`, closingDay: 5, dueDay: 12 })
+      .expect(201);
+    const cardId = card.body.data.id as string;
+    const paidId = await entry('Iota Phone', daysAgo(11), { accountId: cardId });
+    const before = await rowById(paidId);
+
+    const [created] = await createFromSuggestionsUseCase(userId, [
+      { ...itemOf('Iota Phone'), accountId: cardId },
+    ]);
+
+    const after = await rowById(paidId);
+    expect(after.recurringTransactionId).toBe(created!.id);
+    expect(before.billDueDate).not.toBeNull();
+    expect(after.billDueDate).toEqual(before.billDueDate);
+    expect(after.periodId).toBe(before.periodId);
   });
 });
