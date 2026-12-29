@@ -3,7 +3,11 @@
  */
 import { z } from '@core/openapi/registry';
 import { wrapPaginated, wrapSuccess } from '@core/openapi/envelopes';
-import { RecurringTransactionSchema, TransactionSchema } from '@core/openapi/schemas';
+import {
+  RecurringTransactionListItemSchema,
+  RecurringTransactionSchema,
+  TransactionSchema,
+} from '@core/openapi/schemas';
 import { created, nullData, ok, route } from '@core/openapi/route';
 import { idParamSchema } from '@core/schemas/id-param.schema';
 import {
@@ -32,7 +36,7 @@ route({
   tag: 'RecurringTransactions',
   summary: 'Listar recorrentes (paginado)',
   query: recurringListQuery,
-  ok: ok(wrapPaginated(RecurringTransactionSchema)),
+  ok: ok(wrapPaginated(RecurringTransactionListItemSchema)),
 });
 route({
   method: 'put',

@@ -1,6 +1,7 @@
 import type { Account, NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import type { DbExecutor, DbTransaction } from '@modules/financial-period';
+import type { PaymentRow } from '@modules/recurring-transaction';
 import type {
   BillingData,
   BillLine,
@@ -78,8 +79,16 @@ export interface ITransactionRepository {
     data: LinkImportedData,
     executor?: DbExecutor
   ): Promise<boolean>;
+  findUnlinkedExpensesSince(userId: string, since: Date): Promise<PaymentRow[]>;
+  linkToRecurrence(
+    id: string,
+    userId: string,
+    recurringTransactionId: string,
+    executor?: DbExecutor
+  ): Promise<boolean>;
   findRecentTitleCategories(userId: string, limit: number): Promise<TitleCategory[]>;
   findLinkedSince(userId: string, since: Date): Promise<LinkedTransactionRow[]>;
+  findLastLinked(userId: string, recurringIds: string[]): Promise<LastLinkedRow[]>;
   sumCardBillByAccountAndCategory(
     userId: string,
     billDueDate: Date,
@@ -137,6 +146,7 @@ export type ReconcileCandidateRow = Pick<
 >;
 export type TitleCategory = Pick<Transaction, 'title' | 'type' | 'categoryId'>;
 export type LinkedTransactionRow = Pick<Transaction, 'recurringTransactionId' | 'date'>;
+export type LastLinkedRow = Pick<Transaction, 'recurringTransactionId' | 'date' | 'amount'>;
 export type TransferCandidate = Pick<
   Transaction,
   'id' | 'accountId' | 'type' | 'amount' | 'date' | 'externalId'

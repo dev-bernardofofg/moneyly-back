@@ -22,6 +22,7 @@ import { db } from '@infra/db';
 import { accounts, categories, transactions } from '@infra/db/schema';
 import type { NewTransaction, Transaction } from '@infra/db/schema.types';
 import type { DbExecutor, DbTransaction } from '@modules/financial-period';
+import type { PaymentRow } from '@modules/recurring-transaction';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 import {
@@ -53,6 +54,7 @@ import type {
   IPeriodAccount,
   IPlaceRow,
   ITransactionRepository,
+  LastLinkedRow,
   LinkedTransactionRow,
   PeriodCategoryTotal,
   ReconcileCandidateRow,
@@ -283,6 +285,46 @@ export const transactionRepository = {
     return rows.length > 0;
   },
 
+  async findUnlinkedExpensesSince(userId: string, since: Date): Promise<PaymentRow[]> {
+    return db
+      .select({
+        id: transactions.id,
+        title: transactions.title,
+        amount: transactions.amount,
+        date: transactions.date,
+        accountId: transactions.accountId,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.type, 'expense'),
+          isNull(transactions.recurringTransactionId),
+          gte(transactions.date, since)
+        )
+      );
+  },
+
+  async linkToRecurrence(
+    id: string,
+    userId: string,
+    recurringTransactionId: string,
+    executor: DbExecutor = db
+  ): Promise<boolean> {
+    const rows = await executor
+      .update(transactions)
+      .set({ recurringTransactionId, updatedAt: new Date() })
+      .where(
+        and(
+          eq(transactions.id, id),
+          eq(transactions.userId, userId),
+          isNull(transactions.recurringTransactionId)
+        )
+      )
+      .returning({ id: transactions.id });
+    return rows.length > 0;
+  },
+
   async findRecentTitleCategories(userId: string, limit: number): Promise<TitleCategory[]> {
     return db
       .select({
@@ -310,6 +352,24 @@ export const transactionRepository = {
           gte(transactions.date, since)
         )
       );
+  },
+
+  async findLastLinked(userId: string, recurringIds: string[]): Promise<LastLinkedRow[]> {
+    if (recurringIds.length === 0) return [];
+    return db
+      .selectDistinctOn([transactions.recurringTransactionId], {
+        recurringTransactionId: transactions.recurringTransactionId,
+        date: transactions.date,
+        amount: transactions.amount,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.recurringTransactionId, recurringIds)
+        )
+      )
+      .orderBy(transactions.recurringTransactionId, desc(transactions.date));
   },
 
   async sumCardBillByAccountAndCategory(
@@ -360,7 +420,8 @@ export const transactionRepository = {
           eq(transactions.userId, userId),
           eq(accounts.type, 'checking'),
           ne(transactions.accountId, excludeAccountId),
-          isNull(transactions.recurringTransactionId),
+          // Saída ligada (conta paga) ainda pode ser transferência; entrada ligada é o salário.
+          or(eq(transactions.type, 'expense'), isNull(transactions.recurringTransactionId)),
           gte(transactions.date, start),
           lte(transactions.date, end)
         )

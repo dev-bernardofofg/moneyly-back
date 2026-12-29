@@ -120,3 +120,14 @@ back; depois, apague a linha da 0035 em `drizzle.__drizzle_migrations`.
 
 Ordem em produção: `db:migrate`, merge do back, front. A migration vem antes do merge porque
 `GET /overview/forecast` e o cron diário usam a tabela.
+
+## 0038: chave do extrato na recorrência
+
+`0038` acrescenta `recurring_transactions.statement_key`, `text` nullable, com `ADD COLUMN IF NOT EXISTS`.
+Não toca em dado existente.
+
+Ordem em produção: `db:migrate`, merge do back, front. Com o merge antes do migrate, toda leitura de
+recorrências pede uma coluna que não existe: as rotas que as leem respondem `500`, inclusive o
+`POST /transactions/import` com saída, e os jobs de recorrência e de lembrete falham.
+
+Rollback: reverter o back. A coluna pode ficar.

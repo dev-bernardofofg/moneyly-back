@@ -2,7 +2,12 @@ import { DAY_MS } from '@core/helpers/dates.constants';
 import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import type { TransactionWithCategory } from '@modules/transaction';
 import { INSTALLMENT_MARK } from '@modules/transaction';
-import { AMOUNT_TOLERANCE, INTERVAL_TOLERANCE, MIN_OCCURRENCES } from '../subscription.constants';
+import {
+  AMOUNT_TOLERANCE,
+  DAYS_PER_WEEK,
+  INTERVAL_TOLERANCE,
+  MIN_OCCURRENCES,
+} from '../subscription.constants';
 import type {
   SubscriptionCadence,
   SubscriptionCandidate,
@@ -33,23 +38,26 @@ function monthlyFactor(cadence: SubscriptionCadence): number {
 }
 
 // Dia do calendário de São Paulo, sem estourar o mês: 31/03 + 1 mês é 30/04, não 01/05.
-export function addCadence(date: Date, cadence: SubscriptionCadence): Date {
+export function addCadence(date: Date, cadence: SubscriptionCadence, ahead = 1): Date {
   const { year, month, day } = spParts(date);
-  if (cadence === 'weekly') return spMidnightPlusDays(year, month, day, 7);
-  if (cadence === 'monthly') return spMidnightOf(year, month + 1, day);
-  return spMidnightOf(year + 1, month, day);
+  if (cadence === 'weekly') return spMidnightPlusDays(year, month, day, ahead * DAYS_PER_WEEK);
+  if (cadence === 'monthly') return spMidnightOf(year, month + ahead, day);
+  return spMidnightOf(year + ahead, month, day);
 }
 
 // Mesmo título com valores de faixas diferentes (Prime de R$ 19,90 e uma compra avulsa de R$ 150)
 // são cobranças diferentes: cada faixa é avaliada sozinha.
-function splitByAmountBand(items: TransactionWithCategory[]): TransactionWithCategory[][] {
+export function splitByAmountBand<T extends TransactionWithCategory>(
+  items: T[],
+  tolerance: number
+): T[][] {
   const sorted = [...items].sort((a, b) => Number(a.amount) - Number(b.amount));
-  const bands: TransactionWithCategory[][] = [];
+  const bands: T[][] = [];
   let anchor = 0;
   for (const item of sorted) {
     const amount = Number(item.amount);
     const current = bands[bands.length - 1];
-    if (current && amount <= anchor * (1 + AMOUNT_TOLERANCE)) {
+    if (current && amount <= anchor * (1 + tolerance)) {
       current.push(item);
       continue;
     }
@@ -59,7 +67,7 @@ function splitByAmountBand(items: TransactionWithCategory[]): TransactionWithCat
   return bands;
 }
 
-// Recorrência não cria transação: a linha importada igual a ela nunca ganha vínculo.
+// Linha igual à recorrência pode seguir sem vínculo: importada antes dela ou fora da tolerância.
 export function excludeActiveRecurring(
   candidates: SubscriptionCandidate[],
   activeRecurring: TitledRecurrence[]
@@ -92,7 +100,7 @@ export function groupSubscriptionCandidates(
 
   const candidates: SubscriptionCandidate[] = [];
 
-  const bands = [...groups.values()].flatMap(splitByAmountBand);
+  const bands = [...groups.values()].flatMap((group) => splitByAmountBand(group, AMOUNT_TOLERANCE));
   for (const items of bands) {
     if (items.length < MIN_OCCURRENCES) continue;
 

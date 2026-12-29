@@ -15,7 +15,6 @@ import {
   findSalary,
   getOccurrenceKey,
   materializedOccurrenceKeys,
-  occurrencesBetween,
   recurringTransactionRepository,
   SALARY_MATCH_DAYS,
   unpaidOccurrences,
@@ -34,16 +33,40 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   await requireUser(userId);
 
   const today = spMidnight(new Date());
-  // Entrada ligada paga até SALARY_MATCH_DAYS antes da ocorrência: quem já caiu não é futuro.
   const [accounts, recurrences, openBillRows] = await Promise.all([
     listAccountsUseCase(userId),
     recurringTransactionRepository.findByUserId(userId),
     cardOpenBillRepository.findByUserId(userId),
   ]);
-  // Previsão começa na cobertura de cada conta: o Pix pode ter caído antes dela, não só de hoje.
+  const cards = accounts.filter((account) => account.type === 'credit_card');
+  const cardIds = cards.map((card) => card.id);
+  const informed = toInformedBills(openBillRows, cardIds);
+
+  const checking = accounts.filter((account) => account.type === 'checking');
+  const coverage = checkingCoverage(checking, today);
+  // Fatura vencida depois da cobertura ainda está em aberto.
+  const dueFrom = coverage.getTime() < today.getTime() ? coverage : today;
+
+  const [dueTotals, payments, installments] = await Promise.all([
+    transactionRepository.sumCardBillByDue(userId, cardIds, dueFrom),
+    cardBillPaymentRepository.findByAccountIds(userId, cardIds),
+    projectedInstallments(userId, cards),
+  ]);
+
+  const isPaid = (accountId: string, due: Date) =>
+    payments.some((row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime());
+  const isPending = ({ accountId, due }: BillAmount) =>
+    isStillDue(due, today, coverage) && !isPaid(accountId, due);
+  // Informe de fatura já resolvida não muda o total e faria a busca recuar para sempre.
+  const informedFloor = oldestInformedAt(informed.filter(isPending));
+
+  // Ocorrência já paga por um lançamento ligado não é futura, e ele pode ter caído até
+  // SALARY_MATCH_DAYS antes dela. A previsão começa na cobertura de cada conta, ou antes dela no
+  // cartão com informe: a busca recua a partir daí, não de hoje.
   const earliest = Math.min(
     today.getTime(),
-    ...accounts.map((account) => predictedAfter(account, today).getTime())
+    ...accounts.map((account) => predictedAfter(account, today).getTime()),
+    ...Array.from(informedFloor.values(), (date) => date.getTime())
   );
   const { year, month, day } = spParts(new Date(earliest));
   const linked = await transactionRepository.findLinkedSince(
@@ -58,14 +81,8 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   );
   const { until, end: windowEnd } = await getWindow(userId, salary?.date);
 
-  const checking = accounts.filter((account) => account.type === 'checking');
-  const cards = accounts.filter((account) => account.type === 'credit_card');
-  const cardIds = cards.map((card) => card.id);
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const defaultAccount = accounts.find((account) => account.isDefault);
-
-  const informed = toInformedBills(openBillRows, cardIds);
-  const informedFloor = oldestInformedAt(informed);
 
   // Lista única do que entra direto no saldo: os totais e os eventos saem dela.
   const counted = recurrences.flatMap((rec): ICountedEntry[] => {
@@ -96,7 +113,7 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     let from = covered;
     const floor = informedFloor.get(account.id);
     if (floor && floor.getTime() < covered.getTime()) from = floor;
-    return occurrencesBetween(rec, from, windowEnd).map((date) => ({
+    return unpaidOccurrences(rec, from, windowEnd, paidOccurrences).map((date) => ({
       accountId: account.id,
       due: billingDateFor(account, date),
       amount: rec.amount,
@@ -107,24 +124,9 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const otherIncome = sumAmounts(counted.filter(({ type }) => type === 'income'));
   const recurringExpense = sumAmounts(counted.filter(({ type }) => type === 'expense'));
 
-  const coverage = checkingCoverage(checking, today);
-  // Fatura vencida depois da cobertura ainda está em aberto.
-  const dueFrom = coverage.getTime() < today.getTime() ? coverage : today;
-
-  const [dueTotals, payments, installments] = await Promise.all([
-    transactionRepository.sumCardBillByDue(userId, cardIds, dueFrom),
-    cardBillPaymentRepository.findByAccountIds(userId, cardIds),
-    projectedInstallments(userId, cards),
-  ]);
-
   // Parcela prevista é valor conhecido: entra antes do informado, para não somar por cima.
   const imported = carryCreditToNextBill([...toDueBills(dueTotals), ...installments]);
 
-  const isPaid = (accountId: string, due: Date) =>
-    payments.some((row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime());
-
-  const isPending = ({ accountId, due }: BillAmount) =>
-    isStillDue(due, today, coverage) && !isPaid(accountId, due);
   const { bills, informedUsed } = applyInformedBills(imported, onCard, informed);
   const openBills = bills.filter(isPending);
   const isInWindow = ({ due }: BillAmount) => due.getTime() < windowEnd.getTime();

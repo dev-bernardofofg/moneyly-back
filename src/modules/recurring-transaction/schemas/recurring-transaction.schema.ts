@@ -6,15 +6,25 @@ import {
   BUSINESS_DATE_WINDOW_MESSAGE,
 } from '@core/helpers/dates.constants';
 import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
-import { idempotencyKeyField } from '@core/schemas/idempotency-key.schema';
+import { idempotencyKeyField, idempotencyKeyString } from '@core/schemas/idempotency-key.schema';
 import { z } from 'zod';
-import { MAX_TOTAL_INSTALLMENTS } from '../recurring-transaction.constants';
+import {
+  MAX_SUGGESTION_BATCH,
+  MAX_SUGGESTION_KEY_LENGTH,
+  MAX_TOTAL_INSTALLMENTS,
+} from '../recurring-transaction.constants';
 
 const isWithinDateWindow = (value: string) =>
   isWithinYearsOfToday(value, BUSINESS_DATE_MAX_PAST_YEARS, BUSINESS_DATE_MAX_FUTURE_YEARS);
 
 const isDayOrIsoDateTime = (value: string) =>
   DATE_ONLY_RE.test(value) || z.string().datetime().safeParse(value).success;
+
+const businessDateString = (message: string, requiredMessage?: string) =>
+  z
+    .string({ required_error: requiredMessage })
+    .refine(isDayOrIsoDateTime, { message })
+    .refine(isWithinDateWindow, BUSINESS_DATE_WINDOW_MESSAGE);
 
 const amountField = centsInput.pipe(
   z
@@ -64,12 +74,7 @@ const recurringTransactionBaseSchema = z.object({
     )
     .optional(),
   // Dia de calendário (AAAA-MM-DD) vale como meia-noite de SP; o ISO com Z em 00:00 UTC viraria o dia anterior.
-  startDate: z
-    .string()
-    .refine(isDayOrIsoDateTime, {
-      message: 'A data de início deve ser AAAA-MM-DD ou uma data ISO 8601 válida.',
-    })
-    .refine(isWithinDateWindow, BUSINESS_DATE_WINDOW_MESSAGE)
+  startDate: businessDateString('A data de início deve ser AAAA-MM-DD ou uma data ISO 8601 válida.')
     .optional()
     .transform((val) => {
       if (!val) return undefined;
@@ -125,4 +130,49 @@ export const fromSubscriptionSchema = z.object({
     .transform((val) => new Date(val)),
   description: z.string().max(500, 'A descrição pode ter no máximo 500 caracteres.').optional(),
   idempotencyKey: idempotencyKeyField,
+});
+
+const fromSuggestionItemSchema = recurringTransactionBaseSchema
+  .pick({
+    type: true,
+    title: true,
+    amount: true,
+    categoryId: true,
+    dayOfMonth: true,
+    dayOfWeek: true,
+  })
+  .extend({
+    key: z
+      .string({ required_error: 'A chave da sugestão é obrigatória.' })
+      .trim()
+      .min(1, 'A chave da sugestão é obrigatória.')
+      .max(
+        MAX_SUGGESTION_KEY_LENGTH,
+        `A chave da sugestão pode ter no máximo ${MAX_SUGGESTION_KEY_LENGTH} caracteres.`
+      ),
+    accountId: z
+      .string({ required_error: 'A conta é obrigatória.' })
+      .uuid('O ID da conta deve ser um UUID válido.'),
+    frequency: z.enum(['weekly', 'monthly', 'yearly'], {
+      required_error: "A frequência é obrigatória. Use 'weekly', 'monthly' ou 'yearly'.",
+    }),
+    lastDate: businessDateString(
+      'A data da última cobrança deve ser AAAA-MM-DD ou uma data ISO 8601 válida.',
+      'A data da última cobrança é obrigatória.'
+    ).transform(spMidnight),
+    idempotencyKey: idempotencyKeyString('A chave de idempotência é obrigatória.').describe(
+      'Chave gerada pelo cliente (ex.: UUID), uma por item. Reenviar o lote com as mesmas chaves devolve as recorrências já criadas.'
+    ),
+  });
+
+export const fromSuggestionsSchema = z.object({
+  items: z
+    .array(fromSuggestionItemSchema, { required_error: 'Os itens são obrigatórios.' })
+    .min(1, 'Envie pelo menos 1 item.')
+    .max(MAX_SUGGESTION_BATCH, `Envie no máximo ${MAX_SUGGESTION_BATCH} itens.`)
+    // Chave repetida: o segundo insert conflita com o primeiro e o item some sem erro.
+    .refine(
+      (items) => new Set(items.map((item) => item.idempotencyKey)).size === items.length,
+      'Cada item precisa de uma chave de idempotência própria.'
+    ),
 });

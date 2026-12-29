@@ -179,8 +179,16 @@ export const RecurringTransactionSchema = registry.register(
     isActive: z.boolean(),
     description: z.string().nullable(),
     idempotencyKey: z.string().nullable(),
+    statementKey: z.string().nullable(),
     createdAt: isoDate,
     updatedAt: isoDate,
+  })
+);
+
+export const RecurringTransactionListItemSchema = registry.register(
+  'RecurringTransactionListItem',
+  RecurringTransactionSchema.extend({
+    lastPayment: z.object({ occurrenceDate: isoDate, date: isoDate, amount: money }).nullable(),
   })
 );
 
@@ -420,6 +428,27 @@ export const SubscriptionCandidateSchema = registry.register(
     lastDate: isoDate,
     nextEstimatedDate: isoDate,
     monthlyCost: z.number(),
+  })
+);
+
+export const RecurringSuggestionSchema = registry.register(
+  'RecurringSuggestion',
+  z.object({
+    key: z.string(),
+    type: z.enum(['income', 'expense']),
+    title: z.string(),
+    amount: money,
+    minAmount: money,
+    maxAmount: money,
+    categoryId: z.string().uuid(),
+    accountId: z.string().uuid(),
+    frequency: z.enum(['weekly', 'monthly', 'yearly']),
+    dayOfMonth: z.number().int().nullable(),
+    dayOfWeek: z.number().int().nullable(),
+    occurrences: z.number().int(),
+    lastDate: isoDate,
+    isMissing: z.boolean(),
+    isSuggested: z.boolean(),
   })
 );
 

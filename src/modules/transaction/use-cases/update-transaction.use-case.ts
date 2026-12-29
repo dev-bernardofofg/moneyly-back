@@ -47,8 +47,8 @@ export const updateTransactionUseCase = async (
     if (updateData.recurringTransactionId) {
       if (type !== 'income') throw new BadRequestError('Só uma entrada pode ser o salário');
       salary = await validateIncomeRecurrence(updateData.recurringTransactionId, userId);
-    } else if (link && type !== 'income' && existing.type === 'income') {
-      // Salário que virou despesa: o vínculo não vale mais, e a projeção voltaria a esperar por ele.
+    } else if (link && type !== existing.type) {
+      // O vínculo vale para o tipo antigo (salário ou conta paga): a previsão volta a esperar por ele.
       updateData.recurringTransactionId = null;
       link = null;
     } else if (link && type === 'income') {

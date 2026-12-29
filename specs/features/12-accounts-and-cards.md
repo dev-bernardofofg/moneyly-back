@@ -158,8 +158,8 @@ da coluna nova.
 - Forecast: pontas entram no `carryOverBalance` (antes do período) e no `realizedBalance` só quando
   uma ponta caiu antes do saldo inicial da conta (normalmente somam zero).
 - Import: preview recebe `accountId`; linha de conta corrente com tipo oposto, mesmo valor e até
-  1 dia de diferença de uma transação (não recorrente) noutra conta corrente vira `status: transfer`
-  com `transferOf`. Confirmar com `transferOf` cria a transferência, apaga a transação da outra
+  1 dia de diferença de uma transação noutra conta corrente vira `status: transfer`
+  com `transferOf`. Entrada ligada a uma recorrência não é candidata; saída ligada é. Confirmar com `transferOf` cria a transferência, apaga a transação da outra
   conta e guarda os dois `external_id` (reimportar qualquer extrato marca `imported`).
 - Pagamento de fatura não é transferência: as compras do cartão já contaram.
 

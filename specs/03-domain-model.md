@@ -16,6 +16,8 @@ Fonte de verdade: `src/infra/db/schema.ts` (Drizzle). Atualizar este doc quando 
 
 `id` · `userId`→users (cascade) · `type` enum `income|expense` · `title` · `amount` int centavos · `categoryId`→categories (cascade) · `periodId`→financial_periods (cascade, nullable) · `recurringTransactionId` uuid nullable · `overtimeRecordId` uuid nullable (FK→overtime_records; transação derivada de horas extras) · `accountId`→accounts · `billDueDate` timestamp nullable (vencimento da fatura em que a compra de cartão cai; fecha a fatura por vencimento) · `externalId` (único por usuário, chave da importação) · `tags` text[] default `{}` (até 5, 20 caracteres, minúsculas) · `titleEdited` bool default false (título escrito pela pessoa num lançamento importado: não é trocado pelo nome limpo) · `description` · `date` default now · timestamps.
 
+> `recurringTransactionId` é preenchido pelo salário confirmado no check-in ou em `PUT /transactions/:id`, pela importação, que liga a saída nova à recorrência mensal que ela paga, e pelo cadastro em lote das sugestões (`features/09-subscription-to-recurring.md`). Regra da ligação: `05-feature-catalog.md`, seção "Recurring Transactions".
+
 ### `categories`
 
 `id` · `userId`→users nullable (null = global) · `name` · `isGlobal` bool default false · timestamps.
@@ -73,7 +75,9 @@ Fonte de verdade: `src/infra/db/schema.ts` (Drizzle). Atualizar este doc quando 
 
 ### `recurring_transactions`
 
-`id` · `userId`→users · `type` `income|expense` · `title` · `amount` · `categoryId`→categories · `frequency` enum `daily|weekly|monthly|yearly` · `dayOfMonth` int (monthly) · `dayOfWeek` int 0-6 (weekly, dom=0) · `startDate` · `totalInstallments` · `executedInstallments` int default 0 · `nextExecution` (notNull) · `isActive` bool default true · `description` · timestamps.
+`id` · `userId`→users · `type` `income|expense` · `title` · `amount` · `categoryId`→categories · `accountId`→accounts nullable (nulo: conta padrão) · `frequency` enum `daily|weekly|monthly|yearly` · `dayOfMonth` int (monthly) · `dayOfWeek` int 0-6 (weekly, dom=0) · `startDate` · `totalInstallments` · `executedInstallments` int default 0 · `nextExecution` (notNull) · `isActive` bool default true · `description` · `statement_key` text nullable · timestamps.
+
+> `statement_key` (migration `0038`) é a chave do nome no extrato de onde a recorrência nasceu. Na digitada à mão é nulo, e vale a chave do próprio título. A chave é o nome do lugar em minúsculas, sem acento, sem palavras com número e só com letras (`transaction/helpers/title-key.ts`).
 
 > Desde o F21 recorrência é só previsão. O scheduler diário (`processRecurringTransactions`) atualiza `nextExecution`/`executedInstallments` e desativa ao atingir `totalInstallments`, sem criar `transactions`.
 

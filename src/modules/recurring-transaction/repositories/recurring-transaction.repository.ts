@@ -1,9 +1,10 @@
-import { and, count, eq, getTableColumns, gt, isNull, lte, ne, or } from 'drizzle-orm';
+import { and, count, eq, getTableColumns, gt, inArray, isNull, lte, ne, or } from 'drizzle-orm';
 import { db } from '@infra/db';
 import { accounts, recurringTransactions } from '@infra/db/schema';
 import type { NewRecurringTransaction, RecurringTransaction } from '@infra/db/schema.types';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
+import type { DbExecutor } from '@modules/financial-period';
 import type { IRecurringTransactionRepository } from './IRecurringTransactionRepository';
 
 export const recurringTransactionRepository = {
@@ -17,9 +18,10 @@ export const recurringTransactionRepository = {
 
   // null: outro envio com a mesma chave de idempotência gravou primeiro. Sem chave nunca conflita.
   async createOnce(
-    data: Omit<NewRecurringTransaction, 'id' | 'createdAt' | 'updatedAt'>
+    data: Omit<NewRecurringTransaction, 'id' | 'createdAt' | 'updatedAt'>,
+    executor: DbExecutor = db
   ): Promise<RecurringTransaction | null> {
-    const [recurring] = await db
+    const [recurring] = await executor
       .insert(recurringTransactions)
       .values(data)
       .onConflictDoNothing({
@@ -39,6 +41,18 @@ export const recurringTransactionRepository = {
       );
     if (!recurring) return null;
     return recurring;
+  },
+
+  async findByIdempotencyKeys(userId: string, keys: string[]): Promise<RecurringTransaction[]> {
+    return db
+      .select()
+      .from(recurringTransactions)
+      .where(
+        and(
+          eq(recurringTransactions.userId, userId),
+          inArray(recurringTransactions.idempotencyKey, keys)
+        )
+      );
   },
 
   async findByUserId(userId: string, includeInactive = false): Promise<RecurringTransaction[]> {

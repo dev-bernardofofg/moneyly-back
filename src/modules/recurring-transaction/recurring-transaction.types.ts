@@ -22,6 +22,7 @@ export interface CreateRecurringTransactionInput {
   totalInstallments?: number;
   startDate?: Date;
   idempotencyKey?: string;
+  statementKey?: string;
 }
 
 export interface UpdateRecurringTransactionInput {
@@ -90,3 +91,49 @@ export type OccurrenceRecurrence = Pick<
   RecurringTransaction,
   'id' | 'dayOfMonth' | 'nextExecution' | 'frequency'
 >;
+
+export interface PaymentRow {
+  id: string;
+  title: string;
+  amount: number;
+  date: Date;
+  accountId: string;
+}
+
+export interface PaymentMatchInput {
+  rows: PaymentRow[];
+  recurrences: RecurringTransaction[];
+  defaultAccountId: string | null;
+  // A previsão joga a recorrência de conta desativada na padrão.
+  activeAccountIds: Set<string>;
+  paidKeys: Set<string>;
+}
+
+export type IPaymentAccounts = Pick<PaymentMatchInput, 'defaultAccountId' | 'activeAccountIds'>;
+
+export interface IKeyed<T> {
+  item: T;
+  key: string;
+}
+
+export interface IKeyedRow extends IKeyed<PaymentRow> {
+  isInstallment: boolean;
+}
+
+export interface IPaymentPair {
+  rowId: string;
+  recurrenceId: string;
+  occurrenceKey: string;
+  distance: number;
+  difference: number;
+}
+
+export interface ILastPayment {
+  occurrenceDate: string;
+  date: string;
+  amount: number;
+}
+
+export interface IRecurringTransactionListItem extends RecurringTransaction {
+  lastPayment: ILastPayment | null;
+}

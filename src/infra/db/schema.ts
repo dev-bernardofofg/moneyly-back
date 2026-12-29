@@ -574,6 +574,8 @@ export const recurringTransactions = pgTable(
     nextExecution: timestamp('next_execution').notNull(),
     isActive: boolean('is_active').default(true).notNull(),
     description: text('description'),
+    // Chave do título no extrato, para reconhecer o pagamento. Nulo: vale a chave do próprio título.
+    statementKey: text('statement_key'),
     // Chave que o cliente gera por envio: o reenvio devolve a linha em vez de duplicar. Nulo sem chave.
     idempotencyKey: text('idempotency_key'),
     createdAt: timestamp('created_at').defaultNow().notNull(),

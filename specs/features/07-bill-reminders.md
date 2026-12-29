@@ -28,6 +28,7 @@ processBillReminders():
   due   = recurringTransactionRepository.findUpcomingExpenses(now, until)
           // isActive=true AND type='expense' AND nextExecution ∈ (now, until]
   para cada recurring:
+    se a ocorrência de nextExecution tem lançamento ligado → skip
     dedupeKey = `bill:<recurringId>:<yyyy-MM-dd de nextExecution em SP>`
     se findByDedupeKey existe → skip
     create notification:
@@ -51,6 +52,7 @@ Nenhum endpoint novo — `GET /notifications` já lista. Atualizar `Notification
 - Recorrente com `nextExecution` já vencida (≤ now) → fora da janela; é papel do `processRecurringTransactions`, não do lembrete.
 - Recorrente desativada/deletada após notificação → notificação permanece (histórico), `relatedId` pode apontar para registro inexistente — front já trata `relatedId` como opaco.
 - `income` recorrente não gera lembrete (só `expense`).
+- Ocorrência já paga por um lançamento ligado não gera lembrete. O que conta como paga: `01-cash-flow-forecast.md`, regra "Recorrência prevista". Pagamento ligado depois do aviso não apaga a notificação.
 
 ## Testes
 

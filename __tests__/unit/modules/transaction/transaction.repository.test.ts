@@ -1,11 +1,13 @@
-import type { SQL } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { spMidnight } from '@core/helpers/dates';
 import { db } from '@infra/db';
 import { accounts, categories, financialPeriods, transactions } from '@infra/db/schema';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 
-jest.mock('@infra/db', () => ({ db: { select: jest.fn(), selectDistinct: jest.fn() } }));
+jest.mock('@infra/db', () => ({
+  db: { select: jest.fn(), selectDistinct: jest.fn(), selectDistinctOn: jest.fn() },
+}));
 
 const due = spMidnight('2027-01-05');
 
@@ -34,6 +36,7 @@ const mockQuery = (rows: object[] = []) => {
   }
   jest.mocked(db.select).mockReturnValue(query as never);
   jest.mocked(db.selectDistinct).mockReturnValue(query as never);
+  jest.mocked(db.selectDistinctOn).mockReturnValue(query as never);
   return query;
 };
 
@@ -108,6 +111,20 @@ describe('transactionRepository bill reads', () => {
 
 const orderOf = (query: ReturnType<typeof mockQuery>) =>
   query.orderBy.mock.calls[0]!.map((column: SQL) => new PgDialect().sqlToQuery(column).sql);
+
+describe('transactionRepository transfer candidates', () => {
+  it('keeps a linked expense as a candidate, but not a linked income', async () => {
+    const query = mockQuery();
+
+    await transactionRepository.findTransferCandidates('u', 'a', due, due);
+
+    const { sql, params } = whereOf(query);
+    expect(sql).toMatch(
+      /\("transactions"\."type" = \$\d+ or "transactions"\."recurring_transaction_id" is null\)/
+    );
+    expect(params).toContain('expense');
+  });
+});
 
 describe('transactionRepository list order', () => {
   const tieBreakers = [
@@ -241,5 +258,35 @@ describe('transactionRepository period completeness', () => {
   it('does not query the used accounts of no period', async () => {
     await expect(transactionRepository.findUsedAccounts('u', [])).resolves.toEqual([]);
     expect(db.selectDistinct).not.toHaveBeenCalled();
+  });
+});
+
+describe('transactionRepository.findLastLinked', () => {
+  it('does not query without recurrences', async () => {
+    const rows = await transactionRepository.findLastLinked('u', []);
+
+    expect(rows).toEqual([]);
+    expect(db.selectDistinctOn).not.toHaveBeenCalled();
+  });
+
+  it('reads one row per recurrence of the user, the latest first', async () => {
+    const query = mockQuery();
+
+    await transactionRepository.findLastLinked('u', ['r1', 'r2']);
+
+    expect(jest.mocked(db.selectDistinctOn).mock.calls[0]![0]).toEqual([
+      transactions.recurringTransactionId,
+    ]);
+    const where = whereOf(query);
+    expect(where.sql).toContain('"transactions"."user_id" = ');
+    expect(where.sql).toContain('"transactions"."recurring_transaction_id" in ');
+    expect(where.params).toEqual(['u', 'r1', 'r2']);
+    const order = query.orderBy.mock.calls[0]!.map(
+      (part: unknown) => new PgDialect().sqlToQuery(sql`${part}`).sql
+    );
+    expect(order).toEqual([
+      '"transactions"."recurring_transaction_id"',
+      '"transactions"."date" desc',
+    ]);
   });
 });

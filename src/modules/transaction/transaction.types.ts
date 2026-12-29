@@ -87,6 +87,7 @@ export interface ITransactionListItem extends Omit<
 export type TransactionWithCategoryName = TransactionWithCategory;
 
 export type ConfirmImportInput = z.infer<typeof confirmImportSchema>;
+export type ConfirmImportItem = ConfirmImportInput['items'][number];
 
 export interface UpdateTransactionData {
   type?: TransactionType;
@@ -99,12 +100,14 @@ export interface UpdateTransactionData {
   accountId?: string;
   // Calculado pelo use case junto com o período; o cliente não envia.
   billDueDate?: Date | null;
-  // null desfaz o vínculo com a recorrência de salário; undefined não mexe.
+  // null desfaz o vínculo com a recorrência; undefined não mexe.
   recurringTransactionId?: string | null;
   tags?: string[];
   // Calculado pelo use case quando o título muda; o cliente não envia.
   titleEdited?: boolean;
 }
+
+export type KeyedRecurrence = Pick<RecurringTransaction, 'statementKey' | 'title'>;
 
 export type SalaryRecurrenceDay = Pick<RecurringTransaction, 'dayOfMonth' | 'nextExecution'>;
 

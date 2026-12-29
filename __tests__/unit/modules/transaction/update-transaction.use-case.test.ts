@@ -110,6 +110,35 @@ describe('updateTransactionUseCase salary link', () => {
   });
 });
 
+describe('updateTransactionUseCase recurrence payment', () => {
+  const written = () => mockedTransactions.update.mock.calls[0]![2];
+  const paid = (type: string) => ({ ...existing(SALARY_ID), type }) as never;
+
+  it('unlinks a linked expense that becomes an income', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue(paid('expense'));
+
+    await updateTransactionUseCase(ID, USER_ID, { type: 'income' });
+
+    expect(written().recurringTransactionId).toBeNull();
+  });
+
+  it('unlinks a linked income that becomes an expense', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue(paid('income'));
+
+    await updateTransactionUseCase(ID, USER_ID, { type: 'expense' });
+
+    expect(written().recurringTransactionId).toBeNull();
+  });
+
+  it('keeps the link of an expense resent with the same type', async () => {
+    mockedTransactions.findByIdAndUserId.mockResolvedValue(paid('expense'));
+
+    await updateTransactionUseCase(ID, USER_ID, { type: 'expense', date: DATE });
+
+    expect(written()).not.toHaveProperty('recurringTransactionId');
+  });
+});
+
 describe('updateTransactionUseCase bill', () => {
   // Fatura gravada diferente da que a data daria: só mudança de data ou conta pode trocá-la.
   const onCard = {

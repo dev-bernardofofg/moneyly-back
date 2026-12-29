@@ -240,4 +240,116 @@ describe('getFreeBalanceUseCase', () => {
     expect(result.confidence).toBe('low');
     expect(result.components.accountsBalance).toBe(0);
   });
+
+  // O mock respeita o "desde": pagamento antigo só aparece se a consulta recuar o bastante.
+  const linkPayment = (date: string) =>
+    mockedTransactions.findLinkedSince.mockImplementation(async (_userId, since) =>
+      [{ recurringTransactionId: 'rec-1', date: new Date(date) }].filter(
+        (row) => row.date.getTime() >= since.getTime()
+      )
+    );
+
+  it('keeps the same total for a bill paid a day early and after its day', async () => {
+    mockedRecurring.findByUserId.mockResolvedValue([
+      monthlyExpense(20000, new Date('2026-03-20T03:00:00.000Z')),
+    ] as never);
+    linkPayment('2026-03-19T03:00:00.000Z');
+    const totalOn = async (day: string) => {
+      const now = new Date(`${day}T03:00:00.000Z`);
+      jest.setSystemTime(now);
+      mockedAccounts.mockResolvedValue([{ ...checking(80000), dataThrough: now }]);
+      return (await getFreeBalanceUseCase(USER)).total;
+    };
+
+    expect(await totalOn('2026-03-19')).toBe(80000);
+    expect(await totalOn('2026-03-21')).toBe(80000);
+  });
+
+  const paidOnCard = (dayOfMonth: number, nextExecution: string, dataThrough: string) => {
+    mockedAccounts.mockResolvedValue([
+      checking(),
+      { ...card(), closingDay: 20, dueDay: 25, dataThrough: new Date(dataThrough) },
+    ]);
+    mockedRecurring.findByUserId.mockResolvedValue([
+      {
+        ...monthlyExpense(5000, new Date(nextExecution)),
+        dayOfMonth,
+        accountId: CARD,
+      },
+    ] as never);
+    mockedTransactions.sumCardBillByDue.mockResolvedValue([
+      { accountId: CARD, due: DUE_IN_WINDOW, total: 30000 },
+    ] as never);
+  };
+  const inform = (informedAt: string) =>
+    mockedOpenBills.findByUserId.mockResolvedValue([
+      { accountId: CARD, dueDate: DUE_IN_WINDOW, amount: 30000, informedAt: new Date(informedAt) },
+    ] as never);
+
+  // Na véspera e no dia seguinte ao da cobrança, com a cobertura do cartão acompanhando.
+  const cardBillsOn = async (day: string) => {
+    jest.setSystemTime(new Date(`${day}T03:00:00.000Z`));
+    paidOnCard(15, '2026-03-15T03:00:00.000Z', `${day}T03:00:00.000Z`);
+    return (await getFreeBalanceUseCase(USER)).components.cardBills;
+  };
+
+  it('does not predict a card charge that is already paid', async () => {
+    linkPayment('2026-03-14T03:00:00.000Z');
+
+    expect(await cardBillsOn('2026-03-14')).toBe(30000);
+    expect(await cardBillsOn('2026-03-16')).toBe(30000);
+  });
+
+  it('does not add a paid card charge on top of the informed bill', async () => {
+    inform('2026-03-14T03:00:00.000Z');
+    linkPayment('2026-03-14T03:00:00.000Z');
+
+    expect(await cardBillsOn('2026-03-14')).toBe(30000);
+    expect(await cardBillsOn('2026-03-16')).toBe(30000);
+  });
+
+  it('looks for payments back to the day of the oldest informed bill', async () => {
+    jest.setSystemTime(new Date('2026-03-19T03:00:00.000Z'));
+    // Informe bem anterior à cobertura do cartão: a cobrança de 05/03 conta desde ele.
+    paidOnCard(5, '2026-03-05T03:00:00.000Z', '2026-03-18T03:00:00.000Z');
+    inform('2026-02-25T03:00:00.000Z');
+    linkPayment('2026-02-27T03:00:00.000Z');
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.components.cardBills).toBe(30000);
+  });
+
+  it.each([
+    ['overdue before the coverage', '2026-02-05T03:00:00.000Z', []],
+    [
+      'already paid',
+      '2026-03-25T03:00:00.000Z',
+      [{ accountId: CARD, dueDate: new Date('2026-03-25T03:00:00.000Z') }],
+    ],
+  ])('does not look back to the inform of a bill %s', async (_label, due, payments) => {
+    jest.setSystemTime(new Date('2026-03-19T03:00:00.000Z'));
+    paidOnCard(5, '2026-03-05T03:00:00.000Z', '2026-03-18T03:00:00.000Z');
+    mockedPayments.findByAccountIds.mockResolvedValue(payments as never);
+    const without = await getFreeBalanceUseCase(USER);
+    mockedTransactions.findLinkedSince.mockClear();
+    mockedOpenBills.findByUserId.mockResolvedValue([
+      {
+        accountId: CARD,
+        dueDate: new Date(due),
+        amount: 90000,
+        informedAt: new Date('2026-01-25T03:00:00.000Z'),
+      },
+    ] as never);
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.total).toBe(without.total);
+    expect(result.events).toEqual(without.events);
+    // Sem o informe velho: hoje menos os 7 dias da ligação.
+    expect(mockedTransactions.findLinkedSince).toHaveBeenCalledWith(
+      USER,
+      new Date('2026-03-11T03:00:00.000Z')
+    );
+  });
 });

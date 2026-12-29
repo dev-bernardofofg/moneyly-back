@@ -3,6 +3,10 @@
  */
 
 import request from 'supertest';
+import { eq } from 'drizzle-orm';
+import { spMidnight } from '@core/helpers/dates';
+import { db } from '@infra/db';
+import { recurringTransactions, transactions } from '@infra/db/schema';
 import { app } from '../../src/server';
 
 const ofx = (rows: Array<{ fitId: string; date: string; amount: string; memo: string }>) => `
@@ -190,6 +194,65 @@ describe('Transfers', () => {
       .set(auth())
       .expect(200);
     expect(list.body.data).toHaveLength(2);
+  });
+
+  it('offers a linked expense as the other side, but not a linked income', async () => {
+    const launch = async (type: 'income' | 'expense', amount: number) => {
+      const res = await request(app)
+        .post('/transactions/create')
+        .set(auth())
+        .send({
+          type,
+          title: 'Conta ligada',
+          amount,
+          category: categoryId,
+          date: '2026-10-10',
+          accountId: otherId,
+        })
+        .expect(201);
+      return res.body.data.id as string;
+    };
+    const link = async (id: string, type: 'income' | 'expense', amount: number) => {
+      const [row] = await db
+        .select({ userId: transactions.userId })
+        .from(transactions)
+        .where(eq(transactions.id, id));
+      const [recurrence] = await db
+        .insert(recurringTransactions)
+        .values({
+          userId: row!.userId,
+          categoryId,
+          title: 'Conta ligada',
+          type,
+          amount,
+          frequency: 'monthly',
+          dayOfMonth: 10,
+          nextExecution: spMidnight('2026-11-10'),
+        })
+        .returning();
+      await db
+        .update(transactions)
+        .set({ recurringTransactionId: recurrence!.id })
+        .where(eq(transactions.id, id));
+    };
+    const expenseId = await launch('expense', 41100);
+    await link(expenseId, 'expense', 41100);
+    await link(await launch('income', 42200), 'income', 42200);
+    const content = ofx([
+      { fitId: 'linked-in', date: '20261010', amount: '411.00', memo: 'PIX RECEBIDO' },
+      { fitId: 'linked-out', date: '20261010', amount: '-422.00', memo: 'PIX ENVIADO' },
+    ]);
+
+    const preview = await request(app)
+      .post('/transactions/import/preview')
+      .set(auth())
+      .send({ file: Buffer.from(content, 'utf8').toString('base64url'), accountId: mainId })
+      .expect(200);
+
+    const items = preview.body.data.items as PreviewItem[];
+    const byAmount = new Map(items.map((item) => [item.amount, item.transferOf]));
+    expect(byAmount.get(41100)).toEqual({ transactionId: expenseId, accountId: otherId });
+    expect(byAmount.get(42200)).toBeNull();
   });
 
   it('links both statements to a transfer typed in the app instead of repeating it', async () => {
