@@ -374,7 +374,11 @@ export function buildImportCategorySuggester(
   const fallback = categoryId(fallbackName);
 
   // "Outros" não ensina nada: são justamente as linhas que ficaram sem identificação.
-  const known = history.filter((entry) => entry.categoryId !== fallback);
+  // Categoria fora da lista (oculta) seria recusada ao confirmar, derrubando o arquivo inteiro.
+  const listed = new Set(categories.map((category) => category.id));
+  const known = history.filter(
+    (entry) => listed.has(entry.categoryId) && entry.categoryId !== fallback
+  );
   const expenses = knownTitles(known.filter((entry) => entry.type === 'expense'));
   const incomes = knownTitles(known.filter((entry) => entry.type === 'income'));
   const sourcesOf = { expense: [expenses], income: [incomes, expenses] };
