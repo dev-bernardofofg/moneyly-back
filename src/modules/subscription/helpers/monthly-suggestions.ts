@@ -83,12 +83,25 @@ const largestOfEachMonth = (rows: SuggestionTransaction[]): SuggestionTransactio
   return [...months.values()];
 };
 
+// Mês corrente ainda aberto: uma entrada parcial da mesma chave não pode desfazer a cadeia.
+const withoutPartialEntry = (
+  rows: SuggestionTransaction[],
+  today: Date
+): SuggestionTransaction[] => {
+  const sorted = byDate(rows);
+  const last = sorted[sorted.length - 1];
+  const previous = sorted[sorted.length - 2];
+  if (!last || !previous || monthOf(last.date) !== monthOf(today)) return sorted;
+  if (last.amount > previous.amount || isMonthlyGap(previous, last)) return sorted;
+  return sorted.slice(0, -1);
+};
+
 // O menor valor recente: o Saldo Livre não pode prometer dinheiro que talvez não venha.
 export const monthlyIncome = (
   rows: SuggestionTransaction[],
   context: ISuggestionCoverage
 ): ISuggestionDraft[] => {
-  const chain = monthlyChain(largestOfEachMonth(rows));
+  const chain = monthlyChain(withoutPartialEntry(largestOfEachMonth(rows), context.today));
   if (chain.length < SUGGESTION_MIN_INCOME_CHAIN) return [];
   const range = amountRange(chain.slice(-SUGGESTION_MIN_INCOME_CHAIN));
   return monthlyDraft(chain, { amount: range.minAmount, ...range }, context);

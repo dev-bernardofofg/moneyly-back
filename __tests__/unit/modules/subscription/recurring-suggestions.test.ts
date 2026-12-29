@@ -167,6 +167,47 @@ describe('suggestRecurrences: monthly income', () => {
   });
 });
 
+describe('suggestRecurrences: income with the current month still open', () => {
+  const today = spMidnight('2026-03-29');
+
+  it('keeps the chain when only the first of two payments of the month has come', () => {
+    const paydays = ['2025-12', '2026-01', '2026-02'].flatMap((month) => [
+      salary(`${month}-27`, 300000),
+      salary(`${month}-15`, 300000),
+    ]);
+
+    const result = suggest([salary('2026-03-15', 300000), ...paydays], { today });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        amount: 300000,
+        occurrences: 3,
+        lastDate: spMidnight('2026-02-27').toISOString(),
+        isMissing: false,
+      }),
+    ]);
+  });
+
+  it('keeps the chain when a small entry of the same key arrives this month', () => {
+    const months = ['2025-12-28', '2026-01-28', '2026-02-28'].map((day) => salary(day, 500000));
+
+    const result = suggest([...months, salary('2026-03-10', 8000)], { today });
+
+    expect(result).toEqual([expect.objectContaining({ amount: 500000, occurrences: 3 })]);
+  });
+
+  // Mês fechado sem a entrada cheia: a cadeia continua quebrada.
+  it('does not ignore a small entry of a month already closed', () => {
+    const months = ['2025-12-28', '2026-01-28', '2026-02-28'].map((day) => salary(day, 500000));
+
+    const result = suggest([...months, salary('2026-03-10', 8000)], {
+      today: spMidnight('2026-04-02'),
+    });
+
+    expect(result).toEqual([]);
+  });
+});
+
 describe('suggestRecurrences: weekly and yearly', () => {
   const weekly = (amounts: number[], over: Partial<SuggestionTransaction> = {}) =>
     ['2026-03-02', '2026-03-09', '2026-03-16'].map((day, index) => tx(day, amounts[index]!, over));
