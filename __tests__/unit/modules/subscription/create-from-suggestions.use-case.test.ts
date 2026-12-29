@@ -52,6 +52,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers().setSystemTime(new Date('2026-12-28T15:00:00Z'));
   mockedRepo.findByIdempotencyKey.mockResolvedValue(null);
+  mockedRepo.findByIdempotencyKeys.mockResolvedValue([]);
   mockedRepo.findByUserId.mockResolvedValue([]);
   mockedRepo.createOnce.mockImplementation(async (data) =>
     stored(data, `rec-${data.idempotencyKey}`)
@@ -101,23 +102,27 @@ describe('createFromSuggestionsUseCase', () => {
     expect(mockedRepo.createOnce).not.toHaveBeenCalled();
   });
 
-  it('returns the stored rows when every key was already sent', async () => {
-    mockedRepo.findByIdempotencyKey.mockImplementation(async (_userId, key) =>
-      stored({}, `old-${key}`)
-    );
+  it('returns the stored rows in the order of the items, with one query', async () => {
+    // O banco não garante a ordem do IN.
+    mockedRepo.findByIdempotencyKeys.mockResolvedValue([
+      stored({ idempotencyKey: 'batch-2' }, 'old-batch-2'),
+      stored({ idempotencyKey: 'batch-1' }, 'old-batch-1'),
+    ]);
 
     const result = await createFromSuggestionsUseCase(USER, [item, gym]);
 
     expect(result.map(({ id }) => id)).toEqual(['old-batch-1', 'old-batch-2']);
+    expect(mockedRepo.findByIdempotencyKeys).toHaveBeenCalledTimes(1);
+    expect(mockedRepo.findByIdempotencyKeys).toHaveBeenCalledWith(USER, ['batch-1', 'batch-2']);
     expect(mockedRepo.findByUserId).not.toHaveBeenCalled();
     expect(mockedRepo.createOnce).not.toHaveBeenCalled();
     expect(mockedPeriods.createNextPeriods).not.toHaveBeenCalled();
   });
 
   it('answers 409 naming the item already registered when only some keys are known', async () => {
-    mockedRepo.findByIdempotencyKey.mockImplementation(async (_userId, key) =>
-      key === 'batch-1' ? stored({}, 'old') : null
-    );
+    mockedRepo.findByIdempotencyKeys.mockResolvedValue([
+      stored({ idempotencyKey: 'batch-1' }, 'old'),
+    ]);
     mockedRepo.findByUserId.mockResolvedValue([
       { statementKey: 'streaming flix', title: 'Renamed' },
     ] as never);
@@ -156,9 +161,9 @@ describe('createFromSuggestionsUseCase', () => {
 
   // O primeiro envio grava entre a leitura das chaves e a das recorrências.
   it('returns the winner instead of 409 when the same batch lands in between', async () => {
-    mockedRepo.findByIdempotencyKey
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue(stored({}, 'old'));
+    mockedRepo.findByIdempotencyKeys
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([stored({ idempotencyKey: 'batch-1' }, 'old')]);
     mockedRepo.findByUserId.mockResolvedValue([
       { statementKey: 'streaming flix', title: 'Streaming Flix' },
     ] as never);
@@ -206,9 +211,7 @@ describe('createFromSuggestionsUseCase', () => {
 
   it('uses the row of a concurrent send and links nothing for it', async () => {
     mockedRepo.createOnce.mockResolvedValue(null);
-    mockedRepo.findByIdempotencyKey
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue(stored({}, 'winner'));
+    mockedRepo.findByIdempotencyKey.mockResolvedValue(stored({}, 'winner'));
     mockedTransactions.findUnlinkedExpensesSince.mockResolvedValue([
       {
         id: 'paid',

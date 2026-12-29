@@ -9,12 +9,15 @@ export const findStoredBatch = async (
   userId: string,
   items: FromSuggestionItem[]
 ): Promise<RecurringTransaction[] | null> => {
-  const found = await Promise.all(
-    items.map(({ idempotencyKey }) =>
-      recurringTransactionRepository.findByIdempotencyKey(userId, idempotencyKey)
-    )
-  );
-  const stored = found.filter((recurrence) => recurrence !== null);
+  const keys = items.map(({ idempotencyKey }) => idempotencyKey);
+  const found = await recurringTransactionRepository.findByIdempotencyKeys(userId, keys);
+  const byKey = new Map(found.map((recurrence) => [recurrence.idempotencyKey, recurrence]));
+  // O banco não garante a ordem: a resposta segue a dos itens.
+  const stored = keys.flatMap((key) => {
+    const recurrence = byKey.get(key);
+    if (!recurrence) return [];
+    return [recurrence];
+  });
   if (stored.length < items.length) return null;
   return stored;
 };

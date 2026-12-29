@@ -11,6 +11,7 @@ export interface IRecurringTransactionRepository {
     executor?: DbExecutor
   ): Promise<RecurringTransaction | null>;
   findByIdempotencyKey(userId: string, key: string): Promise<RecurringTransaction | null>;
+  findByIdempotencyKeys(userId: string, keys: string[]): Promise<RecurringTransaction[]>;
   findByUserId(userId: string, includeInactive?: boolean): Promise<RecurringTransaction[]>;
   findByUserIdPaginated(
     userId: string,

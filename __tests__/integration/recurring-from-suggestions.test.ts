@@ -9,6 +9,7 @@ import {
 } from '@core/helpers/dates';
 import { db } from '@infra/db';
 import { recurringTransactions, transactions } from '@infra/db/schema';
+import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
 import { createFromSuggestionsUseCase } from '@modules/subscription/use-cases/create-from-suggestions.use-case';
 import request from 'supertest';
 import { app } from '../../src/server';
@@ -109,6 +110,18 @@ describe('recurrences from suggestions', () => {
     expect(second.map(({ id }) => id)).toEqual(first.map(({ id }) => id));
     expect(first.map(({ statementKey }) => statementKey)).toEqual(['gamma stream', 'delta cloud']);
     expect(await recurrences()).toHaveLength(2);
+  });
+
+  it('finds the keys of a batch only for their owner', async () => {
+    const batch = [itemOf('Mu Press'), itemOf('Nu Paper')];
+    const created = await createFromSuggestionsUseCase(userId, batch);
+    const keys = batch.map(({ idempotencyKey }) => idempotencyKey);
+
+    const own = await recurringTransactionRepository.findByIdempotencyKeys(userId, keys);
+    const other = await recurringTransactionRepository.findByIdempotencyKeys(randomUUID(), keys);
+
+    expect(own.map(({ id }) => id).sort()).toEqual(created.map(({ id }) => id).sort());
+    expect(other).toEqual([]);
   });
 
   it('answers a simultaneous double send with a single row per item', async () => {
