@@ -172,4 +172,65 @@ describe('recurrences from suggestions', () => {
     expect(after.billDueDate).toEqual(before.billDueDate);
     expect(after.periodId).toBe(before.periodId);
   });
+
+  it('requires a login on both routes', async () => {
+    await request(app).get('/recurring-transactions/suggestions').expect(401);
+    await request(app)
+      .post('/recurring-transactions/from-suggestions')
+      .send({ items: [itemOf('Kappa Press')] })
+      .expect(401);
+  });
+
+  it('refuses a batch of 51 items and writes nothing', async () => {
+    const before = await recurrences();
+    const items = Array.from({ length: 51 }, (_, index) => itemOf(`Lambda ${index}`));
+
+    await request(app)
+      .post('/recurring-transactions/from-suggestions')
+      .set(auth())
+      .send({ items })
+      .expect(400);
+
+    expect(await recurrences()).toHaveLength(before.length);
+  });
+
+  it('suggests a repeated expense, creates it and lists it with the last payment', async () => {
+    const lastDate = daysAgo(5);
+    await entry('Sigma Internet', daysAgo(36));
+    const lastId = await entry('Sigma Internet', lastDate);
+    const suggested = async () => {
+      const res = await request(app)
+        .get('/recurring-transactions/suggestions')
+        .set(auth())
+        .expect(200);
+      const all = res.body.data as { title: string; key: string; accountId: string }[];
+      return all.find(({ title }) => title === 'Sigma Internet');
+    };
+    const suggestion = await suggested();
+    expect(suggestion).toMatchObject({ key: 'sigma internet', accountId });
+
+    const res = await request(app)
+      .post('/recurring-transactions/from-suggestions')
+      .set(auth())
+      .send({ items: [{ ...itemOf('Sigma Internet', lastDate), key: suggestion!.key }] })
+      .expect(201);
+    const id = res.body.data[0].id as string;
+    await db
+      .update(transactions)
+      .set({ recurringTransactionId: id })
+      .where(eq(transactions.id, lastId));
+    const list = await request(app)
+      .get('/recurring-transactions?limit=100')
+      .set(auth())
+      .expect(200);
+    const items = list.body.data as { id: string; title: string; lastPayment: unknown }[];
+
+    expect(await suggested()).toBeUndefined();
+    expect(items.find((recurrence) => recurrence.id === id)!.lastPayment).toEqual({
+      occurrenceDate: lastDate.toISOString(),
+      date: (await rowById(lastId)).date.toISOString(),
+      amount: 5590,
+    });
+    expect(items.find(({ title }) => title === 'Gamma Stream')!.lastPayment).toBeNull();
+  });
 });

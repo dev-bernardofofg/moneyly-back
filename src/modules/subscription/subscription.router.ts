@@ -2,8 +2,13 @@ import { Router } from 'express';
 import { validate } from '@core/middlewares/validate';
 import { authenticateUser } from '@modules/auth';
 import { ensurePeriodExists } from '@modules/financial-period';
-import { fromSubscriptionSchema } from '@modules/recurring-transaction';
-import { createRecurringFromSubscription, getSubscriptions } from './subscription.controller';
+import { fromSubscriptionSchema, fromSuggestionsSchema } from '@modules/recurring-transaction';
+import {
+  createRecurringFromSubscription,
+  createRecurringFromSuggestions,
+  getRecurringSuggestions,
+  getSubscriptions,
+} from './subscription.controller';
 
 const SubscriptionRouter: Router = Router();
 
@@ -21,6 +26,19 @@ SubscriptionRouter.post(
   authenticateUser,
   validate({ body: fromSubscriptionSchema }),
   createRecurringFromSubscription
+);
+
+SubscriptionRouter.get(
+  '/recurring-transactions/suggestions',
+  authenticateUser,
+  getRecurringSuggestions
+);
+
+SubscriptionRouter.post(
+  '/recurring-transactions/from-suggestions',
+  authenticateUser,
+  validate({ body: fromSuggestionsSchema }),
+  createRecurringFromSuggestions
 );
 
 export { SubscriptionRouter };

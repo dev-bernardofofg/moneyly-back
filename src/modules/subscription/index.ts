@@ -5,6 +5,7 @@
 export { detectSubscriptionsUseCase } from './use-cases/detect-subscriptions.use-case';
 export { convertSubscriptionToRecurringUseCase } from './use-cases/convert-subscription-to-recurring.use-case';
 export { createFromSuggestionsUseCase } from './use-cases/create-from-suggestions.use-case';
+export { listRecurringSuggestionsUseCase } from './use-cases/list-recurring-suggestions.use-case';
 export type {
   ConvertSubscriptionInput,
   FromSuggestionItem,

@@ -54,6 +54,7 @@ import type {
   IPeriodAccount,
   IPlaceRow,
   ITransactionRepository,
+  LastLinkedRow,
   LinkedTransactionRow,
   PeriodCategoryTotal,
   ReconcileCandidateRow,
@@ -351,6 +352,24 @@ export const transactionRepository = {
           gte(transactions.date, since)
         )
       );
+  },
+
+  async findLastLinked(userId: string, recurringIds: string[]): Promise<LastLinkedRow[]> {
+    if (recurringIds.length === 0) return [];
+    return db
+      .selectDistinctOn([transactions.recurringTransactionId], {
+        recurringTransactionId: transactions.recurringTransactionId,
+        date: transactions.date,
+        amount: transactions.amount,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.recurringTransactionId, recurringIds)
+        )
+      )
+      .orderBy(transactions.recurringTransactionId, desc(transactions.date));
   },
 
   async sumCardBillByAccountAndCategory(

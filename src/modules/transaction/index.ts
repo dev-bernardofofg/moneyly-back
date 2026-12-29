@@ -23,6 +23,7 @@ export type {
   IBillCategoryTotal,
   IAccountFlowRow,
   IFlowRow,
+  LastLinkedRow,
   IPeriodAccount,
   IPlaceRow,
   PeriodCategoryTotal,

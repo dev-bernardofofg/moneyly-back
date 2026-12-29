@@ -119,3 +119,13 @@ export interface IPaymentPair {
   distance: number;
   difference: number;
 }
+
+export interface ILastPayment {
+  occurrenceDate: string;
+  date: string;
+  amount: number;
+}
+
+export interface RecurringTransactionListItem extends RecurringTransaction {
+  lastPayment: ILastPayment | null;
+}
