@@ -278,6 +278,8 @@ export const cardOpenBills = pgTable(
       .references(() => accounts.id),
     dueDate: timestamp('due_date').notNull(),
     amount: integer('amount').notNull(), // centavos
+    // Parte de `amount` que veio da fatura anterior: é devida nesta, mas já foi gasto naquela.
+    carriedAmount: integer('carried_amount').notNull().default(0),
     informedAt: timestamp('informed_at').notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
@@ -285,6 +287,7 @@ export const cardOpenBills = pgTable(
     uniqueIndex('card_open_bills_account_due_unique').on(table.accountId, table.dueDate),
     index('card_open_bills_user_id_idx').on(table.userId),
     check('card_open_bills_amount_check', sql`${table.amount} >= 0`),
+    check('card_open_bills_carried_amount_check', sql`${table.carriedAmount} >= 0`),
   ]
 );
 
