@@ -109,6 +109,20 @@ describe('transactionRepository bill reads', () => {
 const orderOf = (query: ReturnType<typeof mockQuery>) =>
   query.orderBy.mock.calls[0]!.map((column: SQL) => new PgDialect().sqlToQuery(column).sql);
 
+describe('transactionRepository transfer candidates', () => {
+  it('keeps a linked expense as a candidate, but not a linked income', async () => {
+    const query = mockQuery();
+
+    await transactionRepository.findTransferCandidates('u', 'a', due, due);
+
+    const { sql, params } = whereOf(query);
+    expect(sql).toMatch(
+      /\("transactions"\."type" = \$\d+ or "transactions"\."recurring_transaction_id" is null\)/
+    );
+    expect(params).toContain('expense');
+  });
+});
+
 describe('transactionRepository list order', () => {
   const tieBreakers = [
     '"transactions"."date" desc',

@@ -360,7 +360,8 @@ export const transactionRepository = {
           eq(transactions.userId, userId),
           eq(accounts.type, 'checking'),
           ne(transactions.accountId, excludeAccountId),
-          isNull(transactions.recurringTransactionId),
+          // Saída ligada (conta paga) ainda pode ser transferência; entrada ligada é o salário.
+          or(eq(transactions.type, 'expense'), isNull(transactions.recurringTransactionId)),
           gte(transactions.date, start),
           lte(transactions.date, end)
         )
