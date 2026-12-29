@@ -318,4 +318,37 @@ describe('getFreeBalanceUseCase', () => {
 
     expect(result.components.cardBills).toBe(30000);
   });
+
+  it.each([
+    ['overdue before the coverage', '2026-02-05T03:00:00.000Z', []],
+    [
+      'already paid',
+      '2026-03-25T03:00:00.000Z',
+      [{ accountId: CARD, dueDate: new Date('2026-03-25T03:00:00.000Z') }],
+    ],
+  ])('does not look back to the inform of a bill %s', async (_label, due, payments) => {
+    jest.setSystemTime(new Date('2026-03-19T03:00:00.000Z'));
+    paidOnCard(5, '2026-03-05T03:00:00.000Z', '2026-03-18T03:00:00.000Z');
+    mockedPayments.findByAccountIds.mockResolvedValue(payments as never);
+    const without = await getFreeBalanceUseCase(USER);
+    mockedTransactions.findLinkedSince.mockClear();
+    mockedOpenBills.findByUserId.mockResolvedValue([
+      {
+        accountId: CARD,
+        dueDate: new Date(due),
+        amount: 90000,
+        informedAt: new Date('2026-01-25T03:00:00.000Z'),
+      },
+    ] as never);
+
+    const result = await getFreeBalanceUseCase(USER);
+
+    expect(result.total).toBe(without.total);
+    expect(result.events).toEqual(without.events);
+    // Sem o informe velho: hoje menos os 7 dias da ligação.
+    expect(mockedTransactions.findLinkedSince).toHaveBeenCalledWith(
+      USER,
+      new Date('2026-03-11T03:00:00.000Z')
+    );
+  });
 });

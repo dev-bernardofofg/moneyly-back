@@ -33,7 +33,6 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   await requireUser(userId);
 
   const today = spMidnight(new Date());
-  // Entrada ligada paga até SALARY_MATCH_DAYS antes da ocorrência: quem já caiu não é futuro.
   const [accounts, recurrences, openBillRows] = await Promise.all([
     listAccountsUseCase(userId),
     recurringTransactionRepository.findByUserId(userId),
@@ -42,10 +41,28 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const cards = accounts.filter((account) => account.type === 'credit_card');
   const cardIds = cards.map((card) => card.id);
   const informed = toInformedBills(openBillRows, cardIds);
-  const informedFloor = oldestInformedAt(informed);
 
-  // Previsão começa na cobertura de cada conta, ou antes dela no cartão com informe: o pagamento
-  // pode ter caído antes disso, não só de hoje.
+  const checking = accounts.filter((account) => account.type === 'checking');
+  const coverage = checkingCoverage(checking, today);
+  // Fatura vencida depois da cobertura ainda está em aberto.
+  const dueFrom = coverage.getTime() < today.getTime() ? coverage : today;
+
+  const [dueTotals, payments, installments] = await Promise.all([
+    transactionRepository.sumCardBillByDue(userId, cardIds, dueFrom),
+    cardBillPaymentRepository.findByAccountIds(userId, cardIds),
+    projectedInstallments(userId, cards),
+  ]);
+
+  const isPaid = (accountId: string, due: Date) =>
+    payments.some((row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime());
+  const isPending = ({ accountId, due }: BillAmount) =>
+    isStillDue(due, today, coverage) && !isPaid(accountId, due);
+  // Informe de fatura já resolvida não muda o total e faria a busca recuar para sempre.
+  const informedFloor = oldestInformedAt(informed.filter(isPending));
+
+  // Ocorrência já paga por um lançamento ligado não é futura, e ele pode ter caído até
+  // SALARY_MATCH_DAYS antes dela. A previsão começa na cobertura de cada conta, ou antes dela no
+  // cartão com informe: a busca recua a partir daí, não de hoje.
   const earliest = Math.min(
     today.getTime(),
     ...accounts.map((account) => predictedAfter(account, today).getTime()),
@@ -64,7 +81,6 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   );
   const { until, end: windowEnd } = await getWindow(userId, salary?.date);
 
-  const checking = accounts.filter((account) => account.type === 'checking');
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const defaultAccount = accounts.find((account) => account.isDefault);
 
@@ -108,24 +124,9 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const otherIncome = sumAmounts(counted.filter(({ type }) => type === 'income'));
   const recurringExpense = sumAmounts(counted.filter(({ type }) => type === 'expense'));
 
-  const coverage = checkingCoverage(checking, today);
-  // Fatura vencida depois da cobertura ainda está em aberto.
-  const dueFrom = coverage.getTime() < today.getTime() ? coverage : today;
-
-  const [dueTotals, payments, installments] = await Promise.all([
-    transactionRepository.sumCardBillByDue(userId, cardIds, dueFrom),
-    cardBillPaymentRepository.findByAccountIds(userId, cardIds),
-    projectedInstallments(userId, cards),
-  ]);
-
   // Parcela prevista é valor conhecido: entra antes do informado, para não somar por cima.
   const imported = carryCreditToNextBill([...toDueBills(dueTotals), ...installments]);
 
-  const isPaid = (accountId: string, due: Date) =>
-    payments.some((row) => row.accountId === accountId && row.dueDate.getTime() === due.getTime());
-
-  const isPending = ({ accountId, due }: BillAmount) =>
-    isStillDue(due, today, coverage) && !isPaid(accountId, due);
   const { bills, informedUsed } = applyInformedBills(imported, onCard, informed);
   const openBills = bills.filter(isPending);
   const isInWindow = ({ due }: BillAmount) => due.getTime() < windowEnd.getTime();
