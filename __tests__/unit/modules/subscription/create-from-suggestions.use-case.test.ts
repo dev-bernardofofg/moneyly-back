@@ -2,6 +2,7 @@ import { spMidnight } from '@core/helpers/dates';
 import { resolveAccountId } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { categoryRepository } from '@modules/category/repositories/category.repository';
 import { fromSuggestionsSchema } from '@modules/recurring-transaction/schemas/recurring-transaction.schema';
 import { createFromSuggestionsUseCase } from '@modules/subscription/use-cases/create-from-suggestions.use-case';
 import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
@@ -10,6 +11,7 @@ import { validateCategoryExistsForUser } from '@modules/transaction/validations/
 jest.mock('@modules/recurring-transaction/repositories/recurring-transaction.repository');
 jest.mock('@modules/transaction/repositories/transaction.repository');
 jest.mock('@modules/account/use-cases/account.use-cases');
+jest.mock('@modules/category/repositories/category.repository');
 jest.mock('@modules/transaction/validations/transaction.validation');
 jest.mock('@modules/financial-period', () => ({
   financialPeriodService: { createNextPeriods: jest.fn() },
@@ -20,6 +22,7 @@ const mockedTransactions = jest.mocked(transactionRepository);
 const mockedAccountId = jest.mocked(resolveAccountId);
 const mockedCategory = jest.mocked(validateCategoryExistsForUser);
 const mockedPeriods = jest.mocked(financialPeriodService);
+const mockedCategories = jest.mocked(categoryRepository);
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const CATEGORY = '33333333-3333-4333-8333-333333333333';
@@ -61,6 +64,7 @@ beforeEach(() => {
   mockedTransactions.runInTransaction.mockImplementation((work) => work(TX));
   mockedAccountId.mockImplementation(async (_userId, accountId) => accountId || ACCOUNT);
   mockedCategory.mockResolvedValue({} as never);
+  mockedCategories.findGlobalCategories.mockResolvedValue([]);
 });
 
 afterEach(() => jest.useRealTimers());
@@ -182,6 +186,14 @@ describe('createFromSuggestionsUseCase', () => {
     await expect(createFromSuggestionsUseCase(USER, [item])).rejects.toThrow('invalid');
     expect(mockedTransactions.runInTransaction).not.toHaveBeenCalled();
     expect(mockedRepo.createOnce).not.toHaveBeenCalled();
+  });
+
+  // Global oculta some da busca do usuário, mas os lançamentos dele já a usam.
+  it('accepts a global category the user has hidden', async () => {
+    mockedCategories.findGlobalCategories.mockResolvedValue([{ id: CATEGORY }] as never);
+    mockedCategory.mockRejectedValue(new Error('Categoria não encontrada'));
+
+    await expect(createFromSuggestionsUseCase(USER, [item])).resolves.toHaveLength(1);
   });
 
   it('links the unlinked expenses of the last 45 days inside the transaction', async () => {

@@ -10,7 +10,8 @@ import {
   PAYMENT_LOOKBACK_DAYS,
   recurringTransactionRepository,
 } from '@modules/recurring-transaction';
-import { transactionRepository, validateCategoryExistsForUser } from '@modules/transaction';
+import { transactionRepository } from '@modules/transaction';
+import { validateBatchCategories } from '../helpers/batch-categories';
 import { findRegisteredItem, findStoredBatch } from '../helpers/suggestion-batch';
 import type { FromSuggestionItem } from '../subscription.types';
 
@@ -30,8 +31,10 @@ export const createFromSuggestionsUseCase = async (
     throw new ConflictError(`Já existe uma recorrente de "${registered.title}".`);
   }
 
-  const categoryIds = [...new Set(items.map(({ categoryId }) => categoryId))];
-  await Promise.all(categoryIds.map((id) => validateCategoryExistsForUser(id, userId)));
+  await validateBatchCategories(
+    userId,
+    items.map(({ categoryId }) => categoryId)
+  );
   const accountIds = [...new Set(items.map(({ accountId }) => accountId))];
   await Promise.all(accountIds.map((id) => resolveAccountId(userId, id)));
   const defaultAccountId = await resolveAccountId(userId);
