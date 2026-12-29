@@ -1,8 +1,14 @@
+import { daysBetween } from '@core/helpers/dates';
 import type { RecurringTransaction } from '@infra/db/schema.types';
 // Arquivo direto: o index de transaction importa este módulo de volta.
 import { recurrenceKey, titleKey } from '@modules/transaction/helpers/title-key';
 import { PAYMENT_AMOUNT_TOLERANCE } from '../recurring-transaction.constants';
-import type { PaymentMatchInput, IPaymentPair, PaymentRow } from '../recurring-transaction.types';
+import type {
+  IKeyed,
+  IPaymentPair,
+  PaymentMatchInput,
+  PaymentRow,
+} from '../recurring-transaction.types';
 import { getOccurrenceKey } from './occurrence-key';
 import { salaryOccurrenceNear } from './salary-occurrence';
 
@@ -10,8 +16,8 @@ export const isPayableRecurrence = ({ isActive, type, frequency }: RecurringTran
   isActive && type === 'expense' && frequency === 'monthly';
 
 const pairOf = (
-  row: PaymentRow,
-  recurrence: RecurringTransaction,
+  { item: row, key }: IKeyed<PaymentRow>,
+  { item: recurrence, key: recurrenceTitleKey }: IKeyed<RecurringTransaction>,
   defaultAccountId: string | null
 ): IPaymentPair | null => {
   let accountId = defaultAccountId;
@@ -19,8 +25,7 @@ const pairOf = (
   if (accountId !== row.accountId) return null;
 
   // Chave vazia (título só com números) não identifica cobrança nenhuma.
-  const key = titleKey(row.title);
-  if (!key || key !== recurrenceKey(recurrence)) return null;
+  if (!key || key !== recurrenceTitleKey) return null;
 
   const amount = Number(recurrence.amount);
   const difference = Math.abs(row.amount - amount);
@@ -33,7 +38,7 @@ const pairOf = (
     rowId: row.id,
     recurrenceId: recurrence.id,
     occurrenceKey: getOccurrenceKey(recurrence.id, occurrence),
-    distance: Math.abs(occurrence.getTime() - row.date.getTime()),
+    distance: Math.abs(daysBetween(row.date, occurrence)),
     difference,
   };
 };
@@ -44,9 +49,13 @@ export const matchRecurringPayments = ({
   defaultAccountId,
   paidKeys,
 }: PaymentMatchInput): Map<string, string> => {
-  const payable = recurrences.filter(isPayableRecurrence);
+  // As chaves saem antes do cruzamento: as regex por par travam o event loop num arquivo grande.
+  const payable = recurrences
+    .filter(isPayableRecurrence)
+    .map((item) => ({ item, key: recurrenceKey(item) }));
+  const keyedRows = rows.map((item) => ({ item, key: titleKey(item.title) }));
   const pairs: IPaymentPair[] = [];
-  for (const row of rows) {
+  for (const row of keyedRows) {
     for (const recurrence of payable) {
       const pair = pairOf(row, recurrence, defaultAccountId);
       if (pair) pairs.push(pair);

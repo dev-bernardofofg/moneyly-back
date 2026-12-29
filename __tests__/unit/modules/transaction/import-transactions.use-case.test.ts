@@ -930,9 +930,12 @@ describe('confirmTransactionImportUseCase recurrence payment', () => {
 
     expect(row).toMatchObject({
       recurringTransactionId: 'gym',
-      periodId: 'period',
       billDueDate: spMidnight('2026-11-05'),
     });
+    expect(mockedPeriods.findOrCreatePeriodForDate).toHaveBeenCalledWith(
+      USER_ID,
+      spMidnight('2026-10-25')
+    );
   });
 
   it('leaves a purchase with another name unlinked', async () => {

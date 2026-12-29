@@ -62,7 +62,7 @@ export function splitByAmountBand<T extends TransactionWithCategory>(
   return bands;
 }
 
-// Recorrência não cria transação: a linha importada igual a ela nunca ganha vínculo.
+// Linha igual à recorrência pode seguir sem vínculo: importada antes dela ou fora da tolerância.
 export function excludeActiveRecurring(
   candidates: SubscriptionCandidate[],
   activeRecurring: TitledRecurrence[]

@@ -1,6 +1,5 @@
 /**
- * Recorrência não cria transação: a linha importada igual a ela nunca ganha vínculo e não pode
- * seguir como assinatura candidata.
+ * Linha igual à recorrência pode ficar sem vínculo (anterior a ela ou fora da tolerância) e não é assinatura.
  */
 
 import request from 'supertest';

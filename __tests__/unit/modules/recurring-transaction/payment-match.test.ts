@@ -96,6 +96,24 @@ describe('matchRecurringPayments', () => {
     expect(match(rows)).toEqual({ same: 'gym' });
   });
 
+  it('counts the distance in days, whatever the time of the payment', () => {
+    const rows = [
+      row({ id: 'other', amount: 12000, date: spMidnight('2026-11-11') }),
+      row({ id: 'same', amount: 10100, date: new Date('2026-11-11T18:00:00.000Z') }),
+    ];
+
+    expect(match(rows)).toEqual({ same: 'gym' });
+  });
+
+  it('puts the closest date before the closest amount', () => {
+    const rows = [
+      row({ id: 'exact', date: spMidnight('2026-11-05') }),
+      row({ id: 'on-day', amount: 12500, date: spMidnight('2026-11-10') }),
+    ];
+
+    expect(match(rows)).toEqual({ 'on-day': 'gym' });
+  });
+
   it('gives a payment to one of two recurrences only, the closest one', () => {
     const later = recurrence({ id: 'later', dayOfMonth: 14 });
 

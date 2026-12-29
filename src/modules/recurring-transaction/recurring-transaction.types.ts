@@ -106,6 +106,11 @@ export interface PaymentMatchInput {
   paidKeys: Set<string>;
 }
 
+export interface IKeyed<T> {
+  item: T;
+  key: string;
+}
+
 export interface IPaymentPair {
   rowId: string;
   recurrenceId: string;
