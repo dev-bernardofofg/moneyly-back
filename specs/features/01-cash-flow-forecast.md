@@ -93,11 +93,14 @@ total = saldo atual das contas
   anterior ao fim da janela. Em conta corrente vale a data mais recente entre `data_through` e
   `opening_balance_date`, porque o saldo informado já contém o que aconteceu até ali. Nunca é anterior
   a `start_date` e respeita as parcelas restantes (`recurring-transaction/helpers/occurrences.ts`).
-  Recorrência sem conta usa a conta padrão.
+  Recorrência sem conta usa a conta padrão. Ocorrência com lançamento ligado não é prevista: na
+  recorrência mensal o lançamento ocupa a ocorrência a até 7 dias dele, nas demais a do mesmo dia
+  (`recurring-transaction/helpers/occurrence-key.ts`).
 - **Salário atrasado no extrato:** salário com data já passada e posterior a `data_through` é uma
   ocorrência prevista, então conta como entrada até o extrato chegar.
-- **Fatura:** transações importadas do ciclo somadas às recorrências de cartão previstas para ele. Fatura
-  paga (`card_bill_payments`) fica fora.
+- **Fatura:** transações importadas do ciclo somadas às recorrências de cartão previstas para ele. Ocorrência
+  com pagamento ligado não é somada, mesmo em fatura com valor informado. Fatura paga
+  (`card_bill_payments`) fica fora.
 - **Fatura vencida:** não paga conta enquanto o vencimento for hoje ou depois, ou posterior à cobertura
   de conta corrente, porque o dinheiro ainda aparece no saldo. Cobertura é o maior
   `max(data_through, opening_balance_date)` entre as contas correntes ativas; sem nenhuma, vale hoje.
