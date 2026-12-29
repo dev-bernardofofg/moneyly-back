@@ -237,6 +237,37 @@ export const categoryRepository = {
     return db.select().from(categoriesTable).where(eq(categoriesTable.isGlobal, true));
   },
 
+  async findGlobalById(id: string): Promise<Category | null> {
+    const [category] = await db
+      .select()
+      .from(categoriesTable)
+      .where(and(eq(categoriesTable.id, id), eq(categoriesTable.isGlobal, true)));
+    if (category == null) return null;
+    return category;
+  },
+
+  async findHiddenByUserId(userId: string): Promise<Category[]> {
+    return db
+      .select({
+        id: categoriesTable.id,
+        name: categoriesTable.name,
+        isGlobal: categoriesTable.isGlobal,
+        createdAt: categoriesTable.createdAt,
+        updatedAt: categoriesTable.updatedAt,
+        userId: categoriesTable.userId,
+      })
+      .from(categoriesTable)
+      .innerJoin(
+        userCategoryPreferences,
+        and(
+          eq(categoriesTable.id, userCategoryPreferences.categoryId),
+          eq(userCategoryPreferences.userId, userId)
+        )
+      )
+      .where(and(eq(categoriesTable.isGlobal, true), eq(userCategoryPreferences.isVisible, false)))
+      .orderBy(asc(categoriesTable.name), asc(categoriesTable.id));
+  },
+
   async createGlobalCategory(name: string): Promise<Category | undefined> {
     const [category] = await db
       .insert(categoriesTable)

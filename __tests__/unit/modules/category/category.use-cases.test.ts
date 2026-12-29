@@ -6,6 +6,8 @@ import { categoryRepository } from '@modules/category/repositories/category.repo
 import { createCategoryUseCase } from '@modules/category/use-cases/create-category.use-case';
 import { deleteCategoryUseCase } from '@modules/category/use-cases/delete-category.use-case';
 import { listCategoriesUseCase } from '@modules/category/use-cases/list-categories.use-case';
+import { listHiddenCategoriesUseCase } from '@modules/category/use-cases/list-hidden-categories.use-case';
+import { showCategoryUseCase } from '@modules/category/use-cases/show-category.use-case';
 import { updateCategoryUseCase } from '@modules/category/use-cases/update-category.use-case';
 import {
   validateCategoryExistsByUserId,
@@ -15,6 +17,7 @@ import {
   validateHideGlobalCategory,
 } from '@modules/category/validations/category.validation';
 import { validatePagination } from '@core/validations/pagination.validation';
+import { NotFoundError } from '@core/errors';
 
 // Mock dos módulos
 jest.mock('@modules/category/repositories/category.repository');
@@ -292,6 +295,43 @@ describe('CategoryService', () => {
       expect(validateHideGlobalCategory).toHaveBeenCalledWith(globalCategory.id, mockUserId);
       expect(validateCategoryIsNotInUse).not.toHaveBeenCalled();
       expect(categoryRepository.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listHiddenCategoriesService', () => {
+    it('lists the categories the user has hidden', async () => {
+      const hidden = [{ id: 'cat-1', name: 'Lazer', userId: null, isGlobal: true }];
+      (categoryRepository.findHiddenByUserId as jest.Mock).mockResolvedValue(hidden);
+
+      const result = await listHiddenCategoriesUseCase('user-123');
+
+      expect(categoryRepository.findHiddenByUserId).toHaveBeenCalledWith('user-123');
+      expect(result).toEqual(hidden);
+    });
+  });
+
+  describe('showCategoryService', () => {
+    const category = { id: 'cat-1', name: 'Lazer', userId: null, isGlobal: true };
+
+    it('shows a hidden global category again', async () => {
+      (categoryRepository.findGlobalById as jest.Mock).mockResolvedValue(category);
+
+      const result = await showCategoryUseCase('cat-1', 'user-123');
+
+      expect(categoryRepository.findGlobalById).toHaveBeenCalledWith('cat-1');
+      expect(categoryRepository.showGlobalCategoryForUser).toHaveBeenCalledWith(
+        'user-123',
+        'cat-1'
+      );
+      expect(result).toEqual(category);
+    });
+
+    it('refuses to show a category that is not global', async () => {
+      (categoryRepository.findGlobalById as jest.Mock).mockResolvedValue(null);
+
+      await expect(showCategoryUseCase('cat-1', 'user-123')).rejects.toThrow(NotFoundError);
+
+      expect(categoryRepository.showGlobalCategoryForUser).not.toHaveBeenCalled();
     });
   });
 });

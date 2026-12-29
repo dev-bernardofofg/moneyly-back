@@ -15,6 +15,8 @@ export interface ICategoryRepository {
   delete(id: string, userId: string): Promise<Category[]>;
   countUsage(id: string): Promise<ICategoryUsage>;
   findGlobalCategories(): Promise<Category[]>;
+  findGlobalById(id: string): Promise<Category | null>;
+  findHiddenByUserId(userId: string): Promise<Category[]>;
   createGlobalCategory(name: string): Promise<Category | undefined>;
   hideGlobalCategoryForUser(userId: string, categoryId: string): Promise<unknown>;
   showGlobalCategoryForUser(
