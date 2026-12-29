@@ -1,5 +1,5 @@
 import type { Account, RecurringTransaction } from '@infra/db/schema.types';
-import type { TransactionWithCategory } from '@modules/transaction';
+import type { KeyedRecurrence, TransactionWithCategory } from '@modules/transaction';
 import type { fromSuggestionsSchema } from '@modules/recurring-transaction';
 import type { z } from 'zod';
 
@@ -60,7 +60,7 @@ export interface RecurringSuggestion {
 export interface SuggestionInput {
   transactions: SuggestionTransaction[];
   // Ativas e pausadas.
-  recurrences: Pick<RecurringTransaction, 'statementKey' | 'title'>[];
+  recurrences: KeyedRecurrence[];
   accounts: Pick<Account, 'id' | 'dataThrough'>[];
   // Meia-noite de São Paulo.
   today: Date;
@@ -87,4 +87,4 @@ export interface ISuggestionDraft extends ISuggestionAmounts {
 
 export type IPendingDraft = Omit<ISuggestionDraft, 'isMissing'>;
 
-export type SuggestionCoverage = Pick<SuggestionInput, 'accounts' | 'today'>;
+export type ISuggestionCoverage = Pick<SuggestionInput, 'accounts' | 'today'>;

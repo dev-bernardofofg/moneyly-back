@@ -2,7 +2,12 @@ import { DAY_MS } from '@core/helpers/dates.constants';
 import { spMidnightOf, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import type { TransactionWithCategory } from '@modules/transaction';
 import { INSTALLMENT_MARK } from '@modules/transaction';
-import { AMOUNT_TOLERANCE, INTERVAL_TOLERANCE, MIN_OCCURRENCES } from '../subscription.constants';
+import {
+  AMOUNT_TOLERANCE,
+  DAYS_PER_WEEK,
+  INTERVAL_TOLERANCE,
+  MIN_OCCURRENCES,
+} from '../subscription.constants';
 import type {
   SubscriptionCadence,
   SubscriptionCandidate,
@@ -33,11 +38,11 @@ function monthlyFactor(cadence: SubscriptionCadence): number {
 }
 
 // Dia do calendário de São Paulo, sem estourar o mês: 31/03 + 1 mês é 30/04, não 01/05.
-export function addCadence(date: Date, cadence: SubscriptionCadence): Date {
+export function addCadence(date: Date, cadence: SubscriptionCadence, ahead = 1): Date {
   const { year, month, day } = spParts(date);
-  if (cadence === 'weekly') return spMidnightPlusDays(year, month, day, 7);
-  if (cadence === 'monthly') return spMidnightOf(year, month + 1, day);
-  return spMidnightOf(year + 1, month, day);
+  if (cadence === 'weekly') return spMidnightPlusDays(year, month, day, ahead * DAYS_PER_WEEK);
+  if (cadence === 'monthly') return spMidnightOf(year, month + ahead, day);
+  return spMidnightOf(year + ahead, month, day);
 }
 
 // Mesmo título com valores de faixas diferentes (Prime de R$ 19,90 e uma compra avulsa de R$ 150)

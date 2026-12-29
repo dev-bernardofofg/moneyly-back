@@ -9,7 +9,7 @@ import {
 import type {
   IPendingDraft,
   ISuggestionAmounts,
-  SuggestionCoverage,
+  ISuggestionCoverage,
   ISuggestionDraft,
   SuggestionTransaction,
 } from '../subscription.types';
@@ -40,7 +40,7 @@ const monthlyChain = (rows: SuggestionTransaction[]): SuggestionTransaction[] =>
 const monthlyDraft = (
   chain: SuggestionTransaction[],
   amounts: ISuggestionAmounts,
-  context: SuggestionCoverage
+  context: ISuggestionCoverage
 ): ISuggestionDraft[] => {
   const last = chain[chain.length - 1]!;
   const draft: IPendingDraft = {
@@ -61,7 +61,7 @@ const isRepeatedExpense = (chain: SuggestionTransaction[], keyRows: SuggestionTr
 
 export const monthlyExpenses = (
   rows: SuggestionTransaction[],
-  context: SuggestionCoverage
+  context: ISuggestionCoverage
 ): ISuggestionDraft[] =>
   splitByAmountBand(rows, SUGGESTION_AMOUNT_TOLERANCE).flatMap((band) => {
     const chain = monthlyChain(band);
@@ -83,7 +83,7 @@ const largestOfEachMonth = (rows: SuggestionTransaction[]): SuggestionTransactio
 // O menor valor recente: o Saldo Livre não pode prometer dinheiro que talvez não venha.
 export const monthlyIncome = (
   rows: SuggestionTransaction[],
-  context: SuggestionCoverage
+  context: ISuggestionCoverage
 ): ISuggestionDraft[] => {
   const chain = monthlyChain(largestOfEachMonth(rows));
   if (chain.length < SUGGESTION_MIN_INCOME_CHAIN) return [];

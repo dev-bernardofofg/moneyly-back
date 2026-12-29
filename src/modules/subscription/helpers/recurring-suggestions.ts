@@ -11,7 +11,7 @@ import type {
   IPendingDraft,
   RecurringSuggestion,
   SubscriptionCandidate,
-  SuggestionCoverage,
+  ISuggestionCoverage,
   ISuggestionDraft,
   ISuggestionGroup,
   SuggestionInput,
@@ -62,7 +62,7 @@ const lastOfCandidate = (
 // O detector agrupa por título: com a chave no lugar, os intermediários contam como um serviço só.
 const weeklyAndYearly = (
   { key, rows }: ISuggestionGroup,
-  context: SuggestionCoverage
+  context: ISuggestionCoverage
 ): ISuggestionDraft[] =>
   groupSubscriptionCandidates(rows.map((row) => ({ ...row, title: key })))
     .filter(({ cadence }) => cadence !== 'monthly')
@@ -78,7 +78,7 @@ const weeklyAndYearly = (
       return applyMissingRule(draft, context);
     });
 
-const draftsOf = (group: ISuggestionGroup, context: SuggestionCoverage): ISuggestionDraft[] => {
+const draftsOf = (group: ISuggestionGroup, context: ISuggestionCoverage): ISuggestionDraft[] => {
   if (group.type === 'income') return monthlyIncome(group.rows, context);
   return [...monthlyExpenses(group.rows, context), ...weeklyAndYearly(group, context)];
 };
