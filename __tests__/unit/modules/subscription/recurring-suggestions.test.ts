@@ -429,4 +429,16 @@ describe('suggestRecurrences: stopped weekly and yearly charges', () => {
 
     expect(result).toEqual([expect.objectContaining({ frequency: 'monthly', amount: 2000 })]);
   });
+
+  it('prefers a live monthly charge over a bigger weekly one with one miss', () => {
+    const result = suggest([
+      ...['2026-02-16', '2026-02-23', '2026-03-02'].map((day) => tx(day, 9000)),
+      tx('2026-01-10', 2000),
+      ...twoMonths(2000),
+    ]);
+
+    expect(result).toEqual([
+      expect.objectContaining({ frequency: 'monthly', amount: 2000, isMissing: false }),
+    ]);
+  });
 });

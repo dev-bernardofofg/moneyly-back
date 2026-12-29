@@ -126,11 +126,18 @@ const bySuggestionOrder = (a: RecurringSuggestion, b: RecurringSuggestion): numb
   return 1;
 };
 
+// Quem não veio não vence uma viva da mesma chave; no mesmo estado, vale o maior valor.
+const byPreference = (a: ISuggestionDraft, b: ISuggestionDraft): number => {
+  if (a.isMissing === b.isMissing) return b.amount - a.amount;
+  if (a.isMissing) return 1;
+  return -1;
+};
+
 export const suggestRecurrences = (input: SuggestionInput): RecurringSuggestion[] =>
   groupByTypeAndKey(input)
     .flatMap((group) => {
-      const [highest] = draftsOf(group, input).sort((a, b) => b.amount - a.amount);
-      if (!highest) return [];
-      return [toSuggestion(group, highest)];
+      const [preferred] = draftsOf(group, input).sort(byPreference);
+      if (!preferred) return [];
+      return [toSuggestion(group, preferred)];
     })
     .sort(bySuggestionOrder);
