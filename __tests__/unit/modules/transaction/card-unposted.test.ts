@@ -32,7 +32,9 @@ const UNPOSTED = { id: 'card-unposted', name: 'Não detalhado' };
 const mockPosted = (rows: object[]) =>
   jest.mocked(transactionRepository.sumCardBillByDue).mockResolvedValue(rows as never);
 const mockInformed = (rows: object[]) =>
-  jest.mocked(cardOpenBillRepository.findByUserId).mockResolvedValue(rows as never);
+  jest
+    .mocked(cardOpenBillRepository.findByUserId)
+    .mockResolvedValue(rows.map((row) => ({ carriedAmount: 0, ...row })) as never);
 const mockProjected = (rows: object[]) =>
   jest.mocked(projectedInstallments).mockResolvedValue(rows as never);
 
@@ -92,6 +94,22 @@ describe('cardUnposted', () => {
     ]);
     // Lançado + sem lançamento = total da fatura.
     expect(10000 + rows.reduce((sum, row) => sum + row.amount, 0)).toBe(20000);
+  });
+
+  it('leaves the balance carried from the previous bill out of the spending', async () => {
+    mockPosted([{ accountId: 'a', due, total: 50000 }]);
+    mockInformed([{ accountId: 'a', dueDate: due, amount: 51000, carriedAmount: 1000 }]);
+
+    expect(await cardUnposted('u', december)).toEqual([]);
+  });
+
+  it('keeps what the bill has beyond the purchases and the carried balance', async () => {
+    mockPosted([{ accountId: 'a', due, total: 49000 }]);
+    mockInformed([{ accountId: 'a', dueDate: due, amount: 51000, carriedAmount: 1000 }]);
+
+    expect(await cardUnposted('u', december)).toEqual([
+      { accountId: 'a', type: 'expense', amount: 1000, category: UNPOSTED },
+    ]);
   });
 
   it('only reads the bill that closes in the period', async () => {

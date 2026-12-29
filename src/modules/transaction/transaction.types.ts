@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type {
+  CardOpenBill,
   FinancialPeriod as StoredFinancialPeriod,
   RecurringTransaction,
   Transaction,
@@ -50,6 +51,8 @@ export type UnpostedProjection = Pick<
   ProjectedInstallment,
   'categoryId' | 'categoryName' | 'amount'
 >;
+
+export type UnpostedInformed = Pick<CardOpenBill, 'amount' | 'carriedAmount'>;
 
 export type UnpostedFilters = Pick<TransactionFilters, 'accountId' | 'category'>;
 

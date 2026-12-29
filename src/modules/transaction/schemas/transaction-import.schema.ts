@@ -82,6 +82,8 @@ export const confirmImportSchema = z
     through: isoDay,
     // Fatura em PDF: vencimento lido do arquivo; no cartão, todas as linhas vão para ele.
     billDueDate: isoDay.optional(),
+    // Total da fatura no arquivo: com saldo da anterior ele passa da soma das compras.
+    billTotal: z.number().int().nonnegative().max(IMPORT_MAX_AMOUNT).optional(),
     // Linhas "pagamento de fatura" do extrato: marcam a fatura e, na conta corrente, saem do saldo.
     billPayments: z
       .array(

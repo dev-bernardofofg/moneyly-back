@@ -27,11 +27,6 @@ export const cardOpenBillRepository = {
     return row!;
   },
 
-  async remove(key: CardOpenBillKey, executor: DbExecutor = db): Promise<boolean> {
-    const rows = await executor.delete(cardOpenBills).where(byKey(key)).returning();
-    return rows.length > 0;
-  },
-
   // Tudo ou nada: apaga antes de gravar porque a data nova de uma linha pode ser a antiga de outra.
   async replace(
     removed: CardOpenBillKey[],
@@ -46,7 +41,11 @@ export const cardOpenBillRepository = {
           .values(value)
           .onConflictDoUpdate({
             target: [cardOpenBills.accountId, cardOpenBills.dueDate],
-            set: { amount: value.amount, informedAt: value.informedAt },
+            set: {
+              amount: value.amount,
+              informedAt: value.informedAt,
+              carriedAmount: value.carriedAmount,
+            },
           });
       }
     });

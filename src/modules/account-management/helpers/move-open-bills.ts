@@ -27,10 +27,11 @@ export const planOpenBillMove = async (
   const paid = new Set(payments.map((payment) => payment.dueDate.getTime()));
   const moved = own
     .filter((row) => !paid.has(row.dueDate.getTime()))
-    .map(({ accountId, amount, informedAt, dueDate }) => ({
+    .map(({ accountId, amount, carriedAmount, informedAt, dueDate }) => ({
       userId,
       accountId,
       amount,
+      carriedAmount,
       informedAt,
       dueDate: rebilledDueDate(dueDate, previous, card)!,
     }));

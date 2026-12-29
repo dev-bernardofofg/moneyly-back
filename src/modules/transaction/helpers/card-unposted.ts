@@ -7,6 +7,7 @@ import type {
   CardBillClosing,
   CardUnpostedRow,
   UnpostedFilters,
+  UnpostedInformed,
   UnpostedPeriod,
   UnpostedProjection,
 } from '../transaction.types';
@@ -40,17 +41,21 @@ export const isUnpostedCategory = (category: string | undefined) =>
 
 /**
  * Total da fatura (o mesmo das faturas abertas) menos o lançado. Parcela prevista fica na
- * categoria dela; o que o informado passa do conhecido vira "Não detalhado".
+ * categoria dela; o que o informado passa do conhecido vira "Não detalhado", menos o saldo que
+ * veio da fatura anterior: ele já foi gasto lá.
  */
 export const unpostedRowsOf = (
   accountId: string,
   posted: number,
   projected: UnpostedProjection[],
-  informed: number | null
+  informed: UnpostedInformed | null
 ): CardUnpostedRow[] => {
   const projectedTotal = sumAmounts(projected);
-  const { amount: total } = resolveBillAmount(posted + projectedTotal, informed);
-  const excess = total - posted - projectedTotal;
+  let excess = 0;
+  if (informed) {
+    const { amount: total } = resolveBillAmount(posted + projectedTotal, informed.amount);
+    excess = total - posted - projectedTotal - informed.carriedAmount;
+  }
 
   const byCategory = new Map<string, CardUnpostedRow>();
   for (const { categoryId, categoryName, amount } of projected) {

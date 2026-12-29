@@ -1,5 +1,6 @@
 import { spMidnight } from '@core/helpers/dates';
 import { accountRepository } from '@modules/account/repositories/account.repository';
+import { cardOpenBillRepository } from '@modules/account/repositories/card-open-bill.repository';
 import { billPaymentOutflowRepository } from '@modules/account/repositories/bill-payment-outflow.repository';
 import { resolveAccount, withResolvedAccount } from '@modules/account/use-cases/account.use-cases';
 import { financialPeriodService } from '@modules/financial-period';
@@ -145,6 +146,45 @@ describe('confirmTransactionImportUseCase bill', () => {
       USER_ID,
       spMidnight('2026-10-04')
     );
+  });
+});
+
+describe('confirmTransactionImportUseCase carried balance', () => {
+  const confirmBill = (billTotal?: number) => {
+    mockedResolveAccount.mockResolvedValue(CARD as never);
+    return confirmTransactionImportUseCase(USER_ID, {
+      accountId: 'card',
+      accountKey: 'nubank:fatura:pj',
+      through: spMidnight('2026-09-24'),
+      billDueDate: spMidnight('2026-10-07'),
+      billTotal,
+      billPayments: [
+        { externalId: 'carried', type: 'expense', amount: 1000, date: spMidnight('2026-09-02') },
+      ],
+      items: [],
+    });
+  };
+  const key = { userId: USER_ID, accountId: 'card', dueDate: spMidnight('2026-10-05') };
+
+  it('keeps the total of the bill, with the carried part apart', async () => {
+    await confirmBill(51000);
+
+    expect(cardOpenBillRepository.replace).toHaveBeenCalledWith(
+      [key],
+      [{ ...key, amount: 51000, carriedAmount: 1000, informedAt: spMidnight('2026-09-24') }],
+      TX
+    );
+    // Fatura só com saldo anterior não tem linha que crie o período dela.
+    expect(mockedPeriods.findOrCreatePeriodForDate).toHaveBeenCalledWith(
+      USER_ID,
+      spMidnight('2026-09-25')
+    );
+  });
+
+  it('only drops the informed amount for a client that does not send the total', async () => {
+    await confirmBill();
+
+    expect(cardOpenBillRepository.replace).toHaveBeenCalledWith([key], [], TX);
   });
 });
 
