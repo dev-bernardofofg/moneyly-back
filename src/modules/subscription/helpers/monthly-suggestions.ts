@@ -1,5 +1,6 @@
 import { daysBetween, spDayString } from '@core/helpers/dates';
 import {
+  ISO_MONTH_LENGTH,
   MONTHLY_GAP_MAX_DAYS,
   MONTHLY_GAP_MIN_DAYS,
   SUGGESTION_AMOUNT_TOLERANCE,
@@ -15,6 +16,8 @@ import type {
 } from '../subscription.types';
 import { applyMissingRule } from './missed-charges';
 import { splitByAmountBand } from './subscription-detector';
+
+const monthOf = (date: Date): string => spDayString(date).slice(0, ISO_MONTH_LENGTH);
 
 const byDate = (rows: SuggestionTransaction[]): SuggestionTransaction[] =>
   [...rows].sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -73,7 +76,7 @@ export const monthlyExpenses = (
 const largestOfEachMonth = (rows: SuggestionTransaction[]): SuggestionTransaction[] => {
   const months = new Map<string, SuggestionTransaction>();
   for (const row of rows) {
-    const month = spDayString(row.date).slice(0, 7);
+    const month = monthOf(row.date);
     const current = months.get(month);
     if (!current || row.amount > current.amount) months.set(month, row);
   }
