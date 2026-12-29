@@ -26,7 +26,10 @@ export const updateRecurringTransactionUseCase = async (
     );
   }
 
-  if (data.categoryId) await validateCategoryExistsForUser(data.categoryId, userId);
+  // Reenviar a categoria que a recorrência já tem vale mesmo que ela esteja oculta.
+  if (data.categoryId && data.categoryId !== existing.categoryId) {
+    await validateCategoryExistsForUser(data.categoryId, userId);
+  }
 
   // Vale para as próximas cobranças; as já lançadas ficam na conta em que caíram.
   if (data.accountId) await resolveAccountId(userId, data.accountId);

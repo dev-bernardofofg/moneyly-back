@@ -296,6 +296,38 @@ describe('recurring transaction use-cases', () => {
       expect(mockedRepo.update).not.toHaveBeenCalled();
     });
 
+    it('keeps the category the entry already has without checking it', async () => {
+      mockedRepo.findById.mockResolvedValue({
+        ...baseRecurring,
+        categoryId: 'cat-hidden',
+      } as never);
+      mockedRepo.update.mockResolvedValue(baseRecurring as never);
+
+      await updateRecurringTransactionUseCase('rec-1', 'user-1', { categoryId: 'cat-hidden' });
+
+      expect(validateCategoryExistsForUser).not.toHaveBeenCalled();
+      expect(mockedRepo.update).toHaveBeenCalledWith('rec-1', 'user-1', {
+        categoryId: 'cat-hidden',
+      });
+    });
+
+    it('checks a different category', async () => {
+      mockedRepo.findById.mockResolvedValue({
+        ...baseRecurring,
+        categoryId: 'cat-hidden',
+      } as never);
+      jest
+        .mocked(validateCategoryExistsForUser)
+        .mockRejectedValueOnce(new HttpError(404, 'Categoria não encontrada'));
+
+      await expect(
+        updateRecurringTransactionUseCase('rec-1', 'user-1', { categoryId: 'cat-other' })
+      ).rejects.toMatchObject({ status: 404 });
+
+      expect(validateCategoryExistsForUser).toHaveBeenCalledWith('cat-other', 'user-1');
+      expect(mockedRepo.update).not.toHaveBeenCalled();
+    });
+
     it('skips the category check when the update does not touch it', async () => {
       mockedRepo.findById.mockResolvedValue({ ...baseRecurring } as never);
       mockedRepo.update.mockResolvedValue(baseRecurring as never);
