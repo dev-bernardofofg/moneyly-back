@@ -99,7 +99,33 @@ describe('Hidden categories', () => {
     const global = await firstGlobal(tokenA);
 
     await show(tokenA, global.id).expect(200);
-    await show(tokenA, global.id).expect(200);
+    const response = await show(tokenA, global.id).expect(200);
+
+    expect(response.body.data).toMatchObject({ id: global.id, name: global.name });
+    expect((await visible(tokenA)).map((category) => category.id)).toContain(global.id);
+  });
+
+  it('can be hidden and shown twice', async () => {
+    const global = await firstGlobal(tokenA);
+
+    for (let round = 0; round < 2; round += 1) {
+      await hide(tokenA, global.id).expect(200);
+      expect(await hidden(tokenA)).toHaveLength(1);
+      await show(tokenA, global.id).expect(200);
+      expect(await hidden(tokenA)).toEqual([]);
+    }
+  });
+
+  // Salário vem antes de Lazer no seed: sem o orderBy a lista sairia invertida
+  it('lists the hidden ones by name', async () => {
+    const list = await visible(tokenA);
+    for (const name of ['Salário', 'Lazer']) {
+      const category = list.find((item) => item.name === name);
+      if (!category) throw new Error(`${name} not seeded`);
+      await hide(tokenA, category.id).expect(200);
+    }
+
+    expect((await hidden(tokenA)).map((category) => category.name)).toEqual(['Lazer', 'Salário']);
   });
 
   it('does not show what another user hid', async () => {
@@ -120,5 +146,20 @@ describe('Hidden categories', () => {
 
     expect(response.body.error).toBe('Já existe Lazer nas ocultas.');
     expect(await visible(tokenA)).not.toContainEqual(expect.objectContaining({ name: 'LAZER' }));
+  });
+
+  it('refuses to rename an own category to a hidden name', async () => {
+    const leisure = (await visible(tokenA)).find((category) => category.name === 'Lazer');
+    if (!leisure) throw new Error('Lazer not seeded');
+    const own = await create(tokenA, 'Categoria para renomear').expect(200);
+    await hide(tokenA, leisure.id).expect(200);
+
+    const response = await request(app)
+      .put(`/categories/update/${own.body.data.id}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ name: 'lazer' })
+      .expect(400);
+
+    expect(response.body.error).toBe('Já existe Lazer nas ocultas.');
   });
 });

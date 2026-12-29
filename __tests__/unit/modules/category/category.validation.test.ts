@@ -100,6 +100,16 @@ describe('validateCategoryNameAvailable', () => {
     expect(findPreference).toHaveBeenCalledWith(userId, 'global-1');
   });
 
+  it('says the same when renaming an own category to the hidden name', async () => {
+    findMatches.mockResolvedValue([{ id: 'cat-1', name: 'lazer', isGlobal: false }, hiddenLeisure]);
+    findPreference.mockResolvedValue({ isVisible: false });
+
+    await expect(validateCategoryNameAvailable('Lazer', userId, 'cat-1')).rejects.toMatchObject({
+      status: 400,
+      message: 'Já existe Lazer nas ocultas.',
+    });
+  });
+
   it.each([
     ['no preference', null],
     ['a visible preference', { isVisible: true }],
