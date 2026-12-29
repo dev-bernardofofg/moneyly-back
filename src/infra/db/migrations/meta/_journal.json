@@ -260,6 +260,13 @@
       "when": 1798500221730,
       "tag": "0037_card_open_bills_carried_amount",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798507573750,
+      "tag": "0038_recurring_statement_key",
+      "breakpoints": true
     }
   ]
 }
