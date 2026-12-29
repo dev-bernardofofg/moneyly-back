@@ -31,7 +31,11 @@ Cada módulo segue camadas: `routes/<x>.router.ts` → `controllers/<x>.controll
 
 ## Categories (`/categories`)
 
-- `GET /categories/` listar (globais + custom + preferências) · `POST /categories/create` · `PUT /categories/:id` · `DELETE /categories/:id`.
+- `GET /categories/` listar (globais + custom + preferências) · `POST /categories/create` · `PUT /categories/update/:id` · `DELETE /categories/delete/:id`.
+- `GET /categories/hidden` lista as globais que o usuário ocultou, por nome · `PUT /categories/show/:id` mostra de novo (id que não é de global: 404; já visível: devolve a categoria).
+- Global não se exclui: `DELETE` nela só a oculta para o usuário, mesmo com lançamentos. Própria é excluída de fato, e só sem lançamento, recorrência ou orçamento (409).
+- Categoria oculta não serve para registro novo nem para trocar a de um existente (404). Editar lançamento ou recorrente reenviando a categoria que ele já tem vale.
+- Criar ou renomear com o nome de uma oculta (sem diferenciar maiúsculas): 400 `Já existe {nome} nas ocultas.`.
 - `categories.*`. Globais: `userId=null`, `isGlobal=true`. Visibilidade: `user-category-preferences.repository`. Seed: `lib/seed-categories.ts` (`pnpm restore:categories`).
 
 ## Budgets (`/budgets`)
