@@ -8,6 +8,7 @@ import { deleteCategoryUseCase } from '@modules/category/use-cases/delete-catego
 import { listCategoriesUseCase } from '@modules/category/use-cases/list-categories.use-case';
 import { listHiddenCategoriesUseCase } from '@modules/category/use-cases/list-hidden-categories.use-case';
 import { showCategoryUseCase } from '@modules/category/use-cases/show-category.use-case';
+import { userCategoryPreferencesRepository } from '@modules/category/repositories/user-category-preferences.repository';
 import { updateCategoryUseCase } from '@modules/category/use-cases/update-category.use-case';
 import {
   validateCategoryExistsByUserId,
@@ -21,6 +22,7 @@ import { NotFoundError } from '@core/errors';
 
 // Mock dos módulos
 jest.mock('@modules/category/repositories/category.repository');
+jest.mock('@modules/category/repositories/user-category-preferences.repository');
 jest.mock('@modules/category/validations/category.validation');
 jest.mock('@core/validations/pagination.validation');
 
@@ -319,10 +321,7 @@ describe('CategoryService', () => {
       const result = await showCategoryUseCase('cat-1', 'user-123');
 
       expect(categoryRepository.findGlobalById).toHaveBeenCalledWith('cat-1');
-      expect(categoryRepository.showGlobalCategoryForUser).toHaveBeenCalledWith(
-        'user-123',
-        'cat-1'
-      );
+      expect(userCategoryPreferencesRepository.delete).toHaveBeenCalledWith('user-123', 'cat-1');
       expect(result).toEqual(category);
     });
 
@@ -331,7 +330,7 @@ describe('CategoryService', () => {
 
       await expect(showCategoryUseCase('cat-1', 'user-123')).rejects.toThrow(NotFoundError);
 
-      expect(categoryRepository.showGlobalCategoryForUser).not.toHaveBeenCalled();
+      expect(userCategoryPreferencesRepository.delete).not.toHaveBeenCalled();
     });
   });
 });

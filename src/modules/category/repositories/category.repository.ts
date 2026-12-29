@@ -10,7 +10,7 @@ import {
 import type { Category, NewCategory } from '@infra/db/schema.types';
 import { PaginationHelper } from '@core/helpers/pagination';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
-import type { GlobalCategoryVisibilityResult, ICategoryUsage } from '../category.types';
+import type { ICategoryUsage } from '../category.types';
 import type { ICategoryRepository } from './ICategoryRepository';
 import { userCategoryPreferencesRepository } from './user-category-preferences.repository';
 
@@ -284,27 +284,6 @@ export const categoryRepository = {
       return userCategoryPreferencesRepository.updateVisibility(userId, categoryId, false);
     }
     return userCategoryPreferencesRepository.create({ userId, categoryId, isVisible: false });
-  },
-
-  async showGlobalCategoryForUser(
-    userId: string,
-    categoryId: string
-  ): Promise<GlobalCategoryVisibilityResult> {
-    const [category] = await db
-      .select()
-      .from(categoriesTable)
-      .where(and(eq(categoriesTable.id, categoryId), eq(categoriesTable.isGlobal, true)));
-    if (!category) throw new Error('Categoria não encontrada ou não é global');
-
-    const existing = await userCategoryPreferencesRepository.findByUserIdAndCategoryId(
-      userId,
-      categoryId
-    );
-    if (existing) {
-      await userCategoryPreferencesRepository.delete(userId, categoryId);
-      return { message: 'Preferência removida, categoria agora visível' };
-    }
-    return { message: 'Categoria já estava visível' };
   },
 } satisfies ICategoryRepository;
 
