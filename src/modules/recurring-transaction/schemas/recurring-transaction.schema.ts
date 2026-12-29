@@ -6,7 +6,7 @@ import {
   BUSINESS_DATE_WINDOW_MESSAGE,
 } from '@core/helpers/dates.constants';
 import { MAX_AMOUNT_CENTS, MAX_AMOUNT_MESSAGE } from '@core/helpers/amount.constants';
-import { idempotencyKeyField } from '@core/schemas/idempotency-key.schema';
+import { idempotencyKeyField, idempotencyKeyString } from '@core/schemas/idempotency-key.schema';
 import { z } from 'zod';
 import {
   MAX_SUGGESTION_BATCH,
@@ -20,9 +20,9 @@ const isWithinDateWindow = (value: string) =>
 const isDayOrIsoDateTime = (value: string) =>
   DATE_ONLY_RE.test(value) || z.string().datetime().safeParse(value).success;
 
-const businessDateString = (message: string) =>
+const businessDateString = (message: string, requiredMessage?: string) =>
   z
-    .string()
+    .string({ required_error: requiredMessage })
     .refine(isDayOrIsoDateTime, { message })
     .refine(isWithinDateWindow, BUSINESS_DATE_WINDOW_MESSAGE);
 
@@ -157,14 +157,22 @@ const fromSuggestionItemSchema = recurringTransactionBaseSchema
       required_error: "A frequência é obrigatória. Use 'weekly', 'monthly' ou 'yearly'.",
     }),
     lastDate: businessDateString(
-      'A data da última cobrança deve ser AAAA-MM-DD ou uma data ISO 8601 válida.'
+      'A data da última cobrança deve ser AAAA-MM-DD ou uma data ISO 8601 válida.',
+      'A data da última cobrança é obrigatória.'
     ).transform(spMidnight),
-    idempotencyKey: idempotencyKeyField.unwrap(),
+    idempotencyKey: idempotencyKeyString('A chave de idempotência é obrigatória.').describe(
+      'Chave gerada pelo cliente (ex.: UUID), uma por item. Reenviar o lote com as mesmas chaves devolve as recorrências já criadas.'
+    ),
   });
 
 export const fromSuggestionsSchema = z.object({
   items: z
     .array(fromSuggestionItemSchema, { required_error: 'Os itens são obrigatórios.' })
     .min(1, 'Envie pelo menos 1 item.')
-    .max(MAX_SUGGESTION_BATCH, `Envie no máximo ${MAX_SUGGESTION_BATCH} itens.`),
+    .max(MAX_SUGGESTION_BATCH, `Envie no máximo ${MAX_SUGGESTION_BATCH} itens.`)
+    // Chave repetida: o segundo insert conflita com o primeiro e o item some sem erro.
+    .refine(
+      (items) => new Set(items.map((item) => item.idempotencyKey)).size === items.length,
+      'Cada item precisa de uma chave de idempotência própria.'
+    ),
 });

@@ -214,6 +214,9 @@ describe('fromSuggestionsSchema', () => {
   const body = { ...item, lastDate: '2026-12-10' };
   const parse = (items: unknown[]) => fromSuggestionsSchema.safeParse({ items });
 
+  const distinct = (length: number) =>
+    Array.from({ length }, (_, index) => ({ ...body, idempotencyKey: `batch-${index}` }));
+
   it('reads lastDate as the São Paulo midnight of the day', () => {
     const parsed = parse([{ ...body, lastDate: '2026-12-10T15:00:00.000Z' }]);
 
@@ -222,8 +225,31 @@ describe('fromSuggestionsSchema', () => {
 
   it('accepts from 1 to 50 items', () => {
     expect(parse([]).success).toBe(false);
-    expect(parse(Array(50).fill(body)).success).toBe(true);
-    expect(parse(Array(51).fill(body)).success).toBe(false);
+    expect(parse(distinct(50)).success).toBe(true);
+    expect(parse(distinct(51)).success).toBe(false);
+  });
+
+  it('asks for a key of its own on each item', () => {
+    const parsed = parse([body, { ...body, key: 'gym club', idempotencyKey: ' batch-1 ' }]);
+
+    expect(parsed.error?.issues).toMatchObject([
+      { path: ['items'], message: 'Cada item precisa de uma chave de idempotência própria.' },
+    ]);
+  });
+
+  it.each([
+    ['lastDate', 'A data da última cobrança é obrigatória.'],
+    ['idempotencyKey', 'A chave de idempotência é obrigatória.'],
+  ])('says in Portuguese that %s is missing', (field, message) => {
+    const parsed = parse([{ ...body, [field]: undefined }]);
+
+    expect(parsed.error?.issues).toMatchObject([{ message }]);
+  });
+
+  it('describes the key of each item in the contract', () => {
+    const { element } = fromSuggestionsSchema.shape.items.innerType();
+
+    expect(element.shape.idempotencyKey.description).toContain('uma por item');
   });
 
   it.each([
