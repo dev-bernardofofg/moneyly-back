@@ -12,6 +12,7 @@ export type {
   IAccountCut,
   InstallmentLine,
   InstallmentSeriesKey,
+  KeyedRecurrence,
   ProjectedInstallment,
   TransactionStats,
   UnpostedPeriod,
@@ -34,6 +35,7 @@ export {
 export { validateCategoryExistsForUser } from './validations/transaction.validation';
 export { flowTotals } from './helpers/flow-totals';
 export { placeName } from './helpers/place-name';
+export { recurrenceKey, titleKey } from './helpers/title-key';
 export { cardUnposted, cardUnpostedByPeriod } from './use-cases/card-unposted.use-case';
 export {
   groupSeries,

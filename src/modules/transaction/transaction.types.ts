@@ -106,6 +106,8 @@ export interface UpdateTransactionData {
   titleEdited?: boolean;
 }
 
+export type KeyedRecurrence = Pick<RecurringTransaction, 'statementKey' | 'title'>;
+
 export type SalaryRecurrenceDay = Pick<RecurringTransaction, 'dayOfMonth' | 'nextExecution'>;
 
 export type SalaryRecurrenceInput = SalaryRecurrenceDay & Pick<RecurringTransaction, 'amount'>;

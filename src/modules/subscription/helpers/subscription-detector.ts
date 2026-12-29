@@ -42,14 +42,17 @@ export function addCadence(date: Date, cadence: SubscriptionCadence): Date {
 
 // Mesmo título com valores de faixas diferentes (Prime de R$ 19,90 e uma compra avulsa de R$ 150)
 // são cobranças diferentes: cada faixa é avaliada sozinha.
-function splitByAmountBand(items: TransactionWithCategory[]): TransactionWithCategory[][] {
+export function splitByAmountBand<T extends TransactionWithCategory>(
+  items: T[],
+  tolerance: number
+): T[][] {
   const sorted = [...items].sort((a, b) => Number(a.amount) - Number(b.amount));
-  const bands: TransactionWithCategory[][] = [];
+  const bands: T[][] = [];
   let anchor = 0;
   for (const item of sorted) {
     const amount = Number(item.amount);
     const current = bands[bands.length - 1];
-    if (current && amount <= anchor * (1 + AMOUNT_TOLERANCE)) {
+    if (current && amount <= anchor * (1 + tolerance)) {
       current.push(item);
       continue;
     }
@@ -92,7 +95,7 @@ export function groupSubscriptionCandidates(
 
   const candidates: SubscriptionCandidate[] = [];
 
-  const bands = [...groups.values()].flatMap(splitByAmountBand);
+  const bands = [...groups.values()].flatMap((group) => splitByAmountBand(group, AMOUNT_TOLERANCE));
   for (const items of bands) {
     if (items.length < MIN_OCCURRENCES) continue;
 

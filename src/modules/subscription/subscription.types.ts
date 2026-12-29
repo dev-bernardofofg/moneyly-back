@@ -1,3 +1,6 @@
+import type { Account, RecurringTransaction } from '@infra/db/schema.types';
+import type { TransactionWithCategory } from '@modules/transaction';
+
 export type SubscriptionCadence = 'weekly' | 'monthly' | 'yearly';
 
 export interface SubscriptionCandidate {
@@ -26,3 +29,56 @@ export interface ConvertSubscriptionInput {
 export interface TitledRecurrence {
   title: string;
 }
+
+export interface SuggestionTransaction extends TransactionWithCategory {
+  externalId: string | null;
+  titleEdited: boolean;
+}
+
+export interface RecurringSuggestion {
+  key: string;
+  type: RecurringTransaction['type'];
+  title: string;
+  amount: number;
+  minAmount: number;
+  maxAmount: number;
+  categoryId: string;
+  accountId: string;
+  frequency: SubscriptionCadence;
+  dayOfMonth: number | null;
+  dayOfWeek: number | null;
+  occurrences: number;
+  lastDate: string;
+  isMissing: boolean;
+  isSuggested: boolean;
+}
+
+export interface SuggestionInput {
+  transactions: SuggestionTransaction[];
+  // Ativas e pausadas.
+  recurrences: Pick<RecurringTransaction, 'statementKey' | 'title'>[];
+  accounts: Pick<Account, 'id' | 'dataThrough'>[];
+  // Meia-noite de São Paulo.
+  today: Date;
+}
+
+export interface ISuggestionGroup {
+  key: string;
+  type: RecurringTransaction['type'];
+  rows: SuggestionTransaction[];
+}
+
+export interface ISuggestionAmounts {
+  amount: number;
+  minAmount: number;
+  maxAmount: number;
+}
+
+export interface ISuggestionDraft extends ISuggestionAmounts {
+  frequency: SubscriptionCadence;
+  occurrences: number;
+  last: SuggestionTransaction;
+  isMissing: boolean;
+}
+
+export type SuggestionCoverage = Pick<SuggestionInput, 'accounts' | 'today'>;

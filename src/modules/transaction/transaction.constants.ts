@@ -136,3 +136,8 @@ export const TRANSACTION_LIST_SELECT = {
   billDueDate: transactions.billDueDate,
   tags: transactions.tags,
 } as const;
+
+// Chave do título: sem acento, sem palavra com dígito (código de terminal) e só com letras.
+export const TITLE_KEY_ACCENTS = /[\u0300-\u036f]/g;
+export const TITLE_KEY_WORD_WITH_DIGIT = /\S*\d\S*/g;
+export const TITLE_KEY_NON_LETTERS = /[^\p{L}]+/gu;

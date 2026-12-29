@@ -6,7 +6,11 @@ export { detectSubscriptionsUseCase } from './use-cases/detect-subscriptions.use
 export { convertSubscriptionToRecurringUseCase } from './use-cases/convert-subscription-to-recurring.use-case';
 export type {
   ConvertSubscriptionInput,
+  RecurringSuggestion,
   SubscriptionCadence,
   SubscriptionCandidate,
+  SuggestionInput,
+  SuggestionTransaction,
 } from './subscription.types';
+export { suggestRecurrences } from './helpers/recurring-suggestions';
 export * from './helpers/subscription-detector';
