@@ -126,6 +126,6 @@ export interface ILastPayment {
   amount: number;
 }
 
-export interface RecurringTransactionListItem extends RecurringTransaction {
+export interface IRecurringTransactionListItem extends RecurringTransaction {
   lastPayment: ILastPayment | null;
 }

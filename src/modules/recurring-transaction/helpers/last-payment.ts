@@ -1,6 +1,6 @@
 import type { RecurringTransaction } from '@infra/db/schema.types';
 import type { LastLinkedRow } from '@modules/transaction';
-import type { ILastPayment, RecurringTransactionListItem } from '../recurring-transaction.types';
+import type { ILastPayment, IRecurringTransactionListItem } from '../recurring-transaction.types';
 import { salaryOccurrenceNear } from './salary-occurrence';
 
 const toLastPayment = (recurrence: RecurringTransaction, row: LastLinkedRow): ILastPayment => {
@@ -19,13 +19,13 @@ const toLastPayment = (recurrence: RecurringTransaction, row: LastLinkedRow): IL
 export const withLastPayment = (
   recurrences: RecurringTransaction[],
   rows: LastLinkedRow[]
-): RecurringTransactionListItem[] => {
+): IRecurringTransactionListItem[] => {
   const byRecurrence = new Map(rows.map((row) => [row.recurringTransactionId, row]));
   return recurrences.map((recurrence) => {
     let lastPayment: ILastPayment | null = null;
     const row = byRecurrence.get(recurrence.id);
     if (row) lastPayment = toLastPayment(recurrence, row);
-    const item: RecurringTransactionListItem = { ...recurrence, lastPayment };
+    const item: IRecurringTransactionListItem = { ...recurrence, lastPayment };
     return item;
   });
 };
