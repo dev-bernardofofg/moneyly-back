@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@infra/db';
 import {
   budgets,
@@ -248,14 +248,7 @@ export const categoryRepository = {
 
   async findHiddenByUserId(userId: string): Promise<Category[]> {
     return db
-      .select({
-        id: categoriesTable.id,
-        name: categoriesTable.name,
-        isGlobal: categoriesTable.isGlobal,
-        createdAt: categoriesTable.createdAt,
-        updatedAt: categoriesTable.updatedAt,
-        userId: categoriesTable.userId,
-      })
+      .select(getTableColumns(categoriesTable))
       .from(categoriesTable)
       .innerJoin(
         userCategoryPreferences,
