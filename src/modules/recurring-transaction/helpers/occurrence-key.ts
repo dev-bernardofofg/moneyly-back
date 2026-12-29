@@ -10,7 +10,7 @@ import { salaryOccurrenceNear } from './salary-occurrence';
 export const getOccurrenceKey = (recurringTransactionId: string, date: Date | string) =>
   `${recurringTransactionId}:${new Date(date).toISOString().slice(0, ISO_DATE_LENGTH)}`;
 
-// Entrada ligada a uma recorrência ocupa a ocorrência que ela paga: salário que cai dois dias
+// Lançamento ligado (salário ou conta paga) ocupa a ocorrência que paga: o que sai dois dias
 // antes não pode somar como realizado e continuar previsto.
 export const materializedOccurrenceKeys = (
   transactions: LinkedTransaction[],
@@ -31,7 +31,7 @@ export const materializedOccurrenceKeys = (
   return keys;
 };
 
-// Ocorrência paga por entrada ligada já está no saldo: prevê-la de novo contaria o dinheiro duas vezes.
+// Ocorrência paga por lançamento ligado já está no saldo: prevê-la de novo contaria o dinheiro duas vezes.
 export const unpaidOccurrences = (
   recurrence: RecurrenceSchedule & Pick<OccurrenceRecurrence, 'id'>,
   after: Date,

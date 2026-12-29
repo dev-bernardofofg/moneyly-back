@@ -75,7 +75,8 @@ export const createTransactionSchema = transactionSchema.extend({
 });
 
 export const transactionUpdateSchema = transactionSchema.partial().extend({
-  // Recorrência de salário que esta entrada paga; null desfaz o vínculo.
+  // Recorrência que o lançamento paga. Um id só é aceito em entrada (salário); null também desliga
+  // uma saída paga.
   recurringTransactionId: z
     .string()
     .uuid('O ID da recorrência deve ser um UUID válido.')
