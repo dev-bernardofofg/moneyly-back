@@ -85,6 +85,22 @@ describe('createFromSuggestionsUseCase', () => {
     expect(mockedPeriods.createNextPeriods).toHaveBeenCalledWith(USER, 3);
   });
 
+  it('creates the next periods before the transaction', async () => {
+    await createFromSuggestionsUseCase(USER, [item]);
+
+    expect(mockedPeriods.createNextPeriods.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedTransactions.runInTransaction.mock.invocationCallOrder[0]!
+    );
+  });
+
+  it('writes nothing when the next periods cannot be created', async () => {
+    mockedPeriods.createNextPeriods.mockRejectedValueOnce(new Error('periods down'));
+
+    await expect(createFromSuggestionsUseCase(USER, [item])).rejects.toThrow('periods down');
+    expect(mockedTransactions.runInTransaction).not.toHaveBeenCalled();
+    expect(mockedRepo.createOnce).not.toHaveBeenCalled();
+  });
+
   it('returns the stored rows when every key was already sent', async () => {
     mockedRepo.findByIdempotencyKey.mockImplementation(async (_userId, key) =>
       stored({}, `old-${key}`)

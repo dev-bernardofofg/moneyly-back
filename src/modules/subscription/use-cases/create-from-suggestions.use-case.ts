@@ -43,6 +43,10 @@ export const createFromSuggestionsUseCase = async (
     spMidnightPlusDays(year, month, day, -PAYMENT_LOOKBACK_DAYS)
   );
 
+  // Antes da transação: é idempotente, e uma falha depois deixaria recorrentes gravadas com erro.
+  const months = Math.max(...items.map(({ frequency }) => calcMonthsNeeded(frequency)));
+  await financialPeriodService.createNextPeriods(userId, months);
+
   const results = await transactionRepository.runInTransaction(async (tx) => {
     const inserted: (RecurringTransaction | null)[] = [];
     for (const { key, lastDate, ...item } of items) {
@@ -66,9 +70,6 @@ export const createFromSuggestionsUseCase = async (
     }
     return inserted;
   });
-
-  const months = Math.max(...items.map(({ frequency }) => calcMonthsNeeded(frequency)));
-  await financialPeriodService.createNextPeriods(userId, months);
 
   // null: outro envio com a mesma chave gravou primeiro. Lido fora da transação, já confirmada.
   return Promise.all(
