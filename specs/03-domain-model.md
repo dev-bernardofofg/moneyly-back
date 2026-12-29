@@ -99,7 +99,7 @@ Fonte de verdade: `src/infra/db/schema.ts` (Drizzle). Atualizar este doc quando 
 
 ### `card_open_bills`
 
-`id` · `userId`→users (cascade) · `accountId`→accounts · `dueDate` · `amount` int centavos (`>= 0`) · `informedAt` · `createdAt`. Único em `(accountId, dueDate)`. Quanto o usuário disse faltar pagar da fatura aberta; o saldo livre usa o informado no lugar do estimado.
+`id` · `userId`→users (cascade) · `accountId`→accounts · `dueDate` · `amount` int centavos (`>= 0`) · `carriedAmount` int centavos (`>= 0`, padrão 0) · `informedAt` · `createdAt`. Único em `(accountId, dueDate)`. Quanto o usuário disse faltar pagar da fatura aberta; o saldo livre usa o informado no lugar do estimado. A fatura em PDF com saldo da anterior também grava aqui: `amount` é o total do arquivo e `carriedAmount` a parte que veio da anterior, que é devida nesta fatura mas fica fora do gasto (já contou naquela). Migration `0037`.
 
 ### `free_balance_snapshots` (Saldo Livre diário)
 
