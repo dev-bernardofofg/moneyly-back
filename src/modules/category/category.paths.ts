@@ -28,6 +28,21 @@ route({
   ok: ok(wrapPaginated(CategorySchema)),
 });
 route({
+  method: 'get',
+  path: '/categories/hidden',
+  tag: 'Categories',
+  summary: 'Listar categorias do Moneyly ocultas pelo usuário',
+  ok: ok(wrapSuccess(z.array(CategorySchema))),
+});
+route({
+  method: 'put',
+  path: '/categories/show/{id}',
+  tag: 'Categories',
+  summary: 'Mostrar de novo uma categoria oculta',
+  params: idParamSchema,
+  ok: ok(wrapSuccess(CategorySchema)),
+});
+route({
   method: 'put',
   path: '/categories/update/{id}',
   tag: 'Categories',

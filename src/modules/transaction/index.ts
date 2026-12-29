@@ -33,7 +33,10 @@ export {
   SAVINGS_DEPOSIT_TITLE,
   SAVINGS_WITHDRAW_TITLE,
 } from './transaction.constants';
-export { validateCategoryExistsForUser } from './validations/transaction.validation';
+export {
+  validateCategoryExistsForUser,
+  validateCategoryReadableForUser,
+} from './validations/transaction.validation';
 export { flowTotals } from './helpers/flow-totals';
 export { placeName } from './helpers/place-name';
 export { recurrenceKey, titleKey } from './helpers/title-key';

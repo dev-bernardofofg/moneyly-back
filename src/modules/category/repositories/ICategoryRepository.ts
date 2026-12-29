@@ -1,5 +1,5 @@
 import type { Category, NewCategory } from '@infra/db/schema.types';
-import type { GlobalCategoryVisibilityResult, ICategoryUsage } from '../category.types';
+import type { ICategoryUsage } from '../category.types';
 import type { PaginationQuery, PaginationResult } from '@core/helpers/pagination.types';
 
 export interface ICategoryRepository {
@@ -15,10 +15,8 @@ export interface ICategoryRepository {
   delete(id: string, userId: string): Promise<Category[]>;
   countUsage(id: string): Promise<ICategoryUsage>;
   findGlobalCategories(): Promise<Category[]>;
+  findGlobalById(id: string): Promise<Category | null>;
+  findHiddenByUserId(userId: string): Promise<Category[]>;
   createGlobalCategory(name: string): Promise<Category | undefined>;
   hideGlobalCategoryForUser(userId: string, categoryId: string): Promise<unknown>;
-  showGlobalCategoryForUser(
-    userId: string,
-    categoryId: string
-  ): Promise<GlobalCategoryVisibilityResult>;
 }

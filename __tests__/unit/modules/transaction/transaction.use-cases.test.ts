@@ -283,6 +283,7 @@ describe('TransactionService', () => {
       (transactionRepository.findByIdAndUserId as jest.Mock).mockResolvedValue({
         ...mockUpdatedTransaction,
         title: 'Jantar',
+        categoryId: 'cat-123',
       });
       (transactionRepository.update as jest.Mock).mockResolvedValue(mockUpdatedTransaction);
 
@@ -329,7 +330,40 @@ describe('TransactionService', () => {
       ).rejects.toThrow('Transação não encontrada');
     });
 
+    it('keeps the category the entry already has without checking it', async () => {
+      (transactionRepository.findByIdAndUserId as jest.Mock).mockResolvedValue({
+        categoryId: 'cat-hidden',
+      });
+      (transactionRepository.update as jest.Mock).mockResolvedValue(mockUpdatedTransaction);
+
+      await updateTransactionUseCase(mockTransactionId, mockUserId, { categoryId: 'cat-hidden' });
+
+      expect(validateCategoryExistsForUser).not.toHaveBeenCalled();
+      expect(transactionRepository.update).toHaveBeenCalledWith(mockTransactionId, mockUserId, {
+        categoryId: 'cat-hidden',
+      });
+    });
+
+    it('checks a different category', async () => {
+      (transactionRepository.findByIdAndUserId as jest.Mock).mockResolvedValue({
+        categoryId: 'cat-hidden',
+      });
+      (validateCategoryExistsForUser as jest.Mock).mockRejectedValueOnce(
+        new Error('Categoria não encontrada')
+      );
+
+      await expect(
+        updateTransactionUseCase(mockTransactionId, mockUserId, { categoryId: 'cat-other' })
+      ).rejects.toThrow('Categoria não encontrada');
+
+      expect(validateCategoryExistsForUser).toHaveBeenCalledWith('cat-other', mockUserId);
+      expect(transactionRepository.update).not.toHaveBeenCalled();
+    });
+
     it('throws an error when the new category does not exist', async () => {
+      (transactionRepository.findByIdAndUserId as jest.Mock).mockResolvedValue({
+        categoryId: 'cat-123',
+      });
       (validateCategoryExistsForUser as jest.Mock).mockRejectedValue(
         new Error('Categoria não encontrada')
       );

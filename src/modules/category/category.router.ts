@@ -3,6 +3,8 @@ import {
   createCategory,
   deleteCategory,
   getCategories,
+  getHiddenCategories,
+  showCategory,
   updateCategory,
 } from './category.controller';
 import { authenticateUser } from '@modules/auth';
@@ -25,6 +27,15 @@ CategoryRouter.get(
   authenticateUser,
   validate({ query: paginationQuerySchema }),
   getCategories
+);
+
+CategoryRouter.get('/hidden', authenticateUser, getHiddenCategories);
+
+CategoryRouter.put(
+  '/show/:id',
+  authenticateUser,
+  validate({ params: idParamSchema }),
+  showCategory
 );
 
 CategoryRouter.put(

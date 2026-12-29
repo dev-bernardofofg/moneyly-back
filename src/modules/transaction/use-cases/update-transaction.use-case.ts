@@ -18,18 +18,18 @@ export const updateTransactionUseCase = async (
   userId: string,
   updateData: UpdateTransactionData
 ) => {
-  if (updateData.categoryId) {
-    await validateCategoryExistsForUser(updateData.categoryId, userId);
-  }
-
   // Data, conta e vínculo de salário definem juntos o período (cartão usa o fechamento da fatura;
   // salário, a ocorrência que ele paga): mudar qualquer um recalcula com o valor atual dos outros.
   const linkChanged = updateData.recurringTransactionId !== undefined;
   const affectsPeriod = updateData.date || updateData.accountId || updateData.type || linkChanged;
   let existing: Transaction | null = null;
-  if (affectsPeriod || updateData.title) {
+  if (affectsPeriod || updateData.title || updateData.categoryId) {
     existing = await transactionRepository.findByIdAndUserId(id, userId);
     if (!existing) throw new NotFoundError('Transação não encontrada');
+  }
+  // Reenviar a categoria que o lançamento já tem vale mesmo que ela esteja oculta.
+  if (updateData.categoryId && updateData.categoryId !== existing?.categoryId) {
+    await validateCategoryExistsForUser(updateData.categoryId, userId);
   }
   // O formulário do front apara as pontas: título do extrato cortado num espaço não foi editado.
   if (existing && updateData.title && updateData.title.trim() !== existing.title.trim()) {

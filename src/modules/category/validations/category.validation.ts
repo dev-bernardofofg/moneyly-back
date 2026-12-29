@@ -1,4 +1,5 @@
 import { categoryRepository } from '../repositories/category.repository';
+import { userCategoryPreferencesRepository } from '../repositories/user-category-preferences.repository';
 import { BadRequestError, ConflictError, NotFoundError } from '@core/errors';
 
 export const validateCategoryNameAvailable = async (
@@ -7,9 +8,20 @@ export const validateCategoryNameAvailable = async (
   ignoreCategoryId?: string
 ) => {
   const matches = await categoryRepository.findByNameVisibleToUser(name, userId);
-  if (matches.some((category) => category.id !== ignoreCategoryId)) {
-    throw new BadRequestError('Categoria já existe');
+  const taken = matches.filter((category) => category.id !== ignoreCategoryId);
+  const [first] = taken;
+  if (!first) return;
+  // A busca traz as ocultas e sem ordem: com uma visível no meio, mostrar a oculta não resolve.
+  if (taken.length === 1 && first.isGlobal) {
+    const preference = await userCategoryPreferencesRepository.findByUserIdAndCategoryId(
+      userId,
+      first.id
+    );
+    if (preference?.isVisible === false) {
+      throw new BadRequestError(`Já existe ${first.name} nas ocultas.`);
+    }
   }
+  throw new BadRequestError('Categoria já existe');
 };
 
 export const validateCategoryExistsByUserId = async (id: string, userId: string) => {

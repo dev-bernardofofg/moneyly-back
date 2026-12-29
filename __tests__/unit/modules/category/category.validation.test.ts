@@ -1,10 +1,12 @@
 import { categoryRepository } from '@modules/category/repositories/category.repository';
+import { userCategoryPreferencesRepository } from '@modules/category/repositories/user-category-preferences.repository';
 import {
   validateCategoryIsNotInUse,
   validateCategoryNameAvailable,
 } from '@modules/category/validations/category.validation';
 
 jest.mock('@modules/category/repositories/category.repository');
+jest.mock('@modules/category/repositories/user-category-preferences.repository');
 
 describe('validateCategoryIsNotInUse', () => {
   beforeEach(() => {
@@ -81,5 +83,51 @@ describe('validateCategoryNameAvailable', () => {
     ]);
 
     await expect(validateCategoryNameAvailable('Pets', userId, 'cat-1')).resolves.toBeUndefined();
+  });
+
+  const hiddenLeisure = { id: 'global-1', name: 'Lazer', isGlobal: true };
+  const findMatches = categoryRepository.findByNameVisibleToUser as jest.Mock;
+  const findPreference = userCategoryPreferencesRepository.findByUserIdAndCategoryId as jest.Mock;
+
+  it('says the name is taken by a hidden category', async () => {
+    findMatches.mockResolvedValue([hiddenLeisure]);
+    findPreference.mockResolvedValue({ isVisible: false });
+
+    await expect(validateCategoryNameAvailable('LAZER', userId)).rejects.toMatchObject({
+      status: 400,
+      message: 'Já existe Lazer nas ocultas.',
+    });
+    expect(findPreference).toHaveBeenCalledWith(userId, 'global-1');
+  });
+
+  it('says the same when renaming an own category to the hidden name', async () => {
+    findMatches.mockResolvedValue([{ id: 'cat-1', name: 'lazer', isGlobal: false }, hiddenLeisure]);
+    findPreference.mockResolvedValue({ isVisible: false });
+
+    await expect(validateCategoryNameAvailable('Lazer', userId, 'cat-1')).rejects.toMatchObject({
+      status: 400,
+      message: 'Já existe Lazer nas ocultas.',
+    });
+  });
+
+  it.each([
+    ['no preference', null],
+    ['a visible preference', { isVisible: true }],
+  ])('keeps the plain message for a visible global with %s', async (_label, preference) => {
+    findMatches.mockResolvedValue([hiddenLeisure]);
+    findPreference.mockResolvedValue(preference);
+
+    await expect(validateCategoryNameAvailable('Lazer', userId)).rejects.toMatchObject({
+      message: 'Categoria já existe',
+    });
+  });
+
+  it('keeps the plain message when an own category also has the hidden name', async () => {
+    findMatches.mockResolvedValue([hiddenLeisure, { id: 'cat-9', name: 'lazer', isGlobal: false }]);
+    findPreference.mockResolvedValue({ isVisible: false });
+
+    await expect(validateCategoryNameAvailable('Lazer', userId)).rejects.toMatchObject({
+      message: 'Categoria já existe',
+    });
   });
 });

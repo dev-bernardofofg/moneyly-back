@@ -6,6 +6,8 @@ import type { PaginationParams } from '@core/helpers/pagination.types';
 import { createCategoryUseCase } from './use-cases/create-category.use-case';
 import { deleteCategoryUseCase } from './use-cases/delete-category.use-case';
 import { listCategoriesUseCase } from './use-cases/list-categories.use-case';
+import { listHiddenCategoriesUseCase } from './use-cases/list-hidden-categories.use-case';
+import { showCategoryUseCase } from './use-cases/show-category.use-case';
 import { updateCategoryUseCase } from './use-cases/update-category.use-case';
 
 export const createCategory = asyncHandler<AuthRequest>(async (req, res) => {
@@ -47,4 +49,17 @@ export const deleteCategory = asyncHandler<AuthRequest>(async (req, res) => {
 
   await deleteCategoryUseCase(id, req.user.id);
   return ResponseHandler.success(res, null, 'Categoria deletada com sucesso');
+});
+
+export const getHiddenCategories = asyncHandler<AuthRequest>(async (req, res) => {
+  const categories = await listHiddenCategoriesUseCase(req.user.id);
+  return ResponseHandler.success(res, categories, 'Categorias ocultas recuperadas com sucesso');
+});
+
+export const showCategory = asyncHandler<AuthRequest>(async (req, res) => {
+  const { id } = req.params;
+  if (!id) throw new BadRequestError('ID da categoria não fornecido');
+
+  const category = await showCategoryUseCase(id, req.user.id);
+  return ResponseHandler.success(res, category, 'Categoria visível novamente');
 });

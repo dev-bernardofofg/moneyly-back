@@ -116,4 +116,19 @@ describe('GET /overview/insights/places', () => {
     await places({ periodId }).expect(400);
     await places({ categoryId: owner.categoryId }).expect(400);
   });
+
+  // Fica por último: o lançamento novo entraria na soma conferida pelos testes de cima
+  it('still lists the places of a category the user hid', async () => {
+    const listed = await request(app).get('/categories/').set(owner.auth).expect(200);
+    const global = (listed.body.data as { id: string; isGlobal: boolean }[]).find(
+      (category) => category.isGlobal
+    );
+    if (!global) throw new Error('No global category seeded');
+    await create({ ...owner, categoryId: global.id }, 'expense', 'Loja Verde', 1200);
+    await request(app).delete(`/categories/delete/${global.id}`).set(owner.auth).expect(200);
+
+    const res = await places({ periodId, categoryId: global.id }).expect(200);
+
+    expect(res.body.data).toEqual([{ name: 'Loja Verde', amount: 1200, count: 1 }]);
+  });
 });

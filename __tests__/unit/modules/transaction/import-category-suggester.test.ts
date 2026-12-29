@@ -91,6 +91,45 @@ describe('buildImportCategorySuggester', () => {
   });
 });
 
+describe('history of a category that is not listed', () => {
+  const without = (id: string) => CATEGORIES.filter((category) => category.id !== id);
+
+  it('falls through to the keyword rule', () => {
+    const suggester = buildImportCategorySuggester(
+      [expense('PADARIA SAO JOAO', 'pessoal')],
+      without('pessoal')
+    );
+
+    expect(suggester.suggest('PADARIA SAO JOAO', 'expense')).toEqual({
+      categoryId: 'alimentacao',
+      source: 'rule',
+    });
+  });
+
+  it('falls through to the fallback, for the same and for a similar description', () => {
+    const suggester = buildImportCategorySuggester(
+      [expense('Academia Corpo Livre', 'pessoal')],
+      without('pessoal')
+    );
+    const fallback = { categoryId: 'outros', source: 'fallback' };
+
+    expect(suggester.suggest('Academia Corpo Livre', 'expense')).toEqual(fallback);
+    expect(suggester.suggest('PIX ENVIADO CORPO LIVRE FITNESS', 'expense')).toEqual(fallback);
+  });
+
+  it('suggests nothing when Outros is not listed either', () => {
+    const suggester = buildImportCategorySuggester(
+      [expense('PIX ENVIADO FULANO DE TAL', 'outros')],
+      without('outros')
+    );
+
+    expect(suggester.suggest('PIX ENVIADO FULANO DE TAL', 'expense')).toEqual({
+      categoryId: null,
+      source: 'fallback',
+    });
+  });
+});
+
 describe('history of the other transaction type', () => {
   it('does not give a sent Pix the category of a received one', () => {
     const suggester = buildImportCategorySuggester(
