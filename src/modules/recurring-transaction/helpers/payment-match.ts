@@ -1,13 +1,14 @@
 import { daysBetween } from '@core/helpers/dates';
 import type { RecurringTransaction } from '@infra/db/schema.types';
 // Arquivo direto: o index de transaction importa este módulo de volta.
+import { INSTALLMENT_MARK } from '@modules/transaction/transaction.constants';
 import { recurrenceKey, titleKey } from '@modules/transaction/helpers/title-key';
 import { PAYMENT_AMOUNT_TOLERANCE } from '../recurring-transaction.constants';
 import type {
   IKeyed,
+  IKeyedRow,
   IPaymentPair,
   PaymentMatchInput,
-  PaymentRow,
 } from '../recurring-transaction.types';
 import { getOccurrenceKey } from './occurrence-key';
 import { salaryOccurrenceNear } from './salary-occurrence';
@@ -16,7 +17,7 @@ export const isPayableRecurrence = ({ isActive, type, frequency }: RecurringTran
   isActive && type === 'expense' && frequency === 'monthly';
 
 const pairOf = (
-  { item: row, key }: IKeyed<PaymentRow>,
+  { item: row, key, isInstallment }: IKeyedRow,
   { item: recurrence, key: recurrenceTitleKey }: IKeyed<RecurringTransaction>,
   defaultAccountId: string | null
 ): IPaymentPair | null => {
@@ -26,6 +27,9 @@ const pairOf = (
 
   // Chave vazia (título só com números) não identifica cobrança nenhuma.
   if (!key || key !== recurrenceTitleKey) return null;
+
+  // Parcela de compra na mesma loja tem a chave da assinatura.
+  if (isInstallment && !recurrence.totalInstallments) return null;
 
   const amount = Number(recurrence.amount);
   const difference = Math.abs(row.amount - amount);
@@ -53,7 +57,11 @@ export const matchRecurringPayments = ({
   const payable = recurrences
     .filter(isPayableRecurrence)
     .map((item) => ({ item, key: recurrenceKey(item) }));
-  const keyedRows = rows.map((item) => ({ item, key: titleKey(item.title) }));
+  const keyedRows = rows.map((item) => ({
+    item,
+    key: titleKey(item.title),
+    isInstallment: INSTALLMENT_MARK.test(item.title),
+  }));
   const pairs: IPaymentPair[] = [];
   for (const row of keyedRows) {
     for (const recurrence of payable) {

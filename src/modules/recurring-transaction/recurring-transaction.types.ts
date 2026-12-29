@@ -112,6 +112,10 @@ export interface IKeyed<T> {
   key: string;
 }
 
+export interface IKeyedRow extends IKeyed<PaymentRow> {
+  isInstallment: boolean;
+}
+
 export interface IPaymentPair {
   rowId: string;
   recurrenceId: string;

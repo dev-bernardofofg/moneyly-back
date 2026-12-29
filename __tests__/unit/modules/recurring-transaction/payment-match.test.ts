@@ -135,3 +135,17 @@ describe('matchRecurringPayments', () => {
     expect(match(payment, [monthEnd], paid)).toEqual({});
   });
 });
+
+describe('matchRecurringPayments: installment lines', () => {
+  const installment = row({ title: 'Academia Azul - Parcela 2/3' });
+
+  it('does not link a purchase installment to a subscription', () => {
+    expect(match([installment], [recurrence({ totalInstallments: null })])).toEqual({});
+  });
+
+  it('links the installment of a recurrence paid in installments', () => {
+    expect(match([installment], [recurrence({ totalInstallments: 12 })])).toEqual({
+      'line-1': 'gym',
+    });
+  });
+});
