@@ -80,6 +80,15 @@ describe('planOpenBillMove', () => {
     ]);
   });
 
+  it('keeps the carried balance on the moved bill', async () => {
+    const carried = { ...informed('2026-02-05', '2026-01-10'), carriedAmount: 1000 };
+    mockedOpenBills.findByUserId.mockResolvedValue([carried] as never);
+
+    move = await planOpenBillMove(USER_ID, card(25, 5), card(25, 15));
+
+    expect(written()).toEqual([{ ...carried, dueDate: spMidnight('2026-02-15') }]);
+  });
+
   it('drops the informed amount of a paid bill', async () => {
     const paid = informed('2026-02-05', '2026-01-10');
     mockedOpenBills.findByUserId.mockResolvedValue([paid] as never);

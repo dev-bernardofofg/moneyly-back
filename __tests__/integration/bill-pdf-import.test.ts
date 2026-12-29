@@ -247,6 +247,78 @@ describe('Card bill PDF import', () => {
     ]);
   });
 
+  it('owes the balance carried from the previous bill without spending it again', async () => {
+    const { extractPdfText } = jest.requireMock('../../src/modules/transaction/helpers/pdf-text');
+    (extractPdfText as jest.Mock).mockResolvedValueOnce(
+      [
+        'Nubank',
+        'Olá, 11.222.333 Pessoa Teste.',
+        'Data de vencimento: 04 SET 2026',
+        'Total a pagar R$ 510,00',
+        'TRANSAÇÕES DE 25 JUL A 26 AGO',
+        '01 AGO •••• 1234 Mercado R$ 500,00',
+        '02 AGO Saldo restante da fatura anterior R$ 10,00',
+      ].join('\n')
+    );
+    const nubankId = (
+      await request(app)
+        .post('/accounts')
+        .set(auth())
+        .send({ type: 'credit_card', name: 'Cartão Nubank', closingDay: 26, dueDay: 4 })
+        .expect(201)
+    ).body.data.id;
+    const preview = await request(app)
+      .post('/transactions/import/preview')
+      .set(auth())
+      .send({ file, accountId: nubankId })
+      .expect(200);
+    const { bill, items, accountKey, through } = preview.body.data;
+    const pick = ({ externalId, type, amount, date }: PreviewItem) => ({
+      externalId,
+      type,
+      amount,
+      date,
+    });
+    await request(app)
+      .post('/transactions/import')
+      .set(auth())
+      .send({
+        accountId: nubankId,
+        accountKey,
+        through,
+        billDueDate: bill.dueDate,
+        billTotal: bill.total,
+        items: items
+          .filter((item: PreviewItem) => item.status === 'new')
+          .map((item: PreviewItem) => ({ ...pick(item), title: item.title, categoryId })),
+        billPayments: items.filter((item: PreviewItem) => item.status === 'bill_payment').map(pick),
+      })
+      .expect(201);
+
+    const list = await request(app)
+      .get('/transactions/')
+      .set(auth())
+      .query({ page: 1, limit: 10, accountId: nubankId })
+      .expect(200);
+    const { periodId } = list.body.data[0];
+    const bills = await request(app)
+      .get('/overview/card-bills')
+      .set(auth())
+      .query({ periodId })
+      .expect(200);
+    const nubank = bills.body.data.bills.find(
+      (row: { accountId: string }) => row.accountId === nubankId
+    );
+    expect(nubank).toMatchObject({ total: 51000 });
+
+    const period = await request(app)
+      .get('/transactions/')
+      .set(auth())
+      .query({ page: 1, limit: 10, accountId: nubankId, periodId })
+      .expect(200);
+    expect(period.body.summary).toMatchObject({ totalExpense: 50000, cardUnposted: 0 });
+  });
+
   it('refuses a bill on a checking account', async () => {
     const checkingId = (
       await request(app)

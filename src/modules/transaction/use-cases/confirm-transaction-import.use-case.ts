@@ -10,6 +10,7 @@ import {
   statementDueOf,
   withResolvedAccount,
 } from '@modules/account';
+import type { CardOpenBillValue } from '@modules/account';
 import { isWeakStatementKey, requiredAccountType } from '../helpers/statement-key';
 import { assertAccountType } from '../helpers/statement-account';
 import { BadRequestError } from '@core/errors';
@@ -26,6 +27,7 @@ import {
   moveToSavings,
 } from './import-transfers.use-case';
 
+import { carriedBillOf } from '../helpers/carried-bill';
 import { periodDateFor } from '../helpers/period-date';
 
 import { transactionRepository } from '../repositories/transaction.repository';
@@ -46,7 +48,7 @@ export const confirmTransactionImportUseCase = async (userId: string, input: Con
 
 const confirmImportOnAccount = async (
   userId: string,
-  { items, billPayments, billDueDate, accountKey, from, through }: ConfirmImportInput,
+  { items, billPayments, billDueDate, billTotal, accountKey, from, through }: ConfirmImportInput,
   account: Account
 ) => {
   assertAccountType(account, requiredAccountType(accountKey, Boolean(billDueDate)));
@@ -156,6 +158,20 @@ const confirmImportOnAccount = async (
   let dueDate: Date | null = null;
   if (billDueDate != null) dueDate = billDueDate;
 
+  let carriedBill: CardOpenBillValue[] = [];
+  if (statementDue) {
+    carriedBill = carriedBillOf(
+      { userId, accountId: account.id, dueDate: statementDue, informedAt: capped(through) },
+      billTotal,
+      billPayments
+    );
+  }
+  // Fatura só com saldo anterior não tem linha que crie o período dela.
+  if (carriedBill.length > 0) {
+    const closing = closingDateOf(statementDue!, account.closingDay!, account.dueDay!);
+    await financialPeriodService.findOrCreatePeriodForDate(userId, closing);
+  }
+
   // Sem notificação por linha: importar 80 lançamentos não pode virar 80 pushes.
   const { created, linked } = await transactionRepository.runInTransaction(async (tx) => {
     const inserted = await transactionRepository.createManyImported(rows, tx);
@@ -163,14 +179,12 @@ const confirmImportOnAccount = async (
     // A fatura em PDF substitui o valor informado. O arquivo pode trazer o vencimento empurrado
     // (fim de semana), e o informado está no dia do cadastro do cartão.
     if (billDueDate && account.type === 'credit_card') {
-      await cardOpenBillRepository.remove(
-        {
-          userId,
-          accountId: account.id,
-          dueDate: nearestDueDate(account.dueDay!, billDueDate),
-        },
-        tx
-      );
+      const key = {
+        userId,
+        accountId: account.id,
+        dueDate: nearestDueDate(account.dueDay!, billDueDate),
+      };
+      await cardOpenBillRepository.replace([key], carriedBill, tx);
     }
 
     // Na fatura a linha é só o crédito do pagamento: o dinheiro sai quando vem o extrato da conta.
