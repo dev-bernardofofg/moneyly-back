@@ -7,6 +7,7 @@ import { PAYMENT_AMOUNT_TOLERANCE } from '../recurring-transaction.constants';
 import type {
   IKeyed,
   IKeyedRow,
+  IPaymentAccounts,
   IPaymentPair,
   PaymentMatchInput,
 } from '../recurring-transaction.types';
@@ -19,10 +20,12 @@ export const isPayableRecurrence = ({ isActive, type, frequency }: RecurringTran
 const pairOf = (
   { item: row, key, isInstallment }: IKeyedRow,
   { item: recurrence, key: recurrenceTitleKey }: IKeyed<RecurringTransaction>,
-  defaultAccountId: string | null
+  { defaultAccountId, activeAccountIds }: IPaymentAccounts
 ): IPaymentPair | null => {
   let accountId = defaultAccountId;
-  if (recurrence.accountId) accountId = recurrence.accountId;
+  if (recurrence.accountId && activeAccountIds.has(recurrence.accountId)) {
+    accountId = recurrence.accountId;
+  }
   if (accountId !== row.accountId) return null;
 
   // Chave vazia (título só com números) não identifica cobrança nenhuma.
@@ -51,6 +54,7 @@ export const matchRecurringPayments = ({
   rows,
   recurrences,
   defaultAccountId,
+  activeAccountIds,
   paidKeys,
 }: PaymentMatchInput): Map<string, string> => {
   // As chaves saem antes do cruzamento: as regex por par travam o event loop num arquivo grande.
@@ -65,7 +69,7 @@ export const matchRecurringPayments = ({
   const pairs: IPaymentPair[] = [];
   for (const row of keyedRows) {
     for (const recurrence of payable) {
-      const pair = pairOf(row, recurrence, defaultAccountId);
+      const pair = pairOf(row, recurrence, { defaultAccountId, activeAccountIds });
       if (pair) pairs.push(pair);
     }
   }

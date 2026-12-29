@@ -66,6 +66,8 @@ export const createFromSuggestionsUseCase = async (
       rows,
       recurrences: inserted.filter((recurrence) => recurrence !== null),
       defaultAccountId,
+      // Acabaram de passar por resolveAccountId: estão todas ativas.
+      activeAccountIds: new Set(accountIds),
       paidKeys: new Set(),
     });
     for (const [rowId, recurrenceId] of matches) {

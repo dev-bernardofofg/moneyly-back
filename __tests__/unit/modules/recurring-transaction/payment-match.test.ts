@@ -33,7 +33,16 @@ const match = (
   recurrences: RecurringTransaction[] = [recurrence()],
   paidKeys = new Set<string>(),
   defaultAccountId: string | null = null
-) => Object.fromEntries(matchRecurringPayments({ rows, recurrences, defaultAccountId, paidKeys }));
+) =>
+  Object.fromEntries(
+    matchRecurringPayments({
+      rows,
+      recurrences,
+      defaultAccountId,
+      activeAccountIds: new Set(['checking', 'card']),
+      paidKeys,
+    })
+  );
 
 describe('matchRecurringPayments', () => {
   it('links a payment made one day before the occurrence', () => {
@@ -147,5 +156,17 @@ describe('matchRecurringPayments: installment lines', () => {
     expect(match([installment], [recurrence({ totalInstallments: 12 })])).toEqual({
       'line-1': 'gym',
     });
+  });
+});
+
+describe('matchRecurringPayments: deactivated account', () => {
+  const closed = [recurrence({ accountId: 'closed' })];
+
+  it('matches its recurrence on the default account, like the forecast', () => {
+    expect(match([row()], closed, new Set(), 'checking')).toEqual({ 'line-1': 'gym' });
+  });
+
+  it('does not match its recurrence on another account', () => {
+    expect(match([row({ accountId: 'card' })], closed, new Set(), 'checking')).toEqual({});
   });
 });

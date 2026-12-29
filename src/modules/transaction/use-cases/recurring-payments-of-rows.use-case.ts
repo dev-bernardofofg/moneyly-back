@@ -1,5 +1,6 @@
 import { spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import type { Account } from '@infra/db/schema.types';
+import { accountRepository } from '@modules/account';
 import {
   isPayableRecurrence,
   matchRecurringPayments,
@@ -37,6 +38,7 @@ export const recurringPaymentsOf = async (
     userId,
     spMidnightPlusDays(year, month, day, -PAYMENT_LOOKBACK_DAYS)
   );
+  const accounts = await accountRepository.findActiveByUserId(userId);
 
   let defaultAccountId: string | null = null;
   if (account.isDefault) defaultAccountId = account.id;
@@ -45,6 +47,7 @@ export const recurringPaymentsOf = async (
     rows,
     recurrences,
     defaultAccountId,
+    activeAccountIds: new Set(accounts.map(({ id }) => id)),
     paidKeys: materializedOccurrenceKeys(linked, recurrences),
   });
 };

@@ -104,8 +104,12 @@ export interface PaymentMatchInput {
   rows: PaymentRow[];
   recurrences: RecurringTransaction[];
   defaultAccountId: string | null;
+  // A previsão joga a recorrência de conta desativada na padrão.
+  activeAccountIds: Set<string>;
   paidKeys: Set<string>;
 }
+
+export type IPaymentAccounts = Pick<PaymentMatchInput, 'defaultAccountId' | 'activeAccountIds'>;
 
 export interface IKeyed<T> {
   item: T;

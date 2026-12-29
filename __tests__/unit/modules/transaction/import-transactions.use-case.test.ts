@@ -903,7 +903,20 @@ describe('confirmTransactionImportUseCase recurrence payment', () => {
     return mockedTransactions.createManyImported.mock.calls[0]![0];
   };
 
-  beforeEach(() => mockedRecurrences.findByUserId.mockResolvedValue([GYM] as never));
+  beforeEach(() => {
+    mockedRecurrences.findByUserId.mockResolvedValue([GYM] as never);
+    jest
+      .mocked(accountRepository.findActiveByUserId)
+      .mockResolvedValue([{ id: 'checking' }, { id: 'card' }] as never);
+  });
+
+  it('links the payment of a recurrence left on a deactivated account', async () => {
+    mockedRecurrences.findByUserId.mockResolvedValue([{ ...GYM, accountId: 'closed' }] as never);
+
+    const [row] = await run(CHECKING, [payment]);
+
+    expect(row!.recurringTransactionId).toBe('gym');
+  });
 
   it('links a checking payment without moving its period', async () => {
     const [row] = await run(CHECKING, [payment]);
