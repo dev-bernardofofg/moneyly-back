@@ -1,7 +1,14 @@
 import { spParts } from '@core/helpers/dates';
-import { INSTALLMENT_MARK, placeName, recurrenceKey, titleKey } from '@modules/transaction';
+import {
+  INSTALLMENT_MARK,
+  placeName,
+  recurrenceKey,
+  savingsDirectionOf,
+  titleKey,
+} from '@modules/transaction';
 import { SUGGESTION_IGNORED_KEY, SUGGESTION_MIN_AMOUNT } from '../subscription.constants';
 import type {
+  IPendingDraft,
   RecurringSuggestion,
   SubscriptionCandidate,
   SuggestionCoverage,
@@ -10,19 +17,28 @@ import type {
   SuggestionInput,
   SuggestionTransaction,
 } from '../subscription.types';
+import { applyMissingRule } from './missed-charges';
 import { monthlyExpenses, monthlyIncome } from './monthly-suggestions';
 import { groupSubscriptionCandidates } from './subscription-detector';
 
 const isSuggestable = (row: SuggestionTransaction, key: string, registered: Set<string>) => {
   if (!key || registered.has(key)) return false;
   if (SUGGESTION_IGNORED_KEY.test(key) || INSTALLMENT_MARK.test(row.title)) return false;
+  // Resgate repetido da própria poupança não é renda fixa.
+  if (savingsDirectionOf(row.title, row.type)) return false;
   return row.amount >= SUGGESTION_MIN_AMOUNT;
 };
 
-const groupByTypeAndKey = ({ transactions, recurrences }: SuggestionInput): ISuggestionGroup[] => {
-  const registered = new Set(recurrences.map(recurrenceKey));
+// O pagamento ligado pode ter outro título que o da recorrência: sem a chave dele, contaria em dobro.
+const registeredKeys = ({ transactions, recurrences }: SuggestionInput): Set<string> => {
+  const linked = transactions.filter((row) => row.recurringTransactionId);
+  return new Set([...recurrences.map(recurrenceKey), ...linked.map((row) => titleKey(row.title))]);
+};
+
+const groupByTypeAndKey = (input: SuggestionInput): ISuggestionGroup[] => {
+  const registered = registeredKeys(input);
   const groups = new Map<string, ISuggestionGroup>();
-  for (const row of transactions) {
+  for (const row of input.transactions) {
     const key = titleKey(row.title);
     if (!isSuggestable(row, key, registered)) continue;
     const id = `${row.type}:${key}`;
@@ -44,22 +60,27 @@ const lastOfCandidate = (
 };
 
 // O detector agrupa por título: com a chave no lugar, os intermediários contam como um serviço só.
-const weeklyAndYearly = ({ key, rows }: ISuggestionGroup): ISuggestionDraft[] =>
+const weeklyAndYearly = (
+  { key, rows }: ISuggestionGroup,
+  context: SuggestionCoverage
+): ISuggestionDraft[] =>
   groupSubscriptionCandidates(rows.map((row) => ({ ...row, title: key })))
     .filter(({ cadence }) => cadence !== 'monthly')
-    .map((candidate) => ({
-      amount: candidate.averageAmount,
-      minAmount: candidate.averageAmount,
-      maxAmount: candidate.averageAmount,
-      frequency: candidate.cadence,
-      occurrences: candidate.occurrences,
-      last: lastOfCandidate(rows, candidate),
-      isMissing: false,
-    }));
+    .flatMap((candidate) => {
+      const draft: IPendingDraft = {
+        amount: candidate.averageAmount,
+        minAmount: candidate.averageAmount,
+        maxAmount: candidate.averageAmount,
+        frequency: candidate.cadence,
+        occurrences: candidate.occurrences,
+        last: lastOfCandidate(rows, candidate),
+      };
+      return applyMissingRule(draft, context);
+    });
 
 const draftsOf = (group: ISuggestionGroup, context: SuggestionCoverage): ISuggestionDraft[] => {
   if (group.type === 'income') return monthlyIncome(group.rows, context);
-  return [...monthlyExpenses(group.rows, context), ...weeklyAndYearly(group)];
+  return [...monthlyExpenses(group.rows, context), ...weeklyAndYearly(group, context)];
 };
 
 const displayName = ({ title, titleEdited, externalId }: SuggestionTransaction) => {

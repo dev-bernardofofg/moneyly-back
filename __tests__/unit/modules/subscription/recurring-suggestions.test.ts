@@ -189,22 +189,6 @@ describe('suggestRecurrences: weekly and yearly', () => {
     ]);
   });
 
-  it('suggests a yearly expense, without marking it as missing', () => {
-    const result = suggest(
-      ['2023-03-10', '2024-03-10', '2025-03-10'].map((day) => tx(day, 30000)),
-      { today: spMidnight('2026-12-28') }
-    );
-
-    expect(result).toEqual([
-      expect.objectContaining({
-        frequency: 'yearly',
-        dayOfMonth: 10,
-        dayOfWeek: null,
-        isMissing: false,
-      }),
-    ]);
-  });
-
   it('joins the titles of one key and takes account, category and title from the last', () => {
     const [first, second, third] = weekly([2000, 2000, 2000]);
     const result = suggest([
@@ -261,6 +245,33 @@ describe('suggestRecurrences: what stays out', () => {
     ['title', { statementKey: null, title: 'Academia Azul' }],
   ])('leaves out a key that already has a recurrence, matched by %s', (_, recurrence) => {
     expect(suggest(twoMonths(5000), { recurrences: [recurrence] })).toEqual([]);
+  });
+});
+
+describe('suggestRecurrences: linked and savings entries', () => {
+  it('leaves out a key that has a row linked to a recurrence with another title', () => {
+    const result = suggest(
+      [
+        salary('2026-01-05', 600000),
+        salary('2026-02-05', 600000),
+        { ...salary('2026-03-05', 600000), recurringTransactionId: 'salary' },
+      ],
+      { recurrences: [{ statementKey: null, title: 'Salário' }] }
+    );
+
+    expect(result).toEqual([]);
+  });
+
+  it('never suggests money moved to or from the savings', () => {
+    const withdraw = { type: 'income' as const, title: 'Dinheiro resgatado' };
+    const result = suggest([
+      tx('2026-01-05', 50000, withdraw),
+      tx('2026-02-05', 50000, withdraw),
+      tx('2026-03-05', 50000, withdraw),
+      ...twoMonths(30000, { title: 'Dinheiro guardado' }),
+    ]);
+
+    expect(result).toEqual([]);
   });
 });
 
@@ -354,5 +365,68 @@ describe('suggestRecurrences: missing charge', () => {
     });
 
     expect(result).toEqual([expect.objectContaining({ isMissing: true })]);
+  });
+});
+
+describe('suggestRecurrences: stopped weekly and yearly charges', () => {
+  const weeks = ['2026-03-02', '2026-03-09', '2026-03-16'].map((day) => tx(day, 2000));
+  const years = ['2023-03-10', '2024-03-10', '2025-03-10'].map((day) => tx(day, 30000));
+
+  it.each([
+    ['on time', '2026-03-20'],
+    ['13 days after the last one', '2026-03-29'],
+  ])('keeps a weekly expense checked %s', (_, today) => {
+    const result = suggest(weeks, { today: spMidnight(today) });
+
+    expect(result).toEqual([
+      expect.objectContaining({ frequency: 'weekly', isMissing: false, isSuggested: true }),
+    ]);
+  });
+
+  it.each([
+    ['14', '2026-03-30'],
+    ['20', '2026-04-05'],
+  ])('unchecks a weekly expense %s days after the last one', (_, today) => {
+    const result = suggest(weeks, { today: spMidnight(today) });
+
+    expect(result).toEqual([
+      expect.objectContaining({ frequency: 'weekly', isMissing: true, isSuggested: false }),
+    ]);
+  });
+
+  it('drops a weekly expense 21 days after the last one', () => {
+    expect(suggest(weeks, { today: spMidnight('2026-04-06') })).toEqual([]);
+  });
+
+  it.each([
+    ['checked before the grace ends', '2026-03-16', false],
+    ['missing after one year', '2026-03-17', true],
+    ['still missing before the second grace ends', '2027-03-16', true],
+  ])('keeps a yearly expense %s', (_, today, isMissing) => {
+    const result = suggest(years, { today: spMidnight(today) });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        frequency: 'yearly',
+        dayOfMonth: 10,
+        dayOfWeek: null,
+        isMissing,
+        isSuggested: !isMissing,
+      }),
+    ]);
+  });
+
+  it('drops a yearly expense after two years without it', () => {
+    expect(suggest(years, { today: spMidnight('2027-03-17') })).toEqual([]);
+  });
+
+  it('does not let a stopped weekly charge hide a live monthly one of the same key', () => {
+    const result = suggest([
+      ...['2025-10-06', '2025-10-13', '2025-10-20'].map((day) => tx(day, 9000)),
+      tx('2026-01-10', 2000),
+      ...twoMonths(2000),
+    ]);
+
+    expect(result).toEqual([expect.objectContaining({ frequency: 'monthly', amount: 2000 })]);
   });
 });

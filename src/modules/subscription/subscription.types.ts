@@ -81,4 +81,6 @@ export interface ISuggestionDraft extends ISuggestionAmounts {
   isMissing: boolean;
 }
 
+export type IPendingDraft = Omit<ISuggestionDraft, 'isMissing'>;
+
 export type SuggestionCoverage = Pick<SuggestionInput, 'accounts' | 'today'>;

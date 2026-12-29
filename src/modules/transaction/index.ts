@@ -36,6 +36,7 @@ export { validateCategoryExistsForUser } from './validations/transaction.validat
 export { flowTotals } from './helpers/flow-totals';
 export { placeName } from './helpers/place-name';
 export { recurrenceKey, titleKey } from './helpers/title-key';
+export { savingsDirectionOf } from './helpers/savings-move';
 export { cardUnposted, cardUnpostedByPeriod } from './use-cases/card-unposted.use-case';
 export {
   groupSeries,

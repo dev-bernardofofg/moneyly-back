@@ -1,18 +1,19 @@
-import { daysBetween, spDayString, spMidnightOf, spParts } from '@core/helpers/dates';
+import { daysBetween, spDayString } from '@core/helpers/dates';
 import {
   MONTHLY_GAP_MAX_DAYS,
   MONTHLY_GAP_MIN_DAYS,
   SUGGESTION_AMOUNT_TOLERANCE,
   SUGGESTION_MIN_EXPENSE_CHAIN,
   SUGGESTION_MIN_INCOME_CHAIN,
-  SUGGESTION_MISSING_GRACE_DAYS,
 } from '../subscription.constants';
 import type {
+  IPendingDraft,
   ISuggestionAmounts,
   SuggestionCoverage,
   ISuggestionDraft,
   SuggestionTransaction,
 } from '../subscription.types';
+import { applyMissingRule } from './missed-charges';
 import { splitByAmountBand } from './subscription-detector';
 
 const byDate = (rows: SuggestionTransaction[]): SuggestionTransaction[] =>
@@ -36,30 +37,19 @@ const monthlyChain = (rows: SuggestionTransaction[]): SuggestionTransaction[] =>
   return sorted.slice(start);
 };
 
-// Conta os meses a partir da última cobrança: somar de um em um perderia o dia 31 em fevereiro.
-const isOverdue = (last: Date, monthsAhead: number, coverage: Date) => {
-  const { year, month, day } = spParts(last);
-  const expected = spMidnightOf(year, month + monthsAhead, day);
-  return daysBetween(expected, coverage) >= SUGGESTION_MISSING_GRACE_DAYS;
-};
-
-const coverageOf = (last: SuggestionTransaction, { accounts, today }: SuggestionCoverage): Date => {
-  const account = accounts.find(({ id }) => id === last.accountId);
-  if (account?.dataThrough) return account.dataThrough;
-  return today;
-};
-
 const monthlyDraft = (
   chain: SuggestionTransaction[],
   amounts: ISuggestionAmounts,
   context: SuggestionCoverage
 ): ISuggestionDraft[] => {
   const last = chain[chain.length - 1]!;
-  const coverage = coverageOf(last, context);
-  // Duas faltas: a cobrança acabou.
-  if (isOverdue(last.date, 2, coverage)) return [];
-  const isMissing = isOverdue(last.date, 1, coverage);
-  return [{ ...amounts, frequency: 'monthly', occurrences: chain.length, last, isMissing }];
+  const draft: IPendingDraft = {
+    ...amounts,
+    frequency: 'monthly',
+    occurrences: chain.length,
+    last,
+  };
+  return applyMissingRule(draft, context);
 };
 
 // Com só 2 repetições, a chave não pode ter outros lançamentos (mercado, café).
