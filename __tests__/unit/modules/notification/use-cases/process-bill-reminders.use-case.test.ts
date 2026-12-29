@@ -1,14 +1,18 @@
 import { processBillReminders } from '@modules/notification/use-cases/process-bill-reminders.use-case';
 import { notificationRepository } from '@modules/notification/repositories/notification.repository';
 import { recurringTransactionRepository } from '@modules/recurring-transaction/repositories/recurring-transaction.repository';
+import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
+import { spMidnight } from '@core/helpers/dates';
 
 jest.mock('@modules/notification/repositories/notification.repository');
 jest.mock('@modules/recurring-transaction/repositories/recurring-transaction.repository');
+jest.mock('@modules/transaction/repositories/transaction.repository');
 
 const mockedNotificationRepo = notificationRepository as jest.Mocked<typeof notificationRepository>;
 const mockedRecurringRepo = recurringTransactionRepository as jest.Mocked<
   typeof recurringTransactionRepository
 >;
+const mockedTransactionRepo = transactionRepository as jest.Mocked<typeof transactionRepository>;
 
 const USER = '11111111-1111-1111-1111-111111111111';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -28,6 +32,7 @@ const recurring = (daysAhead: number, overrides: Record<string, unknown> = {}) =
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockedTransactionRepo.findByRecurringTransactionId.mockResolvedValue([]);
 });
 
 describe('processBillReminders', () => {
@@ -100,5 +105,32 @@ describe('processBillReminders', () => {
     const [from] = mockedRecurringRepo.findUpcomingExpenses.mock.calls[0]!;
     expect(from).toEqual(new Date('2026-12-23T12:00:00Z'));
     jest.useRealTimers();
+  });
+
+  const remindWithPayment = async (nextExecution: string) => {
+    jest.useFakeTimers({ now: new Date('2026-12-23T12:00:00Z') });
+    mockedRecurringRepo.findUpcomingExpenses.mockResolvedValue([
+      recurring(0, { nextExecution: spMidnight(nextExecution), dayOfMonth: 25 }),
+    ] as never);
+    mockedTransactionRepo.findByRecurringTransactionId.mockResolvedValue([
+      { recurringTransactionId: 'rec-1', date: spMidnight('2026-12-22') },
+    ] as never);
+    mockedNotificationRepo.findByDedupeKey.mockResolvedValue(null);
+
+    await processBillReminders();
+    jest.useRealTimers();
+  };
+
+  it('does not remind an occurrence that is already paid', async () => {
+    await remindWithPayment('2026-12-25');
+
+    expect(mockedTransactionRepo.findByRecurringTransactionId).toHaveBeenCalledWith('rec-1', USER);
+    expect(mockedNotificationRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('reminds the occurrence after the paid one', async () => {
+    await remindWithPayment('2027-01-25');
+
+    expect(mockedNotificationRepo.create).toHaveBeenCalledTimes(1);
   });
 });

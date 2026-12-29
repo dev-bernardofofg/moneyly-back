@@ -2,7 +2,13 @@ import { DAY_MS } from '@core/helpers/dates.constants';
 import { formatCents } from '@core/helpers/amount';
 import { formatBrazilianDate, formatIsoDateSaoPaulo } from '@core/helpers/dates';
 import { logger } from '@core/lib/logger';
-import { recurringTransactionRepository } from '@modules/recurring-transaction';
+import {
+  getOccurrenceKey,
+  materializedOccurrenceKeys,
+  recurringTransactionRepository,
+} from '@modules/recurring-transaction';
+// Import direto: o índice de transaction importa notification.
+import { transactionRepository } from '@modules/transaction/repositories/transaction.repository';
 import { REMINDER_WINDOW_DAYS } from '../notification.constants';
 import { dispatchNotification } from './dispatch-notification.use-case';
 
@@ -20,6 +26,13 @@ export const processBillReminders = async (): Promise<void> => {
 
   for (const recurring of upcoming) {
     try {
+      const linked = await transactionRepository.findByRecurringTransactionId(
+        recurring.id,
+        recurring.userId
+      );
+      const paidOccurrences = materializedOccurrenceKeys(linked, [recurring]);
+      if (paidOccurrences.has(getOccurrenceKey(recurring.id, recurring.nextExecution))) continue;
+
       const dedupeKey = `bill:${recurring.id}:${formatIsoDateSaoPaulo(recurring.nextExecution)}`;
 
       const daysUntil = Math.max(

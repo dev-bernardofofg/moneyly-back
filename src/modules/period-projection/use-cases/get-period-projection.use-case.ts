@@ -1,5 +1,5 @@
 import { sumAmounts } from '@core/helpers/amount';
-import { spMidnight } from '@core/helpers/dates';
+import { spMidnight, spMidnightPlusDays, spParts } from '@core/helpers/dates';
 import { NotFoundError } from '@core/errors';
 import {
   accountRepository,
@@ -15,6 +15,7 @@ import {
   materializedOccurrenceKeys,
   occurrencesBetween,
   recurringTransactionRepository,
+  SALARY_MATCH_DAYS,
 } from '@modules/recurring-transaction';
 import { flowTotals } from '@modules/transaction/helpers/flow-totals';
 import { periodDateFor } from '@modules/transaction/helpers/period-date';
@@ -36,8 +37,12 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
 
   const startDate = new Date(period.startDate);
   const endDate = new Date(period.endDate);
+  const today = spMidnight(new Date());
+  // Só há previsão de hoje em diante, e o pagamento pode ter caído no período anterior.
+  const { year, month, day } = spParts(today);
+  const linkedSince = spMidnightPlusDays(year, month, day, -SALARY_MATCH_DAYS);
 
-  const [transactions, accounts, periodTransfers, recurrences, unposted, openBillRows] =
+  const [transactions, accounts, periodTransfers, recurrences, unposted, openBillRows, linked] =
     await Promise.all([
       transactionRepository.findByPeriodId(userId, period.id),
       accountRepository.findAllByUserId(userId),
@@ -45,6 +50,7 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
       recurringTransactionRepository.findByUserId(userId),
       cardUnposted(userId, period),
       cardOpenBillRepository.findByUserId(userId),
+      transactionRepository.findLinkedSince(userId, linkedSince),
     ]);
 
   // Com saldo inicial informado, o que veio antes dele já está no saldo e não entra de novo.
@@ -64,12 +70,12 @@ export const getPeriodProjectionUseCase = async (userId: string, periodId?: stri
     .filter(balances.counts)
     .reduce((total, leg) => total + (leg.type === 'income' ? leg.amount : -leg.amount), 0);
 
-  const materializedRecurrences = materializedOccurrenceKeys(transactions, recurrences);
+  const materializedRecurrences = materializedOccurrenceKeys(linked, recurrences);
 
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const defaultAccount = accounts.find((account) => account.isDefault);
   // O limite inferior é exclusivo: a ocorrência de hoje à meia-noite segue prevista até haver lançamento ligado.
-  const afterToday = new Date(spMidnight(new Date()).getTime() - 1);
+  const afterToday = new Date(today.getTime() - 1);
 
   const occurrences: PeriodOccurrence[] = recurrences.flatMap((rec) => {
     const account = (rec.accountId && accountById.get(rec.accountId)) || defaultAccount;

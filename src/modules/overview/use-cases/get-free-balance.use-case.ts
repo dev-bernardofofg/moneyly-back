@@ -15,7 +15,6 @@ import {
   findSalary,
   getOccurrenceKey,
   materializedOccurrenceKeys,
-  occurrencesBetween,
   recurringTransactionRepository,
   SALARY_MATCH_DAYS,
   unpaidOccurrences,
@@ -40,10 +39,17 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     recurringTransactionRepository.findByUserId(userId),
     cardOpenBillRepository.findByUserId(userId),
   ]);
-  // Previsão começa na cobertura de cada conta: o Pix pode ter caído antes dela, não só de hoje.
+  const cards = accounts.filter((account) => account.type === 'credit_card');
+  const cardIds = cards.map((card) => card.id);
+  const informed = toInformedBills(openBillRows, cardIds);
+  const informedFloor = oldestInformedAt(informed);
+
+  // Previsão começa na cobertura de cada conta, ou antes dela no cartão com informe: o pagamento
+  // pode ter caído antes disso, não só de hoje.
   const earliest = Math.min(
     today.getTime(),
-    ...accounts.map((account) => predictedAfter(account, today).getTime())
+    ...accounts.map((account) => predictedAfter(account, today).getTime()),
+    ...Array.from(informedFloor.values(), (date) => date.getTime())
   );
   const { year, month, day } = spParts(new Date(earliest));
   const linked = await transactionRepository.findLinkedSince(
@@ -59,13 +65,8 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
   const { until, end: windowEnd } = await getWindow(userId, salary?.date);
 
   const checking = accounts.filter((account) => account.type === 'checking');
-  const cards = accounts.filter((account) => account.type === 'credit_card');
-  const cardIds = cards.map((card) => card.id);
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const defaultAccount = accounts.find((account) => account.isDefault);
-
-  const informed = toInformedBills(openBillRows, cardIds);
-  const informedFloor = oldestInformedAt(informed);
 
   // Lista única do que entra direto no saldo: os totais e os eventos saem dela.
   const counted = recurrences.flatMap((rec): ICountedEntry[] => {
@@ -96,7 +97,7 @@ export const getFreeBalanceUseCase = async (userId: string): Promise<FreeBalance
     let from = covered;
     const floor = informedFloor.get(account.id);
     if (floor && floor.getTime() < covered.getTime()) from = floor;
-    return occurrencesBetween(rec, from, windowEnd).map((date) => ({
+    return unpaidOccurrences(rec, from, windowEnd, paidOccurrences).map((date) => ({
       accountId: account.id,
       due: billingDateFor(account, date),
       amount: rec.amount,

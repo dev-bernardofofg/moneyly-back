@@ -67,6 +67,7 @@ beforeEach(() => {
   (requireUser as jest.Mock).mockResolvedValue({ id: USER });
   jest.mocked(cardUnposted).mockResolvedValue([]);
   jest.mocked(cardOpenBillRepository.findByUserId).mockResolvedValue([]);
+  mockedTxRepo.findLinkedSince.mockResolvedValue([]);
 });
 
 describe('getPeriodProjectionUseCase', () => {
@@ -195,15 +196,37 @@ describe('getPeriodProjectionUseCase', () => {
     const executionDate = spMidnight(new Date(now.getTime() + day));
     const rec = recurrence({ nextExecution: executionDate });
     mockedPeriodSvc.ensureCurrentPeriodExists.mockResolvedValue(periodAround(now) as never);
-    mockedTxRepo.findByPeriodId.mockResolvedValue([
-      { type: 'expense', amount: 200, recurringTransactionId: rec.id, date: executionDate },
-    ] as never);
+    const paid = { type: 'expense', amount: 200, recurringTransactionId: rec.id };
+    mockedTxRepo.findByPeriodId.mockResolvedValue([{ ...paid, date: executionDate }] as never);
+    mockedTxRepo.findLinkedSince.mockResolvedValue([{ ...paid, date: executionDate }]);
     mockedRecRepo.findByUserId.mockResolvedValue([rec] as never);
 
     const r = await getPeriodProjectionUseCase(USER);
 
     expect(r.projected.occurrences).toHaveLength(0);
     expect(r.realized.expense).toBe(200);
+  });
+
+  it('ignores an occurrence paid in the previous period', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    jest.setSystemTime(new Date('2026-11-05T15:00:00.000Z'));
+    const rec = recurrence({ nextExecution: spMidnight('2026-11-06') });
+    mockedPeriodSvc.ensureCurrentPeriodExists.mockResolvedValue({
+      ...periodAround(new Date()),
+      startDate: spMidnight('2026-11-05'),
+      endDate: spMidnight('2026-12-05'),
+    } as never);
+    mockedTxRepo.findByPeriodId.mockResolvedValue([] as never);
+    mockedTxRepo.findLinkedSince.mockResolvedValue([
+      { recurringTransactionId: rec.id, date: spMidnight('2026-11-04') },
+    ]);
+    mockedRecRepo.findByUserId.mockResolvedValue([rec] as never);
+
+    const r = await getPeriodProjectionUseCase(USER);
+    jest.useRealTimers();
+
+    expect(r.projected.occurrences).toHaveLength(0);
+    expect(mockedTxRepo.findLinkedSince).toHaveBeenCalledWith(USER, spMidnight('2026-10-29'));
   });
 
   const projectOnCard = async (closingDay: number, dates: string[], informed: object[] = []) => {
