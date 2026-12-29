@@ -162,4 +162,71 @@ describe('Hidden categories', () => {
 
     expect(response.body.error).toBe('Já existe Lazer nas ocultas.');
   });
+
+  const twoGlobals = async (token: string) => {
+    const [current, other] = (await visible(token)).filter((category) => category.isGlobal);
+    if (!current || !other) throw new Error('Two global categories are needed');
+    return { current, other };
+  };
+
+  it('saves an entry that keeps its hidden category and refuses another hidden one', async () => {
+    const { current, other } = await twoGlobals(tokenA);
+    const auth = { Authorization: `Bearer ${tokenA}` };
+    const created = await request(app)
+      .post('/transactions/create')
+      .set(auth)
+      .send({ type: 'expense', title: 'Cinema', amount: 4000, category: current.id })
+      .expect(201);
+    const url = `/transactions/${created.body.data.id}`;
+    await hide(tokenA, current.id).expect(200);
+    await hide(tokenA, other.id).expect(200);
+
+    const kept = await request(app)
+      .put(url)
+      .set(auth)
+      .send({ title: 'Teatro', category: current.id })
+      .expect(200);
+
+    expect(kept.body.data).toMatchObject({ title: 'Teatro', categoryId: current.id });
+
+    const refused = await request(app).put(url).set(auth).send({ category: other.id }).expect(404);
+
+    expect(refused.body.error).toBe('Categoria não encontrada ou não pertence ao usuário');
+  });
+
+  it('saves a recurrence that keeps its hidden category and refuses another hidden one', async () => {
+    const { current, other } = await twoGlobals(tokenA);
+    const auth = { Authorization: `Bearer ${tokenA}` };
+    const created = await request(app)
+      .post('/recurring-transactions')
+      .set(auth)
+      .send({
+        type: 'expense',
+        title: 'Academia',
+        amount: 9000,
+        categoryId: current.id,
+        frequency: 'monthly',
+        dayOfMonth: 10,
+      })
+      .expect(201);
+    const url = `/recurring-transactions/${created.body.data.id}`;
+    await hide(tokenA, current.id).expect(200);
+    await hide(tokenA, other.id).expect(200);
+
+    const kept = await request(app)
+      .put(url)
+      .set(auth)
+      .send({ title: 'Natação', categoryId: current.id })
+      .expect(200);
+
+    expect(kept.body.data).toMatchObject({ title: 'Natação', categoryId: current.id });
+
+    const refused = await request(app)
+      .put(url)
+      .set(auth)
+      .send({ categoryId: other.id })
+      .expect(404);
+
+    expect(refused.body.error).toBe('Categoria não encontrada ou não pertence ao usuário');
+  });
 });
