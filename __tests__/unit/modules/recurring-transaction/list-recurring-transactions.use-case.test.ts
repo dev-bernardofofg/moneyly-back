@@ -73,4 +73,16 @@ describe('listRecurringTransactionsUseCase', () => {
 
     expect(result.data[0]!.lastPayment!.occurrenceDate).toBe(spMidnight(date).toISOString());
   });
+
+  it.each([
+    ['the next month', 1, '2026-11-30', '2026-12-01'],
+    ['the clamped day of a short month', 31, '2026-12-02', '2026-11-30'],
+  ])('reports the occurrence in %s', async (_label, dayOfMonth, date, occurrence) => {
+    page(recurrence('a', { dayOfMonth }));
+    paid('a', date);
+
+    const result = await listRecurringTransactionsUseCase('user-1', {});
+
+    expect(result.data[0]!.lastPayment!.occurrenceDate).toBe(spMidnight(occurrence).toISOString());
+  });
 });
